@@ -1,3 +1,4 @@
+// Starts Diratna at the authentication and onboarding flow.
 //
 //  DiratnaApp.swift
 //  Diratna
@@ -11,7 +12,7 @@ import SwiftUI
 struct DiratnaApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
         }
     }
 }
