@@ -28,12 +28,17 @@ struct DiscoverView: View {
                 Text("Discover").font(.largeTitle.bold()).foregroundStyle(Color.dNavy)
                     .accessibilityAddTraits(.isHeader)
                 Text("Find things to do across Bahrain").foregroundStyle(.secondary)
-                Label("Search activities or places", systemImage: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityHidden(true)
+                NavigationLink {
+                    SearchView()
+                } label: {
+                    Label("Search activities or places", systemImage: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search activities or places")
                 ViewThatFits(in: .horizontal) {
                     filters.fixedSize(horizontal: true, vertical: false)
                     ScrollView(.horizontal) { filters }
