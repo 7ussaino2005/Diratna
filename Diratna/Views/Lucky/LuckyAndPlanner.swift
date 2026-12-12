@@ -133,7 +133,7 @@ struct LuckyPickView: View {
 
 // MARK: - Outing planner (F4)
 
-/// Three questions, then a plan with up to three stops for today.
+/// A few questions, then a plan with up to three stops and its total price.
 struct PlannerView: View {
     @Environment(CatalogViewModel.self) private var catalog
     @Environment(\.dismiss) private var dismiss
@@ -153,6 +153,20 @@ struct PlannerView: View {
                 }
             }
             Section {
+                if viewModel.who != .alone {
+                    Stepper(value: $viewModel.people, in: 2...10) {
+                        LabeledContent(L.t("عدد الأشخاص", "People"), value: "\(viewModel.people)")
+                    }
+                }
+                Picker(L.t("الميزانية", "Budget"), selection: $viewModel.budget) {
+                    ForEach(PlannerViewModel.Budget.allCases) { Text($0.title).tag($0) }
+                }
+            } header: {
+                Text(L.t("الميزانية", "Budget"))
+            } footer: {
+                Text(L.t("الميزانية للمجموعة كلها.", "The budget is for the whole group."))
+            }
+            Section {
                 Button(L.t("سوّ لي خطة", "Make my plan")) {
                     withAnimation { viewModel.makePlan(catalog: catalog) }
                 }
@@ -164,22 +178,51 @@ struct PlannerView: View {
                         NavigationLink(value: stop.item) { stopRow(stop) }
                     }
                 } header: {
-                    Text(L.t("خطتك اليوم", "Your plan for today"))
+                    Text(viewModel.isTomorrow ? L.t("خطتك باجر", "Your plan for tomorrow") : L.t("خطتك اليوم", "Your plan for today"))
                 } footer: {
-                    Text(L.t("الأوقات مقترحة. تأكد من وقت كل مكان.", "Times are suggestions. Check each place's hours."))
+                    Text(L.t("الأوقات مقترحة حسب ساعات العمل. تأكد قبل لا تروح.", "Times are suggested from the opening hours. Check before you go."))
                 }
+                costSection
             } else if viewModel.hasSearched {
-                Section { Text(L.t("ما لقينا شي اليوم", "We found nothing for today")).foregroundStyle(Theme.muted) }
+                Section {
+                    Text(L.t("ما لقينا شي يناسبك. جرّب ميزانية أكبر أو مود ثاني.",
+                             "Nothing fits. Try a bigger budget or another mood."))
+                        .foregroundStyle(Theme.muted)
+                }
             }
         }
         .font(.app(15))
+        .onChange(of: answers) { viewModel.reset() }
         .navigationTitle(L.t("خطط طلعتك", "Plan your outing"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L.t("إغلاق", "Close")) { dismiss() } } }
         .appDestinations()
     }
 
-    /// One stop: suggested time, name and place.
+    /// All the answers together, to notice when one of them changes.
+    private var answers: [Int] {
+        [viewModel.who.id, viewModel.when.id, viewModel.mood.id, viewModel.budget.id, viewModel.people]
+    }
+
+    /// Total price for the group and what is left of the budget.
+    private var costSection: some View {
+        Section {
+            LabeledContent(L.t("المجموع (\(viewModel.groupSize))", "Total for \(viewModel.groupSize)"), value: Fmt.price(viewModel.total))
+                .fontWeight(.bold)
+            if let left = viewModel.left, left > 0 {
+                LabeledContent(L.t("الباقي من ميزانيتك", "Left from your budget"), value: Fmt.price(left))
+                    .foregroundStyle(Theme.successText)
+            }
+        } header: {
+            Text(L.t("التكلفة", "Cost"))
+        } footer: {
+            if viewModel.hasUnknownPrices {
+                Text(L.t("بعض الأماكن سعرها يختلف وما انحسبت في المجموع.", "Some places have prices that vary, so they are not in the total."))
+            }
+        }
+    }
+
+    /// One stop: suggested time, name, place and price.
     private func stopRow(_ stop: PlannerViewModel.Stop) -> some View {
         HStack {
             ItemThumb(item: stop.item).frame(width: 48, height: 48)
@@ -188,6 +231,9 @@ struct PlannerView: View {
                 Text(stop.item.title).font(.app(14, .semibold))
                 Text(L.line(stop.item.place, stop.item.time)).font(.app(12)).foregroundStyle(Theme.muted)
             }
+            Spacer(minLength: 8)
+            Text(stop.item.priceNote ?? Fmt.price(viewModel.cost(of: stop.item)))
+                .font(.app(13, .bold)).foregroundStyle(stop.item.category.textColor)
         }
     }
 }

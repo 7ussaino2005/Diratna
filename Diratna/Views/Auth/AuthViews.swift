@@ -5,38 +5,14 @@ import SwiftUI
 // MARK: - Splash
 
 /// Splash shown while the app checks the saved session.
-/// The logo has the same size and position as on the launch screen, so it does not jump.
+/// It looks exactly like the launch screen, so the change between them is not visible.
 struct SplashView: View {
-    @State private var appear = false
-
     var body: some View {
         ZStack {
-            Color("LaunchBackground")
-            Image("LaunchLogo")
-                .accessibilityLabel("Diratna")
-                .overlay(alignment: .bottom) {
-                    // Placed under the logo without moving it.
-                    slogan.alignmentGuide(.bottom) { $0[.top] - 28 }
-                }
+            Color("SplashBackground")
+            Image("SplashLogo").accessibilityLabel("Diratna")
         }
         .ignoresSafeArea()
-        .onAppear { withAnimation(.easeOut(duration: 0.6)) { appear = true } }
-    }
-
-    /// The marketing words and the loading spinner.
-    private var slogan: some View {
-        VStack(spacing: 8) {
-            Text(L.t("اكتشف البحرين على كيفك", "Explore Bahrain your way"))
-                .font(.app(22, .bold)).foregroundStyle(Theme.tealText)
-            Text(L.t("فعاليات، أنشطة، دورات وأكثر",
-                     "Events, activities, courses and more"))
-                .font(.app(14)).foregroundStyle(Theme.muted)
-            ProgressView().tint(Theme.tealText).padding(.top, 18)
-        }
-        .multilineTextAlignment(.center)
-        .frame(width: 320)
-        .opacity(appear ? 1 : 0)
-        .offset(y: appear ? 0 : 10)
     }
 }
 

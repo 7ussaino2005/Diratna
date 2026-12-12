@@ -59,11 +59,31 @@ struct Item: Identifiable, Hashable {
     var group: String? { groupAR.map { L.t($0, groupEN ?? $0) } }
     var meetPoint: String? { meetPointAR.map { L.t($0, meetPointEN ?? $0) } }
     var offer: String? { offerAR.map { L.t($0, offerEN ?? $0) } }
-    var priceText: String { Fmt.price(price, note: priceNoteAR.map { L.t($0, priceNoteEN ?? $0) }) }
+    /// Text such as "Ticketed" or "$$" for items without an exact price.
+    var priceNote: String? { priceNoteAR.map { L.t($0, priceNoteEN ?? $0) } }
+    var priceText: String { Fmt.price(price, note: priceNote) }
     var seatsLeft: Int { max(0, capacity - joined) }
     /// Items with a capacity of 0 have no seat limit.
     var hasSeatLimit: Bool { capacity > 0 }
     var isFull: Bool { hasSeatLimit && seatsLeft == 0 }
+
+    /// Opening hours read from the English time text, e.g. "Daily 8:00 AM – 8:00 PM" gives 8 to 20.
+    /// With one time only, such as a meetup, it lasts about three hours. Returns nil if there is no time.
+    var openHours: ClosedRange<Int>? {
+        let hours = timeEN.matches(of: #/(\d{1,2})(?::\d{2})?\s*(AM|PM)/#).compactMap { match -> Int? in
+            guard let hour = Int(match.1), (1...12).contains(hour) else { return nil }
+            return hour % 12 + (match.2 == "PM" ? 12 : 0)
+        }
+        guard let open = hours.first else { return nil }
+        guard hours.count > 1 else { return open...(open + 3) }
+        return open...(hours[1] > open ? hours[1] : hours[1] + 24) // closes after midnight
+    }
+
+    /// Is there at least one hour left to visit at this time? Places with unknown hours, such as museums, are only suggested in the daytime.
+    func isOpen(at hour: Int) -> Bool {
+        guard let openHours else { return (9...17).contains(hour) }
+        return hour >= openHours.lowerBound && hour + 1 <= openHours.upperBound
+    }
 
     /// The last day has passed (events, courses and paid ads).
     var hasEnded: Bool {

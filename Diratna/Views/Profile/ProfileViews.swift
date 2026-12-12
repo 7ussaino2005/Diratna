@@ -78,8 +78,6 @@ struct ProfileView: View {
                     Button(role: .destructive) { confirmLogout = true } label: {
                         Label(L.t("تسجيل الخروج", "Log out"), systemImage: "rectangle.portrait.and.arrow.right")
                     }
-                } footer: {
-                    Text("Diratna v1.0 · IT8108 Group 03").frame(maxWidth: .infinity)
                 }
             }
         }
