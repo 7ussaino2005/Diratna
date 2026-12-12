@@ -88,6 +88,7 @@ Diratna/
   - `cycling`: Public Domain Mark, <https://www.flickr.com/photos/115357548@N08/51847242395>
   - `cake_decorating`: CC0, <https://stocksnap.io/photo/birthday-cake-W7T1J6B7DM>
   - `first_aid`: Public Domain Mark, <https://www.flickr.com/photos/156869144@N02/52197642417>
+  - `phone_photography`: CC0, <https://stocksnap.io/photo/holding-smartphone-4PMYDANTCD>
 - Photos from Wikimedia Commons (made smaller; `clothes_store` is also cropped):
   - `museum_visit`: Zairon, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), <https://commons.wikimedia.org/wiki/File:Manama_Bahrain_National_Museum_Exterior_2.jpg>
   - `dilmun_mounds`: Think Heritage / Melanie Münzner, [CC BY-SA 1.0](https://creativecommons.org/licenses/by-sa/1.0), <https://commons.wikimedia.org/wiki/File:Bahrein-site_1542_0002.jpg>
@@ -95,7 +96,9 @@ Diratna/
   - `elders_meetup`: Abdulla Al Muhairi, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0), <https://commons.wikimedia.org/wiki/File:A_dallah_of_Arabic_coffee.jpg>
   - `color_run`: U.S. Army / Sgt. Duong Le, Public domain, <https://commons.wikimedia.org/wiki/File:Dash_of_Color_5K_Run_(9652548).jpg>
   - `clothes_store`: Wikiklrsc, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0), <https://commons.wikimedia.org/wiki/File:PRIMARK_store_Boston_Massachusetts_09172015.jpg>
-- `muharraq_nights`: provided by the group, source to be confirmed
+  - `muharraq_nights`: Zairon, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), <https://commons.wikimedia.org/wiki/File:Muharraq_Bayt_Siyadi_Minarett.jpg>
+  - `home_evening`: Ahmed Ali, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0), <https://commons.wikimedia.org/wiki/File:Manama_Night_(59168542).jpeg>
+  - `home_morning`: Zairon, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), <https://commons.wikimedia.org/wiki/File:Manama_Bahrain_Bay_03.jpg>
 - The other photos and the drawings come from the group's Figma prototype
 - The Apple Pay and BenefitPay logos belong to their owners and only label the demo payment options
 - Parts of this project were developed with AI assistance (Claude)

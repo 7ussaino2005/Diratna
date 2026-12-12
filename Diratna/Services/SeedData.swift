@@ -268,6 +268,9 @@ enum SeedData {
                                title: "تصوير بالجوال للمبتدئين", area: "المنامة", place: "العدلية", dates: "5:00 PM – 7:00 PM",
                                price: 12, about: "ساعتين تتعلم فيها الإضاءة والتكوين وتعديل الصور.", contact: "33004455")
         a.createdAt = Date().addingTimeInterval(-3600)
+        a.photoName = "girls_meetup"
+        b.photoName = "home_evening"
+        c.photoName = "phone_photography"
         a.start = d(2026, 12, 15)
         b.start = d(2026, 12, 14); b.end = d(2026, 12, 20)
         c.start = d(2026, 12, 20); c.end = d(2026, 12, 20); c.capacity = 15

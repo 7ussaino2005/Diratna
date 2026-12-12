@@ -73,7 +73,7 @@ final class RequestsViewModel {
     /// Turns an approved request into an item that users can see.
     private func makeItem(from request: ListingRequest) -> Item {
         let area = Area.find(request.area)
-        var item = Item(id: "req-" + request.id, category: request.kind.category,
+        var item = Item(id: request.itemID, category: request.kind.category,
                         titleAR: request.title, titleEN: request.title,
                         areaAR: request.area, areaEN: area?.en ?? request.area,
                         placeAR: request.place, placeEN: request.place,
@@ -81,6 +81,7 @@ final class RequestsViewModel {
                         timeAR: request.dates, timeEN: request.dates)
         item.price = request.price
         item.imageURL = request.logoURL
+        item.photoName = request.photoName
         item.symbol = request.kind.icon
         item.start = request.start
         if let area {

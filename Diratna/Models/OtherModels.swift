@@ -183,6 +183,11 @@ struct ListingRequest: Identifiable, Hashable {
     var about: String
     var contact: String
     var logoURL: String? = nil
+    var photoName: String? = nil      // photo inside Assets.xcassets (demo requests)
+
+    /// Id of the item that is published when an admin approves this request.
+    var itemID: String { "req-" + id }
+
     var status: Status = .pending
     var reason: String? = nil
     var adPlacement: String? = nil
@@ -211,6 +216,7 @@ struct ListingRequest: Identifiable, Hashable {
                   price: (d["price"] as? NSNumber)?.doubleValue ?? 0, about: d["about"] as? String ?? "",
                   contact: d["contact"] as? String ?? "")
         logoURL = d["logoURL"] as? String
+        photoName = d["photoName"] as? String
         status = Status(rawValue: d["status"] as? String ?? "") ?? .pending
         reason = d["reason"] as? String
         adPlacement = d["adPlacement"] as? String
@@ -232,6 +238,7 @@ struct ListingRequest: Identifiable, Hashable {
                                 "capacity": capacity, "meetPoint": meetPoint,
                                 "createdAt": Timestamp(date: createdAt)]
         if let logoURL { d["logoURL"] = logoURL }
+        if let photoName { d["photoName"] = photoName }
         if let reason { d["reason"] = reason }
         if let adPlacement { d["adPlacement"] = adPlacement }
         if let group { d["group"] = group }

@@ -482,6 +482,7 @@ struct InfoPageView: View {
         Gabby Canonizado (CC BY 2.0)
         Abdulla Al Muhairi (CC BY 2.0)
         Wikiklrsc (CC BY-SA 3.0)
+        Ahmed Ali (CC BY 3.0)
         """
     }
 

@@ -4,26 +4,39 @@ import SwiftUI
 
 // MARK: - Splash
 
-/// Animated splash shown while the app checks the saved session.
+/// Splash shown while the app checks the saved session.
+/// The logo has the same size and position as on the launch screen, so it does not jump.
 struct SplashView: View {
     @State private var appear = false
+
     var body: some View {
         ZStack {
-            Theme.headerGradient.ignoresSafeArea()
-            VStack(spacing: 14) {
-                Image("LaunchLogo")
-                    .resizable().scaledToFit()
-                    .frame(width: 150)
-                    .scaleEffect(appear ? 1 : 0.8)
-                    .opacity(appear ? 1 : 0)
-                Text(L.t("كل اللي يصير في البحرين.. في مكان واحد", "Everything happening in Bahrain, in one place"))
-                    .font(.app(14))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .opacity(appear ? 1 : 0)
-                ProgressView().tint(.white).padding(.top, 20)
-            }
+            Color("LaunchBackground")
+            Image("LaunchLogo")
+                .accessibilityLabel("Diratna")
+                .overlay(alignment: .bottom) {
+                    // Placed under the logo without moving it.
+                    slogan.alignmentGuide(.bottom) { $0[.top] - 28 }
+                }
         }
-        .onAppear { withAnimation(.spring(duration: 0.8)) { appear = true } }
+        .ignoresSafeArea()
+        .onAppear { withAnimation(.easeOut(duration: 0.6)) { appear = true } }
+    }
+
+    /// The marketing words and the loading spinner.
+    private var slogan: some View {
+        VStack(spacing: 8) {
+            Text(L.t("اكتشف البحرين على كيفك", "Explore Bahrain your way"))
+                .font(.app(22, .bold)).foregroundStyle(Theme.tealText)
+            Text(L.t("فعاليات، أنشطة، دورات وأكثر",
+                     "Events, activities, courses and more"))
+                .font(.app(14)).foregroundStyle(Theme.muted)
+            ProgressView().tint(Theme.tealText).padding(.top, 18)
+        }
+        .multilineTextAlignment(.center)
+        .frame(width: 320)
+        .opacity(appear ? 1 : 0)
+        .offset(y: appear ? 0 : 10)
     }
 }
 

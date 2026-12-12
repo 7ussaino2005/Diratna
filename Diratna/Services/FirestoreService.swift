@@ -136,6 +136,12 @@ final class FirestoreService {
                 batch.setData(review.data, forDocument: itemRef.collection("reviews").document("seed-" + review.id))
             }
         }
+        // Demo requests that an admin already approved are items now, so they get their photo too.
+        for request in SeedData.requests where oldItems.contains(request.itemID) {
+            if let photo = request.photoName {
+                batch.updateData(["photoName": photo], forDocument: db.collection("items").document(request.itemID))
+            }
+        }
         for request in SeedData.requests where !oldRequests.contains(request.id) {
             batch.setData(request.data, forDocument: db.collection("requests").document(request.id))
         }

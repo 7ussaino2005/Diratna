@@ -66,7 +66,7 @@ struct CategoryCard: View {
                 .background(category.color, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             Spacer(minLength: 12)
             Text(category.title).font(.app(19, .bold)).minimumScaleFactor(0.8)
-            Text("\(count) \(category.unit)").font(.app(12, .medium)).opacity(0.9)
+            Text(L.line("\(count) \(category.unit)")).font(.app(12, .medium)).opacity(0.9)
         }
         .foregroundStyle(.white)
         .padding(14)

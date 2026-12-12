@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// Home screen: greeting, points, categories, featured carousel and one section per category (F2).
+/// Home screen: photo header, points, categories, featured carousel and one section per category (F2).
 struct HomeView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(CatalogViewModel.self) private var catalog
@@ -11,8 +11,14 @@ struct HomeView: View {
     @State private var heroIndex = 0
     @State private var showPlanner = false
 
-    private var greeting: String {
-        Calendar.current.component(.hour, from: Date()) < 12 ? L.t("صباح الخير", "Good morning") : L.t("مساء الخير", "Good evening")
+    /// Height of the status bar.
+    @State private var topInset: CGFloat = 0
+    /// True when the header has been scrolled away.
+    @State private var scrolled = false
+
+    /// Events and activities that are on right now.
+    private var liveCount: Int {
+        catalog.items.filter { $0.category != .openings && $0.status?.live == true }.count
     }
 
     private var heroItems: [Item] { catalog.featured }
@@ -20,7 +26,8 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header
+                HomeHeader(firstName: session.user?.firstName ?? "", points: session.user?.points ?? 0,
+                           liveCount: liveCount, topInset: topInset)
 
                 // Categories
                 VStack(alignment: .leading, spacing: 12) {
@@ -55,9 +62,13 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.bg)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // Colours the area behind the status bar like the header.
-            Color.clear.frame(height: 0).background(Theme.tealDark)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 260 } action: { _, new in
+            withAnimation(.easeInOut(duration: 0.2)) { scrolled = new }
+        }
+        .overlay(alignment: .top) {
+            // Keeps the clock readable after the photo has scrolled away.
+            Color.clear.frame(height: 0).background(Theme.tealDark).opacity(scrolled ? 1 : 0)
         }
         .refreshable { await catalog.load() }
         .toolbar(.hidden, for: .navigationBar)
@@ -83,65 +94,6 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal)
-    }
-
-    // MARK: Header with brand, greeting and points
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 10) {
-                    Image("LaunchLogo").resizable().scaledToFit().frame(height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("ديرتنا").font(.app(24, .bold))
-                        Text("DIRATNA").font(.app(10, .medium)).tracking(2).foregroundStyle(Theme.gold)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Diratna")
-                Spacer()
-                NavigationLink {
-                    ExploreView(category: nil)
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                }
-                .accessibilityLabel(L.t("بحث", "Search"))
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(greeting + L.t("، ", ", ") + (session.user?.firstName ?? "")).font(.app(21, .bold))
-                Text(L.t("وين بتروح اليوم؟", "Where to today?")).font(.app(14)).opacity(0.8)
-            }
-            NavigationLink { RewardsView() } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("رصيدك", "Your balance")).font(.app(12)).opacity(0.75)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(session.user?.points ?? 0)").font(.app(30, .heavy))
-                            Text(L.t("نقطة", "points")).font(.app(13, .semibold)).foregroundStyle(Theme.gold)
-                        }
-                        .fixedSize()
-                    }
-                    Spacer()
-                    Label(L.t("المكافآت", "Rewards"), systemImage: "star.fill")
-                        .font(.app(13, .semibold))
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .foregroundStyle(Theme.gold)
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                }
-                .padding(16)
-                .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 22))
-            }
-            .buttonStyle(.plain)
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal)
-        .padding(.top, 14)
-        .padding(.bottom, 22)
-        .background(Theme.headerGradient)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30))
     }
 
     // MARK: Featured carousel
