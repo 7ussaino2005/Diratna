@@ -30,7 +30,7 @@ struct HomeView: View {
                     }
                     .padding(.horizontal)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 14) {
+                        HStack(alignment: .top, spacing: 14) {
                             ForEach(ItemCategory.allCases) { category in
                                 NavigationLink(value: category) { CategoryTile(category: category) }
                                     .buttonStyle(.plain)
@@ -121,10 +121,12 @@ struct HomeView: View {
                             Text("\(session.user?.points ?? 0)").font(.app(30, .heavy))
                             Text(L.t("نقطة", "points")).font(.app(13, .semibold)).foregroundStyle(Theme.gold)
                         }
+                        .fixedSize()
                     }
                     Spacer()
                     Label(L.t("المكافآت", "Rewards"), systemImage: "star.fill")
                         .font(.app(13, .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.5)
                         .foregroundStyle(Theme.gold)
                         .padding(.horizontal, 12).padding(.vertical, 9)
                         .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
@@ -162,6 +164,7 @@ struct HomeView: View {
                         }
                         .foregroundStyle(.white)
                         .padding(16)
+                        .padding(.bottom, 18) // Room for the page dots
                     }
                 }
                 .buttonStyle(.plain)
@@ -194,6 +197,7 @@ struct HomeView: View {
             }
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true) // Both cards get the same height
         .padding(.horizontal)
     }
 
@@ -208,7 +212,7 @@ struct HomeView: View {
             Text(subtitle).font(.app(11)).opacity(0.75)
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
         .background(color, in: RoundedRectangle(cornerRadius: 20))
     }

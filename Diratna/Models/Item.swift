@@ -77,7 +77,7 @@ struct Item: Identifiable, Hashable {
         if category == .gatherings {
             if isFull { return (L.t("مكتمل", "Full"), false) }
             if !hasSeatLimit { return (L.t("التسجيل مفتوح", "Registration open"), true) }
-            return seatsLeft <= 5 ? (L.t("باقي \(seatsLeft) مقاعد", "Only \(seatsLeft) seats left"), false)
+            return seatsLeft <= 5 ? (L.t("باقي \(seatsLeft) مقاعد", "Only \(L.plural(seatsLeft, "seat", "seats")) left"), false)
                                   : (L.t("التسجيل مفتوح", "Registration open"), true)
         }
         if category == .openings, let start {

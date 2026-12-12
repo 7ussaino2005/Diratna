@@ -116,7 +116,7 @@ struct ExploreView: View {
 
                 if filter.activeCount > 0 { activeFilterChips }
 
-                Text(L.t("\(results.count) نتيجة", "\(results.count) results"))
+                Text(L.t("\(results.count) نتيجة", L.plural(results.count, "result", "results")))
                     .font(.app(17, .bold))
                     .padding(.horizontal)
 
@@ -204,6 +204,7 @@ struct ExploreView: View {
                 } label: {
                     Label(L.t("اختار لي", "Pick for me"), systemImage: "dice")
                         .font(.app(12, .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.5)
                         .padding(.horizontal, 12).frame(height: 44)
                         .background(category?.color ?? Theme.teal, in: RoundedRectangle(cornerRadius: 13))
                         .foregroundStyle(.white)

@@ -240,7 +240,7 @@ struct MyBookingsView: View {
                 }
                 .font(.app(12)).foregroundStyle(Theme.muted)
                 HStack {
-                    Text("#\(booking.code)").font(.app(11)).foregroundStyle(Theme.muted)
+                    Text(L.code("#\(booking.code)")).font(.app(11)).foregroundStyle(Theme.muted)
                     Spacer()
                     Text(Fmt.price(booking.total)).font(.app(14, .bold)).foregroundStyle(Theme.tealText)
                 }
@@ -378,8 +378,8 @@ struct RewardsView: View {
                 .listRowBackground(Theme.headerGradient)
             }
             Section(L.t("كيف تجمع النقاط؟", "How to earn points")) {
-                LabeledContent(L.t("حجز", "Booking"), value: "+\(Reward.bookingPoints)")
-                LabeledContent(L.t("تعليق", "Review"), value: "+\(Reward.reviewPoints)")
+                LabeledContent(L.t("حجز", "Booking"), value: L.code("+\(Reward.bookingPoints)"))
+                LabeledContent(L.t("تعليق", "Review"), value: L.code("+\(Reward.reviewPoints)"))
             }
             Section {
                 ForEach(Reward.all) { rewardRow($0, points: points) }
@@ -431,6 +431,7 @@ struct RewardsView: View {
             Spacer()
             Button(points >= reward.cost ? L.t("استبدل", "Redeem") : L.t("مقفول", "Locked")) { confirming = reward }
                 .buttonStyle(.borderedProminent)
+                .fixedSize()
                 .tint(Theme.teal)
                 .disabled(points < reward.cost || working)
         }

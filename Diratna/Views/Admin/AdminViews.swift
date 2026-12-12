@@ -115,7 +115,7 @@ struct AdminRequestDetailView: View {
                     }
                     if request.kind == .ad {
                         LabeledContent(L.t("مكان الإعلان", "Placement"), value: AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "")
-                        LabeledContent(L.t("المدة", "Duration"), value: L.t("\(request.adDays) أيام", "\(request.adDays) days"))
+                        LabeledContent(L.t("المدة", "Duration"), value: L.t("\(request.adDays) أيام", L.plural(request.adDays, "day", "days")))
                         LabeledContent(L.t("التكلفة", "Cost"), value: Fmt.price(request.adCost))
                     } else {
                         LabeledContent(L.t("السعر", "Price"), value: Fmt.price(request.price))
@@ -184,7 +184,7 @@ struct RejectSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("\(request.title) · \(request.ownerName)").font(.app(14, .semibold))
+                    Text(L.line(request.title, request.ownerName)).font(.app(14, .semibold))
                 }
                 Section(L.t("سبب الرفض (يوصل للمحل)", "Reason (sent to the shop)")) {
                     ForEach(RequestsViewModel.rejectReasons, id: \.self) { r in

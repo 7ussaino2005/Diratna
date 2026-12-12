@@ -34,8 +34,13 @@ struct BookingSheet: View {
         Form {
             Section(L.t("اختار اليوم", "Choose a day")) { dayPicker }
             Section(L.t("اختار الوقت", "Choose a time")) {
-                Picker(L.t("الوقت", "Time"), selection: $viewModel.time) {
-                    ForEach(viewModel.times, id: \.self) { Text($0).tag($0) }
+                if viewModel.times.count > 1 {
+                    Picker(L.t("الوقت", "Time"), selection: $viewModel.time) {
+                        ForEach(viewModel.times, id: \.self) { Text($0).tag($0) }
+                    }
+                } else {
+                    // One fixed time: plain text, so a long time is never cut off.
+                    Text(viewModel.time)
                 }
             }
             Section {
@@ -44,7 +49,7 @@ struct BookingSheet: View {
                 }
             } footer: {
                 if item.hasSeatLimit {
-                    Text(L.t("باقي \(item.seatsLeft) مقعد", "\(item.seatsLeft) seats left"))
+                    Text(L.t("باقي \(item.seatsLeft) مقعد", "\(L.plural(item.seatsLeft, "seat", "seats")) left"))
                 }
             }
             Section {
@@ -110,7 +115,7 @@ struct BookingSheet: View {
                     ForEach(rewards) { Text($0.title).tag(Reward?.some($0)) }
                 }
             }
-            LabeledContent("\(item.priceText) × \(viewModel.people)", value: Fmt.price(viewModel.subtotal))
+            LabeledContent(L.line(item.priceText, "\(viewModel.people)", separator: " × "), value: Fmt.price(viewModel.subtotal))
             if viewModel.discount > 0 {
                 LabeledContent(L.t("خصم النقاط", "Points discount"), value: "− " + Fmt.price(viewModel.discount))
                     .foregroundStyle(Theme.successText)
@@ -153,7 +158,7 @@ struct BookingConfirmationView: View {
                     .padding(.top, 40)
                     .accessibilityHidden(true)
                 Text(L.t("تم الحجز!", "Booked!")).font(.app(26, .bold))
-                Text(L.t("رقم الحجز #\(booking.code)", "Booking ID #\(booking.code)"))
+                Text(L.t("رقم الحجز \(L.code("#\(booking.code)"))", "Booking ID #\(booking.code)"))
                     .font(.app(14)).foregroundStyle(Theme.muted)
                 VStack(spacing: 10) {
                     LabeledContent(L.t("الحجز", "Booking"), value: booking.itemTitle)
@@ -164,7 +169,7 @@ struct BookingConfirmationView: View {
                 }
                 .font(.app(14))
                 .card()
-                Label(L.t("كسبت +\(Reward.bookingPoints) نقطة", "You earned +\(Reward.bookingPoints) points"), systemImage: "star.fill")
+                Label(L.t("كسبت \(L.code("+\(Reward.bookingPoints)")) نقطة", "You earned +\(Reward.bookingPoints) points"), systemImage: "star.fill")
                     .font(.app(14, .semibold)).foregroundStyle(Theme.goldText)
                 Button(L.t("تمام", "Done"), action: onDone)
                     .buttonStyle(PrimaryButtonStyle(color: color))
@@ -222,7 +227,7 @@ struct WriteReviewSheet: View {
                     if let error = viewModel.errorMessage {
                         Text(error).foregroundStyle(Theme.dangerText)
                     } else {
-                        Text(L.t("تكسب +\(Reward.reviewPoints) نقطة على كل تعليق", "Earn +\(Reward.reviewPoints) points for every review"))
+                        Text(L.t("تكسب \(L.code("+\(Reward.reviewPoints)")) نقطة على كل تعليق", "Earn +\(Reward.reviewPoints) points for every review"))
                     }
                 }
             }

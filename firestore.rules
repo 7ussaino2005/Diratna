@@ -18,6 +18,8 @@ service cloud.firestore {
     // The fields this update changes.
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function near(a, b) { return math.abs(a - b) < 0.01; }
+    // Firestore rules have no math.min.
+    function smaller(a, b) { return a < b ? a : b; }
 
     // ---------- Users: private to their owner ----------
     match /users/{uid} {
@@ -33,7 +35,7 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
 
-      allow update: if isOwner(uid) && (editsProfile() || earnsFromBooking(uid) || earnsFromReview(uid) || redeems());
+      allow update: if isOwner(uid) && (editsProfile() || redeems() || earnsFromBooking(uid) || earnsFromReview(uid));
 
       function editsProfile() {
         return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved']);
@@ -41,7 +43,7 @@ service cloud.firestore {
 
       // +50 points, only together with a new booking by this user.
       function earnsFromBooking(uid) {
-        let id = request.resource.data.lastBookingId;
+        let id = request.resource.data.get('lastBookingId', 'none');
         return changed().hasOnly(['points', 'rewards', 'lastBookingId'])
           && request.resource.data.points == resource.data.points + 50
           && !exists(bookingPath(id))
@@ -62,7 +64,7 @@ service cloud.firestore {
 
       // +20 points, only together with this user's first review of an item.
       function earnsFromReview(uid) {
-        let itemId = request.resource.data.lastReviewItemId;
+        let itemId = request.resource.data.get('lastReviewItemId', 'none');
         return changed().hasOnly(['points', 'lastReviewItemId'])
           && request.resource.data.points == resource.data.points + 20
           && !exists(reviewPath(itemId, uid))
@@ -109,11 +111,11 @@ service cloud.firestore {
     match /items/{itemId} {
       allow read: if signedIn();
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || takesSeats(itemId) || addsRating(itemId);
+      allow update: if isAdmin() || addsRating(itemId) || takesSeats(itemId);
 
       // Seats change only together with a new booking for the same number of people.
       function takesSeats(itemId) {
-        let id = getAfter(userPath(request.auth.uid)).data.lastBookingId;
+        let id = getAfter(userPath(request.auth.uid)).data.get('lastBookingId', 'none');
         let booking = getAfter(bookingPath(id)).data;
         return signedIn()
           && changed().hasOnly(['joined'])
@@ -175,8 +177,8 @@ service cloud.firestore {
       // Keep equal to Reward.swift.
       function expectedDiscount(rewardId, category, subtotal) {
         return rewardId == 'ten-percent' ? subtotal * 0.1
-          : rewardId == 'activity-2' && category == 'activities' ? math.min(2, subtotal)
-          : rewardId == 'course-5' && category == 'courses' ? math.min(5, subtotal)
+          : rewardId == 'activity-2' && category == 'activities' ? smaller(2, subtotal)
+          : rewardId == 'course-5' && category == 'courses' ? smaller(5, subtotal)
           : 0;
       }
     }

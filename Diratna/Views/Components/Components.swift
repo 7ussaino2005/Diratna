@@ -67,6 +67,9 @@ struct CategoryTag: View {
 /// Horizontal list row used in Explore, Saved and search results.
 struct ItemRow: View {
     let item: Item
+    @Environment(\.dynamicTypeSize) private var textSize
+    /// Very large text gets extra lines instead of being cut off.
+    private var lines: Int { textSize.isAccessibilitySize ? 3 : 1 }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -80,9 +83,9 @@ struct ItemRow: View {
                 Text(item.title)
                     .font(.app(15, .semibold))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 Label(item.place, systemImage: "mappin")
-                    .font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                    .font(.app(12)).foregroundStyle(Theme.muted).lineLimit(lines)
                 HStack {
                     Text(item.priceText).font(.app(14, .bold)).foregroundStyle(item.category.textColor)
                     Spacer()
@@ -105,6 +108,9 @@ struct ItemRow: View {
 struct ItemCard: View {
     let item: Item
     var width: CGFloat? = 220
+    @Environment(\.dynamicTypeSize) private var textSize
+    /// Very large text gets extra lines instead of being cut off.
+    private var lines: Int { textSize.isAccessibilitySize ? 3 : 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -119,8 +125,8 @@ struct ItemCard: View {
                 }
             VStack(alignment: .leading, spacing: 5) {
                 CategoryTag(text: item.group ?? item.category.title, color: item.category.color)
-                Text(item.title).font(.app(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                Label(item.area, systemImage: "mappin").font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(item.title).font(.app(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(lines)
+                Label(item.area, systemImage: "mappin").font(.app(12)).foregroundStyle(Theme.muted).lineLimit(lines)
                 HStack {
                     Text(item.priceText).font(.app(13, .bold)).foregroundStyle(item.category.textColor)
                     Spacer()
@@ -163,6 +169,8 @@ struct SectionHeader<Destination: View>: View {
 /// Square category tile like the reference design (deep colour + light icon).
 struct CategoryTile: View {
     let category: ItemCategory
+    /// Grows with the text size, so long names are not split.
+    @ScaledMetric private var labelWidth = 80.0
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: category.icon)
@@ -176,7 +184,7 @@ struct CategoryTile: View {
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .frame(width: 80)
+                .frame(width: labelWidth)
         }
     }
 }
@@ -237,7 +245,7 @@ struct CategoryHeader: View {
                 .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 3) {
                 Text(category.title).font(.app(24, .bold))
-                Text("\(count) \(category.unit) · \(category.subtitle)").font(.app(12)).opacity(0.85)
+                Text(L.line("\(count) \(category.unit)", category.subtitle)).font(.app(12)).opacity(0.85)
             }
             Spacer()
         }

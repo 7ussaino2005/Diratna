@@ -104,10 +104,10 @@ struct SubmitRequestView: View {
         Section {
             Picker(L.t("مكان الإعلان", "Placement"), selection: $form.placement) {
                 ForEach(AdPlacement.allCases) { placement in
-                    Text("\(placement.title) · \(Fmt.price(placement.pricePerDay))\(L.t("/يوم", "/day"))").tag(placement)
+                    Text(L.line(placement.title, Fmt.price(placement.pricePerDay) + L.t("/يوم", "/day"))).tag(placement)
                 }
             }
-            Stepper(L.t("المدة: \(form.adDays) أيام", "Duration: \(form.adDays) days"), value: $form.adDays, in: 1...30)
+            Stepper(L.t("المدة: \(form.adDays) أيام", "Duration: \(L.plural(form.adDays, "day", "days"))"), value: $form.adDays, in: 1...30)
             LabeledContent(L.t("التكلفة", "Cost"), value: Fmt.price(form.adCost)).fontWeight(.semibold)
         } header: {
             Text(L.t("الإعلان", "Advertising"))
@@ -216,11 +216,12 @@ struct RequestRow: View {
                 StatusPill(status: request.status)
             }
             Text(request.title).font(.app(15, .semibold))
-            Text("\(request.ownerName) · \(Area.title(for: request.area)) · \(Fmt.relative(request.createdAt))")
+            Text(L.line(request.ownerName, Area.title(for: request.area), Fmt.relative(request.createdAt)))
                 .font(.app(12)).foregroundStyle(Theme.muted)
             if request.kind == .ad {
-                Text(L.t("\(AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "") · \(request.adDays) أيام · \(Fmt.price(request.adCost))",
-                         "\(AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "") · \(request.adDays) days · \(Fmt.price(request.adCost))"))
+                Text(L.line(AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "",
+                            L.t("\(request.adDays) أيام", L.plural(request.adDays, "day", "days")),
+                            Fmt.price(request.adCost)))
                     .font(.app(12)).foregroundStyle(Theme.muted)
             }
             if request.status == .rejected, let reason = request.reason {

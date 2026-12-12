@@ -25,7 +25,7 @@ struct LuckyPickView: View {
                 Text(L.t("شنو تبي؟", "What are you in the mood for?")).font(.app(14, .semibold))
                 categoryChips
 
-                Text(L.t("في هاليوم فيه \(count) خيار", "\(count) options on this day"))
+                Text(L.t("في هاليوم فيه \(count) خيار", "\(L.plural(count, "option", "options")) on this day"))
                     .font(.app(13)).foregroundStyle(Theme.muted)
 
                 slot
@@ -92,7 +92,7 @@ struct LuckyPickView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(item.title).font(.app(16, .bold))
-                            Text("\(item.area) · \(item.priceText)").font(.app(12)).foregroundStyle(Theme.muted)
+                            Text(L.line(item.area, item.priceText)).font(.app(12)).foregroundStyle(Theme.muted)
                         }
                         Spacer()
                         CategoryTag(text: item.category.title, color: item.category.color)
@@ -186,7 +186,7 @@ struct PlannerView: View {
             VStack(alignment: .leading) {
                 Text(Fmt.hour(stop.hour)).font(.app(13, .bold)).foregroundStyle(Theme.tealText)
                 Text(stop.item.title).font(.app(14, .semibold))
-                Text("\(stop.item.place) · \(stop.item.time)").font(.app(12)).foregroundStyle(Theme.muted)
+                Text(L.line(stop.item.place, stop.item.time)).font(.app(12)).foregroundStyle(Theme.muted)
             }
         }
     }

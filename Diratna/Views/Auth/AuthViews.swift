@@ -214,9 +214,9 @@ struct SignupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 StepIndicator(step: 1)
-                Text(L.t("أنشئ حسابك", "Create your account")).font(.app(24, .bold)).frame(maxWidth: .infinity)
+                Text(L.t("أنشئ حسابك", "Create your account")).font(.app(24, .bold)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 Text(L.t("انضم لديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
-                    .font(.app(14)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
+                    .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
 
                 HStack(alignment: .top, spacing: 10) {
                     AuthField(title: L.t("الاسم الأول", "First name"), icon: "person", text: $form.firstName,
@@ -227,7 +227,7 @@ struct SignupView: View {
                 AuthField(title: L.t("اسم المستخدم", "Username"), icon: "at", text: $form.username,
                           error: form.visibleError(.username), contentType: .username, ltr: true) { form.touched.insert(.username) }
                     .onChange(of: form.username) { _, new in form.username = new.lowercased().replacingOccurrences(of: " ", with: "") }
-                Text(L.t("حروف إنجليزية صغيرة وأرقام و _ بس، من 3 إلى 20", "Lowercase letters, numbers and _ only, 3–20 characters"))
+                Text(L.t("حروف إنجليزية صغيرة وأرقام و _ و . بس، من 3 إلى 20", "Lowercase letters, numbers, _ and . only, 3–20 characters"))
                     .font(.app(11)).foregroundStyle(Theme.muted)
                 AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $form.email,
                           error: form.visibleError(.email), keyboard: .emailAddress, contentType: .emailAddress, ltr: true) { form.touched.insert(.email) }

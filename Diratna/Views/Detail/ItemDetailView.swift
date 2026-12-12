@@ -11,6 +11,7 @@ struct ItemDetailView: View {
     @Environment(CatalogViewModel.self) private var catalog
     @Environment(SessionViewModel.self) private var session
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
 
     @State private var viewModel = ReviewsViewModel()
     @State private var showBooking = false
@@ -49,7 +50,7 @@ struct ItemDetailView: View {
                             HStack(spacing: 6) {
                                 StarsView(rating: item.rating)
                                 Text(String(format: "%.1f", item.rating)).font(.app(13, .bold))
-                                Text(L.t("(\(item.reviewCount) تقييم)", "(\(item.reviewCount) reviews)")).font(.app(12)).foregroundStyle(Theme.muted)
+                                Text(L.t("(\(item.reviewCount) تقييم)", "(\(L.plural(item.reviewCount, "review", "reviews")))")).font(.app(12)).foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -109,16 +110,18 @@ struct ItemDetailView: View {
     private func infoGrid(_ item: Item) -> some View {
         let dateText: String = {
             if item.category == .gatherings, let next = item.nextMeetupDate {
-                return L.t("\(item.time) · الجاية \(Fmt.day(next))", "\(item.time) · next \(Fmt.day(next))")
+                return L.t("الجاية \(Fmt.day(next))", "Next: \(Fmt.day(next))")
             }
             if item.category == .openings, let start = item.start { return L.t("افتتح \(Fmt.day(start))", "Opened \(Fmt.day(start))") }
             return Fmt.range(item.start, item.end)
         }()
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+        // Two columns, or one column when the user chose a very large text size.
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 2)
+        return LazyVGrid(columns: columns, spacing: 10) {
             InfoTile(icon: "calendar", title: item.category == .openings ? L.t("الافتتاح", "Opening") : L.t("التاريخ", "Date"), value: dateText, color: item.category.textColor)
             InfoTile(icon: "clock", title: item.category == .openings ? L.t("ساعات العمل", "Hours") : L.t("الوقت", "Time"), value: item.time, color: item.category.textColor)
             InfoTile(icon: "banknote", title: item.category == .gatherings ? L.t("رسوم الباص", "Bus fee") : L.t("السعر", "Price"), value: item.priceText, color: item.category.textColor)
-            InfoTile(icon: "person.2", title: L.t("الأعمار", "Ages"), value: "\(item.ages) · \(item.audience.title)", color: item.category.textColor)
+            InfoTile(icon: "person.2", title: L.t("الأعمار", "Ages"), value: L.line(item.ages, item.audience.title), color: item.category.textColor)
             if let meet = item.meetPoint {
                 InfoTile(icon: "bus", title: L.t("نقطة التجمع والباص", "Meeting point & bus"), value: meet, color: item.category.textColor)
             }
@@ -131,7 +134,7 @@ struct ItemDetailView: View {
     private func seats(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L.t("\(item.joined) مسجّل من \(item.capacity) · باقي \(item.seatsLeft) مقعد",
-                     "\(item.joined) of \(item.capacity) registered · \(item.seatsLeft) seats left"))
+                     "\(item.joined) of \(item.capacity) registered · \(L.plural(item.seatsLeft, "seat", "seats")) left"))
                 .font(.app(14, .semibold))
             ProgressView(value: Double(item.joined), total: Double(max(item.capacity, 1)))
                 .tint(item.seatsLeft <= 5 ? .orange : Theme.success)
@@ -302,7 +305,7 @@ struct InfoTile: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 70, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line))
         .accessibilityElement(children: .combine)

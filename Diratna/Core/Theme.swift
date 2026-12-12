@@ -81,6 +81,16 @@ nonisolated enum L {
     static var isArabic: Bool { (UserDefaults.standard.string(forKey: "lang") ?? "ar") == "ar" }
     /// Returns the Arabic or the English text.
     static func t(_ ar: String, _ en: String) -> String { isArabic ? ar : en }
+    /// Joins short texts into one line. The hidden direction marks keep the order
+    /// correct when Arabic and English words are mixed.
+    static func line(_ parts: String..., separator: String = " · ") -> String {
+        let start = isArabic ? "\u{200F}" : "\u{200E}"
+        return start + parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: separator)
+    }
+    /// Keeps codes such as "#DR-12345" and "+50" readable inside Arabic text.
+    static func code(_ text: String) -> String { "\u{2066}\(text)\u{2069}" }
+    /// "1 review" or "2 reviews".
+    static func plural(_ count: Int, _ one: String, _ many: String) -> String { "\(count) \(count == 1 ? one : many)" }
 }
 
 // MARK: - Reusable modifiers
@@ -110,6 +120,9 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.app(16, .semibold))
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 10)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(color.opacity(enabled ? 1 : 0.5), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
