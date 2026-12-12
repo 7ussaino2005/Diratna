@@ -87,6 +87,7 @@ struct AuthField: View {
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 54)
+            .background(error != nil ? Theme.danger.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(error != nil ? Theme.danger : (focused ? Theme.teal : Theme.line), lineWidth: 1.5))
@@ -169,7 +170,7 @@ struct LoginView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.bg)
+        .background { WavesBackground() }
         .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]) }
         .onAppear { session.errorMessage = nil }
     }
@@ -268,7 +269,7 @@ struct SignupView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.bg)
+        .background { WavesBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.errorMessage = nil }
     }
@@ -397,7 +398,7 @@ struct VerifyEmailView: View {
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
         }
-        .background(Theme.bg)
+        .background { WavesBackground() }
     }
 }
 
@@ -453,6 +454,6 @@ struct InterestsView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.bg)
+        .background { WavesBackground() }
     }
 }
