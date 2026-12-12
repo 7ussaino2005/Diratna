@@ -473,11 +473,23 @@ struct InfoPageView: View {
         }
     }
 
+    /// Credits that the photo licences ask for. The full list with links is in README.md.
+    private var photoCredits: String {
+        L.t("الصور من Wikimedia Commons:", "Photos from Wikimedia Commons:") + """
+
+        Zairon (CC BY-SA 4.0)
+        Think Heritage / Melanie Münzner (CC BY-SA 1.0)
+        Gabby Canonizado (CC BY 2.0)
+        Abdulla Al Muhairi (CC BY 2.0)
+        Wikiklrsc (CC BY-SA 3.0)
+        """
+    }
+
     private var text: String {
         switch kind {
         case .about:
-            L.t("ديرتنا يجمع كل اللي يصير في البحرين في مكان واحد: الفعاليات، الأنشطة، الدورات، التجمعات والافتتاحات الجديدة.\n\nمشروع IT8108 – Group 03.",
-                "Diratna brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nIT8108 project – Group 03.")
+            L.t("ديرتنا يجمع كل اللي يصير في البحرين في مكان واحد: الفعاليات، الأنشطة، الدورات، التجمعات والافتتاحات الجديدة.\n\nمشروع IT8108 – Group 03.\n\n\(photoCredits)",
+                "Diratna brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nIT8108 project – Group 03.\n\n\(photoCredits)")
         case .privacy:
             L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور اللي ترفعها في Cloudinary. اسمك الأول يطلع مع تعليقاتك. ما نبيع بياناتك، ونستخدمها بس عشان يشتغل التطبيق.",
                 "Your account and bookings are stored in Firebase, and photos you upload are stored in Cloudinary. Your first name appears with your reviews. We don't sell your data and only use it to run the app.")

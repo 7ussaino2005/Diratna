@@ -175,10 +175,14 @@ struct CategoryTile: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: category.icon)
-                .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(category.tint)
-                .frame(width: 72, height: 72)
-                .background(category.color, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 80, height: 80)
+                .background {
+                    Image(category.photo).resizable().scaledToFill()
+                        .overlay { category.color.opacity(0.62) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 4)
             Text(category.title)
                 .font(.app(12, .medium))

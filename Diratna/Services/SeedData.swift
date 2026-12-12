@@ -35,7 +35,7 @@ enum SeedData {
              ("ليالي المحرق ترجع على طول مسار اللؤلؤ المسجّل في اليونسكو: عروض شعبية، موسيقى، أسواق وورش، ضمن موسم احتفالات البحرين.",
               "Muharraq Nights returns along the UNESCO-listed Pearling Path: folk shows, music, markets and workshops, part of Celebrate Bahrain."),
              ("5:00 م – 11:00 م", "5:00 PM – 11:00 PM"), lat: 26.2572, lng: 50.6119, symbol: "moon.stars") {
-            $0.photoName = "illustration_heritage_houses"; $0.start = d(2026, 12, 1); $0.end = d(2026, 12, 30); $0.rating = 4.8; $0.reviewCount = 3
+            $0.photoName = "muharraq_nights"; $0.start = d(2026, 12, 1); $0.end = d(2026, 12, 30); $0.rating = 4.8; $0.reviewCount = 3
         },
         make("wonder-festival", .events, ("مهرجان وِن و بكم", "Wonder Festival"), ("الصخير", "Sakhir"),
              ("حلبة البحرين الدولية", "Bahrain International Circuit"),

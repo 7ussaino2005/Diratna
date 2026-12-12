@@ -68,6 +68,17 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     /// Light tint used for the icon on top of `color`.
     var tint: Color { Color(hex: tintHex) }
 
+    /// Cover photo of the category card.
+    var photo: String {
+        switch self {
+        case .events: "wonder_festival"
+        case .activities: "bahrain_fort_hero"
+        case .courses: "cake_decorating"
+        case .openings: "fereej_cafe"
+        case .gatherings: "beach_group_meetup"
+        }
+    }
+
     /// Drawing behind the symbol of items that have no photo.
     var illustration: String {
         switch self {

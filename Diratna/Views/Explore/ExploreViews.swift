@@ -4,59 +4,86 @@ import SwiftUI
 
 // MARK: - Categories tab
 
-/// List of the five categories (like the reference design), each with its count.
+/// The five categories as photo cards: one wide card, then two in a row.
 struct CategoriesView: View {
     @Environment(CatalogViewModel.self) private var catalog
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var query = ""
 
+    /// Two columns, four on iPad, or one when the text is very large.
+    private var columns: [GridItem] {
+        let count = textSize.isAccessibilitySize ? 1 : (sizeClass == .regular ? 4 : 2)
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+    }
+
     var body: some View {
-        List {
-            Section {
-                ForEach(ItemCategory.allCases) { category in
-                    NavigationLink(value: category) {
-                        CategoryRow(icon: category.icon, title: category.title,
-                                    subtitle: "\(catalog.items(in: category).count) \(category.unit)",
-                                    color: category.color, tint: category.tint)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L.line(L.t("\(ItemCategory.allCases.count) أقسام", "\(ItemCategory.allCases.count) categories"),
+                            L.t("\(catalog.items.count) تجربة في البحرين", "\(catalog.items.count) experiences in Bahrain")))
+                    .font(.app(13)).foregroundStyle(Theme.muted)
+
+                card(.events, height: sizeClass == .regular ? 280 : 190)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(ItemCategory.allCases.filter { $0 != .events }) { card($0, height: 190) }
                 }
-            } header: {
-                Text(L.t("\(ItemCategory.allCases.count) أقسام · \(catalog.items.count) تجربة في البحرين",
-                         "\(ItemCategory.allCases.count) categories · \(catalog.items.count) experiences in Bahrain"))
-                    .font(.app(12))
             }
+            .padding(.horizontal)
+            .padding(.bottom, 24)
         }
-        .listStyle(.insetGrouped)
+        .background(Theme.bg)
         .navigationTitle(L.t("الأقسام", "Categories"))
-        .searchable(text: $query, prompt: L.t("عن ماذا تبحث اليوم؟", "What are you looking for today?"))
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L.t("عن ماذا تبحث اليوم؟", "What are you looking for today?"))
         .overlay {
             if !query.isEmpty {
                 SearchResultsView(query: query)
             }
         }
     }
+
+    /// One card that opens its category.
+    private func card(_ category: ItemCategory, height: CGFloat) -> some View {
+        NavigationLink(value: category) {
+            CategoryCard(category: category, count: catalog.items(in: category).count, height: height)
+        }
+        .buttonStyle(.plain)
+    }
 }
 
-/// One category in the list.
-struct CategoryRow: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    let color: Color
-    let tint: Color
+/// A category photo with its icon, name and number of items.
+struct CategoryCard: View {
+    let category: ItemCategory
+    let count: Int
+    var height: CGFloat = 190
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
-                .foregroundStyle(tint)
-                .frame(width: 48, height: 48)
-                .background(color, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.app(15, .semibold))
-                Text(subtitle).font(.app(12)).foregroundStyle(Theme.muted)
-            }
+        VStack(alignment: .leading, spacing: 3) {
+            Image(systemName: category.icon)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(category.tint)
+                .frame(width: 42, height: 42)
+                .background(category.color, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            Spacer(minLength: 12)
+            Text(category.title).font(.app(19, .bold)).minimumScaleFactor(0.8)
+            Text("\(count) \(category.unit)").font(.app(12, .medium)).opacity(0.9)
         }
-        .padding(.vertical, 4)
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .background {
+            // The photo is cropped to the card, with a dark fade so the white text is readable.
+            Color.clear
+                .overlay { Image(category.photo).resizable().scaledToFill() }
+                .overlay {
+                    LinearGradient(colors: [.clear, category.color.opacity(0.35), .black.opacity(0.8)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .clipped()
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
