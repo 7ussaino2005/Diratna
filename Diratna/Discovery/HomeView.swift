@@ -1,165 +1,195 @@
-// Builds the home dashboard and links into discovery and activity details.
+// Diratna – F2 · Home screen
+
 import SwiftUI
 
+/// Home screen: photo header, points, categories, featured carousel and one section per category (F2).
 struct HomeView: View {
-    @State private var vm = HomeViewModel()
-    @AppStorage("diratna.interests") private var interests = ""
+    @Environment(SessionViewModel.self) private var session
+    @Environment(CatalogViewModel.self) private var catalog
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.dynamicTypeSize) private var textSize
-    var onShowEvents: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var heroIndex = 0
+    @State private var showPlanner = false
+
+    /// Height of the status bar.
+    @State private var topInset: CGFloat = 0
+    /// True when the header has been scrolled away.
+    @State private var scrolled = false
+
+    /// Events and activities that are on right now.
+    private var liveCount: Int {
+        catalog.items.filter { $0.category != .openings && $0.status?.live == true }.count
+    }
+
+    private var heroItems: [Item] { catalog.featured }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    Image("Logo").resizable().scaledToFit().frame(width: 36)
-                        .accessibilityLabel("Diratna")
-                    Spacer()
-                    Label("\(vm.xp) XP", systemImage: "star.fill")
-                        .font(.subheadline.bold()).foregroundStyle(Color.dNavy)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Color.dLightTeal, in: Capsule())
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Marhaba Hussain,").font(.system(.title3, design: .serif)).italic().foregroundStyle(Color.dTeal)
-                    Text("Where to today?").font(.system(.largeTitle, design: .serif).bold()).foregroundStyle(Color.dNavy)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                banner
-                sectionTitle("Explore Categories")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: textSize.isAccessibilitySize ? 1 : 3)) {
-                    ForEach(ActivityCategory.allCases) { category in
-                        NavigationLink {
-                            DiscoverView(category: category)
-                        } label: {
-                            VStack(spacing: 8) {
-                                Image(category.categoryIcon).resizable().scaledToFit().frame(width: 56, height: 56)
-                                    .accessibilityHidden(true)
-                                Text(category.rawValue).font(.caption.bold()).foregroundStyle(.primary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .padding(7)
-                            .frame(maxWidth: .infinity, minHeight: 76)
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                HStack {
-                    sectionTitle("Recommended for You")
-                    Spacer()
-                    Button {
-                        // AI planner is Abbas's feature.
-                    } label: {
-                        Label("Plan with AI", systemImage: "sparkles")
-                            .font(.caption.bold())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 44)
-                            .background(Color.dTeal, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: sizeClass == .regular ? 2 : 1)) {
-                    ForEach(vm.recommendations(from: interests)) { activity in
-                        NavigationLink {
-                            ActivityDetailView(activity: activity)
-                        } label: {
-                            ZStack(alignment: .bottomLeading) {
-                                ActivityPhoto(imageName: activity.imageName,
-                                              height: textSize.isAccessibilitySize ? 320 : 220,
-                                              symbol: activity.category.symbol)
-                                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(activity.category.rawValue.uppercased())
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 10).padding(.vertical, 5)
-                                        .background(Color.dTeal, in: Capsule())
-                                    Spacer()
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(activity.name).font(.title2.bold())
-                                            Label(activity.location, systemImage: "mappin").font(.subheadline)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "arrow.right")
-                                            .foregroundStyle(Color.dTeal)
-                                            .frame(width: 44, height: 44)
-                                            .background(.white, in: Circle())
-                                            .accessibilityHidden(true)
-                                    }
-                                }
-                                .foregroundStyle(.white)
-                                .padding(16)
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 24))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                HStack {
-                    sectionTitle("Upcoming Events")
-                    Spacer()
-                    Button("See all", action: onShowEvents).font(.subheadline.bold()).frame(minWidth: 44, minHeight: 44)
-                }
-                ForEach(vm.events) { event in
-                    HStack(spacing: 12) {
-                        ActivityPhoto(imageName: event.imageName, height: 48, cornerRadius: 10,
-                                      symbol: "calendar").frame(width: 48)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(event.title).font(.subheadline.bold())
-                            Text(event.venue).font(.caption).foregroundStyle(.secondary)
-                        }
+                HomeHeader(firstName: session.user?.firstName ?? "", points: session.user?.points ?? 0,
+                           liveCount: liveCount, topInset: topInset)
+
+                // Categories
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(L.t("الأقسام", "Categories")).font(.app(18, .bold))
                         Spacer()
-                        Text(event.date).font(.caption.bold()).foregroundStyle(Color.dTeal)
                     }
-                    .padding(10)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                    .accessibilityElement(children: .combine)
+                    .padding(.horizontal)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 14) {
+                            ForEach(ItemCategory.allCases) { category in
+                                NavigationLink(value: category) { CategoryTile(category: category) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
                 }
+
+                if !heroItems.isEmpty { hero }
+
+                aiCards
+
+                if catalog.items.isEmpty { emptyState }
+
+                section(.openings)
+                section(.events)
+                section(.activities)
+                section(.courses)
+                section(.gatherings)
             }
-            .padding(20)
-            .padding(.bottom, 140)
-            .frame(maxWidth: 950)
-            .frame(maxWidth: .infinity)
+            .padding(.bottom, 24)
         }
-        .wavesBackground(pageColor: .dCream)
-        .tint(.dTeal)
+        .background(Theme.bg)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 260 } action: { _, new in
+            withAnimation(.easeInOut(duration: 0.2)) { scrolled = new }
+        }
+        .overlay(alignment: .top) {
+            // Keeps the clock readable after the photo has scrolled away.
+            Color.clear.frame(height: 0).background(Theme.tealDark).opacity(scrolled ? 1 : 0)
+        }
+        .refreshable { await catalog.load() }
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showPlanner) { NavigationStack { PlannerView() } }
     }
 
-    private var banner: some View {
-        ZStack(alignment: .bottomLeading) {
-            ActivityPhoto(imageName: "home_banner_fort", height: textSize.isAccessibilitySize ? 390 : 255,
-                          symbol: "building.columns")
-            LinearGradient(colors: [.black.opacity(0.66), .clear], startPoint: .leading, endPoint: .trailing)
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Bahrain Fort", systemImage: "mappin").font(.caption.bold())
-                Text("Discover Bahrain").font(.title2.bold())
-                Text("Explore activities, heritage, and events across the Kingdom.").font(.subheadline)
-                NavigationLink {
-                    DiscoverView()
-                } label: {
-                    Label("Explore Now", systemImage: "arrow.right")
-                        .font(.subheadline.bold())
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .foregroundStyle(Color.dTeal)
-                        .background(.white, in: Capsule())
+    /// Shown while loading, after an error or when Firestore is empty. Only admins can add the demo data.
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            if catalog.isLoading {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+            } else if let error = catalog.errorMessage {
+                EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل البيانات", "Couldn't load the data"), message: error)
+                Button(L.t("حاول مرة ثانية", "Try again")) { Task { await catalog.load() } }
+                    .buttonStyle(PrimaryButtonStyle())
+            } else {
+                EmptyStateView(icon: "tray", title: L.t("ما في شي للحين", "Nothing here yet"),
+                               message: L.t("ارجع لنا بعدين", "Please check back later"))
+                if session.user?.isAdmin == true {
+                    Button(L.t("تحميل البيانات التجريبية", "Load demo data")) { Task { await catalog.seedDemoData() } }
+                        .buttonStyle(PrimaryButtonStyle())
                 }
             }
-            .foregroundStyle(.white)
-            .padding(20)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal)
     }
 
-    private func sectionTitle(_ title: String) -> some View {
-        HStack(spacing: 8) {
-            Capsule().fill(Color.dTeal).frame(width: 4, height: 18).accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(Color.dNavy)
+    // MARK: Featured carousel
+
+    private var hero: some View {
+        TabView(selection: $heroIndex) {
+            ForEach(Array(heroItems.enumerated()), id: \.element.id) { index, item in
+                NavigationLink(value: item) {
+                    ZStack(alignment: .bottomLeading) {
+                        ItemThumb(item: item, corner: 22)
+                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.adPlacement == nil ? item.category.title : L.t("إعلان", "Ad"))
+                                .font(.app(11, .semibold))
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .background(.ultraThinMaterial, in: Capsule())
+                            Text(item.title).font(.app(21, .bold))
+                            Text(item.place).font(.app(12)).opacity(0.9)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(16)
+                        .padding(.bottom, 18) // Room for the page dots
+                    }
+                }
+                .buttonStyle(.plain)
+                .tag(index)
+                .padding(.horizontal)
+            }
         }
-        .accessibilityAddTraits(.isHeader)
+        .tabViewStyle(.page)
+        .frame(height: sizeClass == .regular ? 300 : 200)
+        .task {
+            // Auto-advance the carousel
+            while !Task.isCancelled && !reduceMotion {
+                try? await Task.sleep(for: .seconds(4))
+                withAnimation { heroIndex = (heroIndex + 1) % max(heroItems.count, 1) }
+            }
+        }
+    }
+
+    // MARK: AI cards
+
+    private var aiCards: some View {
+        HStack(spacing: 12) {
+            Button { showPlanner = true } label: {
+                aiCard(icon: "sparkles", title: L.t("خطط طلعتك", "Plan your outing"),
+                       subtitle: L.t("نرتب لك اليوم كامل", "We'll plan your day"), color: Theme.tealDark)
+            }
+            NavigationLink { LuckyPickView() } label: {
+                aiCard(icon: "dice", title: L.t("محتار؟ نختار لك", "Can't decide? We'll pick"),
+                       subtitle: L.t("مع السبب", "And tell you why"), color: Color(hex: 0x15282B))
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true) // Both cards get the same height
+        .padding(.horizontal)
+    }
+
+    /// One of the two cards that open the planner and "Pick for me".
+    private func aiCard(icon: String, title: String, subtitle: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(Theme.gold)
+                .frame(width: 40, height: 40)
+                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            Text(title).font(.app(14, .semibold)).multilineTextAlignment(.leading)
+            Text(subtitle).font(.app(11)).opacity(0.75)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity, alignment: .topLeading)
+        .padding(14)
+        .background(color, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    // MARK: Category sections
+
+    /// A horizontal list of one category.
+    @ViewBuilder
+    private func section(_ category: ItemCategory) -> some View {
+        let items = catalog.items(in: category).filter { !$0.hasEnded }
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: category == .openings ? L.t("جديد في ديرتنا", "New on Diratna") : category.title) {
+                    CategoryItemsView(category: category)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(items) { item in
+                            NavigationLink(value: item) { ItemCard(item: item) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+            }
+        }
     }
 }
-
-#Preview { NavigationStack { HomeView() } }
