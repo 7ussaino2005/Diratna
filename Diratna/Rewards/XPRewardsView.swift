@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct XPRewardsView: View {
-    @State private var xp = 350
+    @State private var vm = RewardsViewModel()
 
     var body: some View {
         VStack(spacing: 20) {
@@ -11,7 +11,7 @@ struct XPRewardsView: View {
 
             VStack {
                 Text("Your balance")
-                Text("⭐ \(xp) XP")
+                Text("⭐ \(vm.xp) XP")
                     .font(.largeTitle)
                     .bold()
             }
@@ -34,19 +34,42 @@ struct XPRewardsView: View {
             Text("Rewards")
                 .font(.headline)
 
-            HStack {
-                Text("10% off any booking")
-                Spacer()
-                Button("Redeem") {
-                    xp -= 200
-                }
-                .disabled(xp < 200)
-            }
+            rewardRow(title: "10% off any booking", cost: 200)
+            rewardRow(title: "Free museum entry", cost: 300)
+            rewardRow(title: "BD 5 off workshops", cost: 500)
 
             Spacer()
         }
         .padding()
         .tint(.teal)
+        .alert("Not Enough XP", isPresented: $vm.showInsufficientXP) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Earn more XP to redeem this reward.")
+        }
+        .alert("Reward Redeemed", isPresented: $vm.isRedeemed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Voucher code: \(vm.voucherCode)")
+        }
+    }
+
+    private func rewardRow(title: String, cost: Int) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(title)
+                Text("\(cost) XP")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Button("Redeem") {
+                vm.redeem(cost: cost)
+            }
+        }
+        .padding(10)
     }
 }
 
