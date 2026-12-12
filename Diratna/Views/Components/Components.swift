@@ -1,0 +1,261 @@
+// Diratna – Shared cards, chips and headers
+
+import SwiftUI
+
+/// Item picture: the Cloudinary photo if there is one, otherwise a gradient with the item's symbol.
+struct ItemThumb: View {
+    let item: Item
+    var corner: CGFloat = 14
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [item.category.color.opacity(0.85), item.category.color],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: item.symbol)
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(item.category.tint)
+            if let urlString = item.imageURL, let url = URL(string: urlString) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image { image.resizable().scaledToFill() }
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Small coloured badge, e.g. "Happening now" or "Only 3 seats left".
+struct StatusBadge: View {
+    let text: String
+    var live: Bool = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if live { Circle().fill(Theme.success).frame(width: 6, height: 6) }
+            Text(text)
+        }
+        .font(.app(11, .semibold))
+        .padding(.horizontal, 9).padding(.vertical, 4)
+        .background(live ? Theme.success.opacity(0.12) : Theme.gold.opacity(0.18), in: Capsule())
+        .foregroundStyle(live ? Theme.successText : Theme.goldText)
+    }
+}
+
+/// White text on the category colour.
+struct CategoryTag: View {
+    let text: String
+    let color: Color
+    var body: some View {
+        Text(text)
+            .font(.app(11, .semibold))
+            .padding(.horizontal, 9).padding(.vertical, 3)
+            .background(color, in: Capsule())
+            .foregroundStyle(.white)
+    }
+}
+
+/// Horizontal list row used in Explore, Saved and search results.
+struct ItemRow: View {
+    let item: Item
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ItemThumb(item: item)
+                .frame(width: 84, height: 84)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    CategoryTag(text: item.group ?? item.category.title, color: item.category.color)
+                    if let status = item.status { StatusBadge(text: status.text, live: status.live) }
+                }
+                Text(item.title)
+                    .font(.app(15, .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Label(item.place, systemImage: "mappin")
+                    .font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                HStack {
+                    Text(item.priceText).font(.app(14, .bold)).foregroundStyle(item.category.textColor)
+                    Spacer()
+                    if item.rating > 0 {
+                        Label(String(format: "%.1f", item.rating), systemImage: "star.fill")
+                            .font(.app(12)).foregroundStyle(Theme.muted)
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Vertical card used in horizontal carousels and grid view.
+struct ItemCard: View {
+    let item: Item
+    var width: CGFloat? = 220
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ItemThumb(item: item, corner: 0)
+                .frame(height: 120)
+                .overlay(alignment: .topLeading) {
+                    if let status = item.status {
+                        StatusBadge(text: status.text, live: status.live)
+                            .background(Theme.card, in: Capsule())
+                            .padding(8)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 5) {
+                CategoryTag(text: item.group ?? item.category.title, color: item.category.color)
+                Text(item.title).font(.app(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                Label(item.area, systemImage: "mappin").font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                HStack {
+                    Text(item.priceText).font(.app(13, .bold)).foregroundStyle(item.category.textColor)
+                    Spacer()
+                    if item.rating > 0 {
+                        Label(String(format: "%.1f", item.rating), systemImage: "star.fill").font(.app(11)).foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+            .padding([.horizontal, .bottom], 11)
+        }
+        .frame(width: width)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Section title with an optional "See all" link.
+struct SectionHeader<Destination: View>: View {
+    let title: String
+    @ViewBuilder var destination: () -> Destination
+
+    var body: some View {
+        HStack {
+            Text(title).font(.app(18, .bold)).foregroundStyle(Theme.ink)
+            Spacer()
+            NavigationLink(destination: destination) {
+                Text(L.t("عرض الكل", "See all"))
+                    .font(.app(13))
+                    .underline()
+                    .frame(minHeight: 44)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.horizontal)
+    }
+}
+
+/// Square category tile like the reference design (deep colour + light icon).
+struct CategoryTile: View {
+    let category: ItemCategory
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: category.icon)
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(category.tint)
+                .frame(width: 72, height: 72)
+                .background(category.color, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .shadow(color: .black.opacity(0.15), radius: 6, y: 4)
+            Text(category.title)
+                .font(.app(12, .medium))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(width: 80)
+        }
+    }
+}
+
+/// Five stars filled up to the rating.
+struct StarsView: View {
+    let rating: Double
+    var size: CGFloat = 12
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(1...5, id: \.self) { i in
+                Image(systemName: Double(i) <= rating.rounded() ? "star.fill" : "star")
+                    .font(.system(size: size))
+                    .foregroundStyle(Theme.gold)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.t("\(String(format: "%.1f", rating)) من 5", "\(String(format: "%.1f", rating)) out of 5"))
+    }
+}
+
+/// Pill-shaped selectable chip.
+struct Chip: View {
+    let title: String
+    var icon: String? = nil
+    let selected: Bool
+    var color: Color = Theme.teal
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 13)) }
+                Text(title).font(.app(13, .medium))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .background(selected ? color : Theme.card, in: Capsule())
+            .overlay(Capsule().stroke(selected ? color : Theme.line, lineWidth: 1.2))
+            .foregroundStyle(selected ? .white : Theme.ink)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Coloured page header used for category screens.
+struct CategoryHeader: View {
+    let category: ItemCategory
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: category.icon)
+                .font(.system(size: 24))
+                .foregroundStyle(category.tint)
+                .frame(width: 52, height: 52)
+                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(category.title).font(.app(24, .bold))
+                Text("\(count) \(category.unit) · \(category.subtitle)").font(.app(12)).opacity(0.85)
+            }
+            Spacer()
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .background(alignment: .bottomTrailing) {
+            Image(systemName: category.icon)
+                .font(.system(size: 130, weight: .ultraLight))
+                .foregroundStyle(category.tint.opacity(0.15))
+                .offset(x: 20, y: 30)
+        }
+        .background(category.color)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+}
+
+/// Message shown when a list is empty.
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    var message: String? = nil
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: icon)
+        } description: {
+            if let message { Text(message) }
+        }
+        .font(.app(15))
+    }
+}

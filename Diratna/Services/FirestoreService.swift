@@ -1,0 +1,252 @@
+// Diratna – All Firestore reads and writes
+
+import Foundation
+import FirebaseFirestore
+
+/// All reads and writes to Cloud Firestore go through here.
+///
+/// Collections:
+/// - `users/{uid}` (private) and `users/{uid}/hobbies/{id}`
+/// - `usernames/{username}` (keeps usernames unique and allows login by username)
+/// - `items/{id}` and `items/{id}/reviews/{uid}`
+/// - `bookings/{id}`
+/// - `requests/{id}`
+@MainActor
+final class FirestoreService {
+    static let shared = FirestoreService()
+    private init() {}
+
+    private var db: Firestore { Firestore.firestore() }
+
+    /// Problems we detect ourselves, with a friendly message.
+    nonisolated enum StoreError: LocalizedError {
+        case notEnoughSeats, alreadyReviewed, rewardNotAvailable, notEnoughPoints
+
+        var errorDescription: String? {
+            switch self {
+            case .notEnoughSeats: L.t("ما في مقاعد كافية", "There aren't enough seats left")
+            case .alreadyReviewed: L.t("كتبت رأيك في هالمكان من قبل", "You already reviewed this")
+            case .rewardNotAvailable: L.t("هالمكافأة مو متوفرة عندك", "You don't have this reward")
+            case .notEnoughPoints: L.t("نقاطك ما تكفي", "You don't have enough points")
+            }
+        }
+    }
+
+    // MARK: Users
+
+    /// Loads one user profile, or nil if it does not exist.
+    func fetchUser(uid: String) async throws -> AppUser? {
+        let snap = try await db.collection("users").document(uid).getDocument()
+        guard let data = snap.data() else { return nil }
+        return AppUser(id: uid, data: data)
+    }
+
+    /// Saves a new profile and reserves its username in one step, so both succeed or both fail.
+    func createUser(_ user: AppUser) async throws {
+        let batch = db.batch()
+        batch.setData(user.data, forDocument: db.collection("users").document(user.id))
+        batch.setData(["uid": user.id, "email": user.email],
+                      forDocument: db.collection("usernames").document(user.username))
+        try await batch.commit()
+    }
+
+    /// Updates only the given profile fields, so points and role are never overwritten.
+    func updateUser(uid: String, fields: [String: Any]) async throws {
+        try await db.collection("users").document(uid).updateData(fields)
+    }
+
+    /// Is this username already used by someone?
+    func isUsernameTaken(_ username: String) async throws -> Bool {
+        try await db.collection("usernames").document(username).getDocument().exists
+    }
+
+    /// Lets users log in with their username instead of their email.
+    func email(forUsername username: String) async throws -> String? {
+        let snap = try await db.collection("usernames").document(username).getDocument()
+        return snap.data()?["email"] as? String
+    }
+
+    /// Adds or removes an item id in the user's saved list.
+    func setSaved(uid: String, itemId: String, saved: Bool) async throws {
+        try await updateUser(uid: uid, fields: [
+            "saved": saved ? FieldValue.arrayUnion([itemId]) : FieldValue.arrayRemove([itemId])
+        ])
+    }
+
+    /// Swaps points for a reward. A transaction makes sure the balance is still enough.
+    func redeem(_ reward: Reward, uid: String) async throws {
+        let userRef = db.collection("users").document(uid)
+        let cost = reward.cost, rewardId = reward.id
+        try await transaction { transaction in
+            let user = try transaction.getDocument(userRef)
+            guard (user.data()?["points"] as? Int ?? 0) >= cost else { throw StoreError.notEnoughPoints }
+            transaction.updateData(["points": FieldValue.increment(Int64(-cost)),
+                                    "rewards.\(rewardId)": FieldValue.increment(Int64(1))], forDocument: userRef)
+        }
+    }
+
+    // MARK: Hobby log
+
+    /// Loads the user's hobby entries, newest first.
+    func fetchHobbies(uid: String) async throws -> [HobbyEntry] {
+        let snap = try await db.collection("users").document(uid).collection("hobbies")
+            .order(by: "date", descending: true).getDocuments()
+        return snap.documents.compactMap { HobbyEntry(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Adds one hobby entry.
+    func addHobby(_ entry: HobbyEntry, uid: String) async throws {
+        try await db.collection("users").document(uid).collection("hobbies").document(entry.id).setData(entry.data)
+    }
+
+    /// Deletes one hobby entry.
+    func deleteHobby(id: String, uid: String) async throws {
+        try await db.collection("users").document(uid).collection("hobbies").document(id).delete()
+    }
+
+    // MARK: Items
+
+    /// Loads every published item.
+    func fetchItems() async throws -> [Item] {
+        let snap = try await db.collection("items").getDocuments()
+        return snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Uploads the demo data (admins only). Ratings are calculated from the demo reviews,
+    /// so the numbers always match the reviews people can read.
+    func seedDemoData() async throws {
+        let batch = db.batch()
+        for demoItem in SeedData.items {
+            var item = demoItem
+            let reviews = SeedData.reviews[item.id] ?? []
+            item.reviewCount = reviews.count
+            item.rating = reviews.isEmpty ? 0 : Double(reviews.map(\.rating).reduce(0, +)) / Double(reviews.count)
+            let itemRef = db.collection("items").document(item.id)
+            batch.setData(item.data, forDocument: itemRef)
+            for review in reviews {
+                batch.setData(review.data, forDocument: itemRef.collection("reviews").document("seed-" + review.id))
+            }
+        }
+        for request in SeedData.requests {
+            batch.setData(request.data, forDocument: db.collection("requests").document(request.id))
+        }
+        try await batch.commit()
+    }
+
+    // MARK: Reviews
+
+    /// Loads the reviews of an item, newest first.
+    func fetchReviews(itemId: String) async throws -> [Review] {
+        let snap = try await db.collection("items").document(itemId).collection("reviews")
+            .order(by: "createdAt", descending: true).getDocuments()
+        return snap.documents.compactMap { Review(id: $0.documentID, data: $0.data()) }
+    }
+
+    /// Adds a review, updates the item's average and gives the user points, all in one transaction.
+    /// The review id is the user id, so each user can review an item only once.
+    func addReview(_ review: Review, itemId: String) async throws {
+        let itemRef = db.collection("items").document(itemId)
+        let reviewRef = itemRef.collection("reviews").document(review.userId)
+        let userRef = db.collection("users").document(review.userId)
+        let data = review.data, stars = Double(review.rating), points = Int64(Reward.reviewPoints)
+        try await transaction { transaction in
+            if try transaction.getDocument(reviewRef).exists { throw StoreError.alreadyReviewed }
+            let item = try transaction.getDocument(itemRef).data() ?? [:]
+            let count = item["reviewCount"] as? Int ?? 0
+            let rating = (item["rating"] as? NSNumber)?.doubleValue ?? 0
+            let newRating = (rating * Double(count) + stars) / Double(count + 1)
+            transaction.setData(data, forDocument: reviewRef)
+            transaction.updateData(["rating": newRating, "reviewCount": count + 1], forDocument: itemRef)
+            // firestore.rules use lastReviewItemId to check that the points match a real review.
+            transaction.updateData(["points": FieldValue.increment(points), "lastReviewItemId": itemId], forDocument: userRef)
+        }
+    }
+
+    // MARK: Bookings
+
+    /// Saves a booking, takes the seats, uses the reward and adds points, all in one transaction.
+    /// Reading the seats inside the transaction stops two people from booking the last seat.
+    func book(_ booking: Booking) async throws {
+        let itemRef = db.collection("items").document(booking.itemId)
+        let userRef = db.collection("users").document(booking.userId)
+        let bookingRef = db.collection("bookings").document(booking.id)
+        let rewardId = booking.rewardId, bookingId = booking.id
+        let data = booking.data, people = booking.people, points = Int64(Reward.bookingPoints)
+        try await transaction { transaction in
+            let item = try transaction.getDocument(itemRef).data() ?? [:]
+            let user = try transaction.getDocument(userRef).data() ?? [:]
+            let capacity = item["capacity"] as? Int ?? 0
+            let joined = item["joined"] as? Int ?? 0
+            if capacity > 0 {
+                guard joined + people <= capacity else { throw StoreError.notEnoughSeats }
+                transaction.updateData(["joined": joined + people], forDocument: itemRef)
+            }
+            // firestore.rules use lastBookingId to check that the points match a real booking.
+            var userChanges: [String: Any] = ["points": FieldValue.increment(points), "lastBookingId": bookingId]
+            if let rewardId {
+                let owned = (user["rewards"] as? [String: Int])?[rewardId] ?? 0
+                guard owned > 0 else { throw StoreError.rewardNotAvailable }
+                userChanges["rewards.\(rewardId)"] = owned - 1
+            }
+            transaction.setData(data, forDocument: bookingRef)
+            transaction.updateData(userChanges, forDocument: userRef)
+        }
+    }
+
+    /// Loads the user's bookings, newest first.
+    func fetchBookings(uid: String) async throws -> [Booking] {
+        let snap = try await db.collection("bookings").whereField("userId", isEqualTo: uid).getDocuments()
+        return snap.documents.compactMap { Booking(id: $0.documentID, data: $0.data()) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    // MARK: Listing requests (shops & admin)
+
+    /// Saves a new request, or replaces a rejected one after the shop fixed it.
+    func submitRequest(_ request: ListingRequest) async throws {
+        try await db.collection("requests").document(request.id).setData(request.data)
+    }
+
+    /// Loads requests: one shop's own requests, or all of them for an admin.
+    func fetchRequests(ownerId: String? = nil) async throws -> [ListingRequest] {
+        var query: Query = db.collection("requests")
+        if let ownerId { query = query.whereField("ownerId", isEqualTo: ownerId) }
+        let snap = try await query.getDocuments()
+        return snap.documents.compactMap { ListingRequest(id: $0.documentID, data: $0.data()) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// Publishes the item and marks the request as approved in one step.
+    func approve(requestId: String, publishing item: Item) async throws {
+        let batch = db.batch()
+        batch.setData(item.data, forDocument: db.collection("items").document(item.id))
+        batch.updateData(["status": ListingRequest.Status.approved.rawValue, "reason": FieldValue.delete()],
+                         forDocument: db.collection("requests").document(requestId))
+        try await batch.commit()
+    }
+
+    /// Rejects a request and saves the reason for the shop.
+    func reject(requestId: String, reason: String) async throws {
+        try await db.collection("requests").document(requestId)
+            .updateData(["status": ListingRequest.Status.rejected.rawValue, "reason": reason])
+    }
+
+    // MARK: Helper
+
+    /// Runs a Firestore transaction and lets us use normal Swift `throw` inside it.
+    private nonisolated func transaction(_ work: @escaping @Sendable (Transaction) throws -> Void) async throws {
+        _ = try await Firestore.firestore().runTransaction { transaction, errorPointer in
+            do {
+                try work(transaction)
+            } catch let error as StoreError {
+                // "invalidArgument" tells Firestore not to retry: trying again won't help.
+                errorPointer?.pointee = NSError(domain: FirestoreErrorDomain,
+                                                code: FirestoreErrorCode.invalidArgument.rawValue,
+                                                userInfo: [NSLocalizedDescriptionKey: error.errorDescription ?? ""])
+            } catch {
+                errorPointer?.pointee = error as NSError
+            }
+            return nil
+        }
+    }
+}

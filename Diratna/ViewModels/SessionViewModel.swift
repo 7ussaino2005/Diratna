@@ -1,0 +1,271 @@
+// Diratna – F1, F5, F6, F7 · Signed-in user
+
+import Foundation
+import Observation
+
+/// Holds the signed-in user and everything tied to their account
+/// (login, sign-up, points, saved items, bookings).
+@MainActor
+@Observable
+final class SessionViewModel {
+    /// Which part of the app to show.
+    enum Phase: Equatable { case loading, signedOut, verifyEmail, onboarding, signedIn }
+
+    var phase: Phase = .loading
+    var user: AppUser?
+    var bookings: [Booking] = []
+    var errorMessage: String?
+    var isBusy = false
+
+    private let auth = AuthService.shared
+    private let store = FirestoreService.shared
+
+    // MARK: Start-up
+
+    /// Restores the saved session when the app opens, so the user stays logged in.
+    func bootstrap() async {
+        guard phase == .loading else { return } // the view is rebuilt when the language changes
+        try? await Task.sleep(for: .seconds(1.2)) // keep the splash visible briefly
+        guard let uid = auth.currentUID,
+              let loaded = try? await store.fetchUser(uid: uid) else {
+            phase = .signedOut
+            return
+        }
+        user = loaded
+        phase = nextPhase(for: loaded)
+        await loadBookings()
+    }
+
+    /// New users verify their email and choose interests before they reach Home.
+    private func nextPhase(for user: AppUser) -> Phase {
+        guard user.interests.isEmpty else { return .signedIn }
+        return auth.isEmailVerified ? .onboarding : .verifyEmail
+    }
+
+    // MARK: Login / sign-up
+
+    /// Logs in with a username **or** an email.
+    func login(identifier: String, password: String) async {
+        errorMessage = nil
+        let id = identifier.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !id.isEmpty, !password.isEmpty else {
+            errorMessage = L.t("اكتب اسم المستخدم وكلمة المرور", "Enter your username and password")
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            var email = id
+            if !id.contains("@") {
+                guard let found = try await store.email(forUsername: id) else {
+                    errorMessage = L.t("ما في حساب بهالاسم. تأكد منه أو سجّل حساب جديد",
+                                       "No account with that username. Check it or sign up")
+                    return
+                }
+                email = found
+            }
+            let uid = try await auth.signIn(email: email, password: password)
+            guard let loaded = try await store.fetchUser(uid: uid) else {
+                errorMessage = L.t("ما لقينا بيانات الحساب", "Account data not found")
+                return
+            }
+            user = loaded
+            phase = nextPhase(for: loaded)
+            await loadBookings()
+        } catch {
+            errorMessage = AuthService.message(for: error)
+        }
+    }
+
+    /// Creates the Firebase account, saves the profile and sends a verification email.
+    func signUp(_ form: SignupForm) async -> Bool {
+        errorMessage = nil
+        isBusy = true
+        defer { isBusy = false }
+        let username = form.username.trimmingCharacters(in: .whitespaces).lowercased()
+        let email = form.email.trimmingCharacters(in: .whitespaces).lowercased()
+        do {
+            if try await store.isUsernameTaken(username) {
+                errorMessage = L.t("اسم المستخدم مأخوذ، جرّب غيره", "Username is taken, try another")
+                return false
+            }
+            let uid = try await auth.signUp(email: email, password: form.password)
+            let newUser = AppUser(id: uid,
+                                  firstName: form.firstName.trimmingCharacters(in: .whitespaces),
+                                  lastName: form.lastName.trimmingCharacters(in: .whitespaces),
+                                  username: username,
+                                  email: email,
+                                  phone: form.phone.filter(\.isNumber))
+            do {
+                try await store.createUser(newUser)
+            } catch {
+                await auth.deleteCurrentUser() // don't leave an account without a profile
+                throw error
+            }
+            try? await auth.sendEmailVerification()
+            user = newUser
+            phase = .verifyEmail
+            return true
+        } catch {
+            errorMessage = AuthService.message(for: error)
+            return false
+        }
+    }
+
+    /// Checks with Firebase whether the user opened the link in the email.
+    func checkEmailVerified() async -> Bool {
+        let verified = await auth.reloadVerified()
+        if verified { phase = .onboarding }
+        return verified
+    }
+
+    /// Sends the verification email again and returns a message for the user.
+    func resendVerification() async -> String {
+        do {
+            try await auth.sendEmailVerification()
+            return L.t("أرسلنا الرابط مرة ثانية", "We sent the link again")
+        } catch {
+            return AuthService.message(for: error)
+        }
+    }
+
+    /// Lets the demo continue without opening the email.
+    func skipVerification() { phase = .onboarding }
+
+    /// Saves the chosen interests and opens the app.
+    func saveInterests(_ ids: [String]) async {
+        guard let uid = user?.id else { return }
+        errorMessage = nil
+        do {
+            try await store.updateUser(uid: uid, fields: ["interests": ids])
+            user?.interests = ids
+            phase = .signedIn
+            await loadBookings()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Sends a password reset link and returns a message for the user.
+    func resetPassword(email: String) async -> String {
+        do {
+            try await auth.sendPasswordReset(to: email.trimmingCharacters(in: .whitespaces))
+            return L.t("أرسلنا لك رابط تغيير كلمة المرور على إيميلك", "We sent a password reset link to your email")
+        } catch {
+            return AuthService.message(for: error)
+        }
+    }
+
+    /// Ends the session and returns to the login screen.
+    func logout() {
+        do {
+            try auth.signOut()
+            user = nil
+            bookings = []
+            phase = .signedOut
+        } catch {
+            errorMessage = AuthService.message(for: error)
+        }
+    }
+
+    // MARK: Profile
+
+    /// Reloads points, rewards and saved items from Firestore.
+    func refreshUser() async {
+        guard let uid = user?.id, let fresh = try? await store.fetchUser(uid: uid) else { return }
+        user = fresh
+    }
+
+    /// Saves the edited name and phone. Returns false if it failed.
+    func updateProfile(firstName: String, lastName: String, phone: String) async -> Bool {
+        guard let uid = user?.id else { return false }
+        errorMessage = nil
+        do {
+            try await store.updateUser(uid: uid, fields: ["firstName": firstName, "lastName": lastName, "phone": phone])
+            user?.firstName = firstName
+            user?.lastName = lastName
+            user?.phone = phone
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: Rewards
+
+    /// How many of this reward are ready to use.
+    func owned(_ reward: Reward) -> Int { user?.rewards[reward.id] ?? 0 }
+
+    /// Rewards the user owns that work on this item.
+    func usableRewards(for item: Item) -> [Reward] {
+        Reward.all.filter { owned($0) > 0 && $0.applies(to: item) }
+    }
+
+    /// Swaps points for a reward. Returns false if it failed.
+    func redeem(_ reward: Reward) async -> Bool {
+        guard let uid = user?.id else { return false }
+        errorMessage = nil
+        do {
+            try await store.redeem(reward, uid: uid)
+            await refreshUser()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: Saved items
+
+    /// Is this item in the user's saved list?
+    func isSaved(_ item: Item) -> Bool { user?.saved.contains(item.id) ?? false }
+
+    /// Saves or removes an item. The change is undone if Firestore fails.
+    func toggleSaved(_ item: Item) async {
+        guard let current = user else { return }
+        let nowSaved = !isSaved(item)
+        if nowSaved { user?.saved.append(item.id) } else { user?.saved.removeAll { $0 == item.id } }
+        do {
+            try await store.setSaved(uid: current.id, itemId: item.id, saved: nowSaved)
+        } catch {
+            user?.saved = current.saved
+        }
+    }
+
+    // MARK: Bookings
+
+    /// Loads the user's bookings.
+    func loadBookings() async {
+        guard let uid = user?.id else { return }
+        if let loaded = try? await store.fetchBookings(uid: uid) { bookings = loaded }
+    }
+
+    /// Bookings whose day has passed. They appear in the hobby log.
+    var completedBookings: [Booking] {
+        let today = Calendar.current.startOfDay(for: Date())
+        return bookings.filter { $0.date < today }
+    }
+
+    /// Creates a booking, uses the chosen reward as a discount and earns 50 points.
+    func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?) async -> Booking? {
+        guard let uid = user?.id else { return nil }
+        errorMessage = nil
+        let subtotal = item.price * Double(people)
+        let discount = reward?.discount(on: subtotal) ?? 0
+        var booking = Booking(id: UUID().uuidString, userId: uid, itemId: item.id, itemTitle: item.title,
+                              date: date, time: time, people: people, total: subtotal - discount)
+        booking.discount = discount
+        booking.payment = payment
+        booking.rewardId = reward?.id
+        do {
+            try await store.book(booking)
+            bookings.insert(booking, at: 0)
+            await refreshUser()
+            return booking
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+}
