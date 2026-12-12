@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ProfileView: View {
     @State private var vm = ProfileViewModel()
+    @Environment(SessionViewModel.self) private var session
 
     var body: some View {
         NavigationStack {
@@ -15,40 +16,48 @@ struct ProfileView: View {
                         .accessibilityHidden(true)
 
                     VStack(spacing: 4) {
-                        Text(vm.fullName)
+                        Text(session.user?.fullName ?? "")
                             .font(.title2.bold())
                             .foregroundStyle(Color.dNavy)
-                        if !vm.email.isEmpty {
-                            Text(vm.email).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if !vm.phone.isEmpty {
-                            Text(vm.phone).font(.subheadline).foregroundStyle(.secondary)
-                        }
+                        Text("@\(session.user?.username ?? "")").font(.subheadline).foregroundStyle(.secondary)
                     }
 
                     // Stats
                     HStack(spacing: 12) {
-                        statBox(value: "\(vm.xp)", label: "XP")
-                        statBox(value: "\(vm.activitiesDone)", label: "Activities")
-                        statBox(value: "\(vm.savedCount)", label: "Saved")
+                        statBox(value: "\(session.user?.points ?? 0)", label: L.t("نقطة", "Points"))
+                        statBox(value: "\(session.bookings.count)", label: L.t("حجوزات", "Bookings"))
+                        statBox(value: "\(session.user?.saved.count ?? 0)", label: L.t("محفوظة", "Saved"))
                     }
 
                     // Menu
                     VStack(spacing: 0) {
-                        row(icon: "calendar", title: "My Bookings")
+                        row(icon: "person", title: L.t("تعديل البروفايل", "Edit Profile")) { EditProfileView() }
                         Divider().padding(.leading, 52)
-                        row(icon: "bookmark", title: "Saved Activities")
+                        row(icon: "calendar", title: L.t("حجوزاتي", "My Bookings")) { MyBookingsView() }
                         Divider().padding(.leading, 52)
-                        row(icon: "clock", title: "Hobby Log")
+                        row(icon: "bookmark", title: L.t("المحفوظات", "Saved Activities")) { SavedView() }
+                        Divider().padding(.leading, 52)
+                        row(icon: "clock", title: L.t("سجل الهوايات", "Hobby Log")) { HobbyLogView() }
                     }
                     .background(Color(.secondarySystemGroupedBackground),
                                 in: RoundedRectangle(cornerRadius: 16))
+
+                    // Provider listings (F9): Explorers cannot send listings
+                    if !AddListingViewModel.kinds(for: session.user?.role ?? "user").isEmpty {
+                        VStack(spacing: 0) {
+                            row(icon: "plus.circle", title: L.t("أضف إعلانك", "Add a Listing")) { AddListingView() }
+                            Divider().padding(.leading, 52)
+                            row(icon: "doc.text", title: L.t("طلباتي", "My Requests")) { MyRequestsView() }
+                        }
+                        .background(Color(.secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 16))
+                    }
 
                     // Log out
                     Button {
                         vm.showLogoutAlert = true
                     } label: {
-                        Text("Log Out")
+                        Text(L.t("تسجيل الخروج", "Log Out"))
                             .font(.headline)
                             .foregroundStyle(Color.dRed)
                             .frame(maxWidth: .infinity, minHeight: 50)
@@ -62,13 +71,17 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Profile")
-            .onAppear { vm.load() }
-            .alert("Log out?", isPresented: $vm.showLogoutAlert) {
-                Button("Log Out", role: .destructive) { vm.logOut() }
-                Button("Cancel", role: .cancel) { }
+            .navigationTitle(L.t("حسابي", "Profile"))
+            .appDestinations()
+            .refreshable {
+                await session.refreshUser()
+                await session.loadBookings()
+            }
+            .alert(L.t("تسجيل الخروج؟", "Log out?"), isPresented: $vm.showLogoutAlert) {
+                Button(L.t("تسجيل الخروج", "Log Out"), role: .destructive) { vm.logOut() }
+                Button(L.t("إلغاء", "Cancel"), role: .cancel) { }
             } message: {
-                Text("You will need to log in again.")
+                Text(L.t("بتحتاج تسجل دخولك مرة ثانية.", "You will need to log in again."))
             }
         }
         .tint(.dTeal)
@@ -85,16 +98,25 @@ struct ProfileView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func row(icon: String, title: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Color.dTeal).frame(width: 28)
-            Text(title).foregroundStyle(.primary)
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(.secondary)
+    /// One menu line that opens a screen.
+    private func row<Screen: View>(icon: String, title: String, @ViewBuilder screen: () -> Screen) -> some View {
+        NavigationLink(destination: screen()) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(Color.dTeal).frame(width: 28)
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+            }
+            .padding()
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .padding()
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
     }
 }
 
-#Preview { ProfileView() }
+#Preview {
+    ProfileView()
+        .environment(SessionViewModel())
+        .environment(CatalogViewModel())
+}
