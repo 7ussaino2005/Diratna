@@ -7,6 +7,7 @@ import Observation
 @MainActor
 @Observable
 final class SignupForm {
+    var type: UserType = .explorer
     var firstName = ""
     var lastName = ""
     var username = ""

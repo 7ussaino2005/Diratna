@@ -14,7 +14,8 @@ service cloud.firestore {
     function bookingPath(id) { return /databases/$(database)/documents/bookings/$(id); }
     function reviewPath(itemId, uid) { return /databases/$(database)/documents/items/$(itemId)/reviews/$(uid); }
     function usernamePath(name) { return /databases/$(database)/documents/usernames/$(name); }
-    function isAdmin() { return signedIn() && get(userPath(request.auth.uid)).data.role == 'admin'; }
+    function myRole() { return get(userPath(request.auth.uid)).data.role; }
+    function isAdmin() { return signedIn() && myRole() == 'admin'; }
     // The fields this update changes.
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function near(a, b) { return math.abs(a - b) < 0.01; }
@@ -25,11 +26,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
 
-      // New accounts start with no points and can never make themselves admin.
+      // New accounts choose Explorer ('user'), Activity Provider or Community Host.
+      // They start with no points and can never make themselves admin.
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'username', 'email', 'phone',
                                                  'role', 'points', 'interests', 'saved', 'rewards'])
-        && request.resource.data.role == 'user'
+        && request.resource.data.role in ['user', 'provider', 'host']
         && request.resource.data.points == 0
         && request.resource.data.rewards.size() == 0
         && request.resource.data.email == request.auth.token.email
@@ -197,7 +199,16 @@ service cloud.firestore {
         return signedIn()
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.status == 'pending'
-          && !('reason' in request.resource.data);
+          && !('reason' in request.resource.data)
+          && maySend(request.resource.data.kind);
+      }
+
+      // Explorers cannot send requests. Keep equal to UserType.requestKinds.
+      function maySend(kind) {
+        let role = myRole();
+        return role == 'admin'
+          || (role == 'provider' && kind in ['shop', 'event', 'course', 'ad'])
+          || (role == 'host' && kind in ['gathering', 'event']);
       }
     }
   }

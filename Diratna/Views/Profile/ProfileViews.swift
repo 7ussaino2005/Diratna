@@ -24,6 +24,10 @@ struct ProfileView: View {
                             .background(Theme.teal, in: Circle())
                         Text(user.fullName).font(.app(19, .bold))
                         Text("@\(user.username)").font(.app(13)).foregroundStyle(Theme.muted)
+                        Label(user.type.title, systemImage: user.type.icon)
+                            .font(.app(12, .semibold)).foregroundStyle(Theme.tealText)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(Theme.tealLight, in: Capsule())
                         HStack(spacing: 10) {
                             stat("\(user.points)", L.t("نقطة", "points"))
                             stat("\(session.bookings.count)", L.t("حجوزات", "bookings"))
@@ -43,9 +47,15 @@ struct ProfileView: View {
                     NavigationLink { RewardsView() } label: { row("gift", L.t("النقاط والمكافآت", "Points & rewards")) }
                 }
 
-                Section(L.t("للمحلات والمنظمين", "For shops & organizers")) {
-                    NavigationLink { SubmitRequestView() } label: { row("megaphone", L.t("أضف محلك أو فعاليتك أو إعلانك", "Add your shop, event or ad")) }
-                    NavigationLink { MyRequestsView() } label: { row("doc.text", L.t("طلباتي", "My requests")) }
+                // Explorers cannot send listings, so they do not see this section.
+                if !user.type.requestKinds.isEmpty {
+                    Section(user.type == .host ? L.t("لمنظمي التجمعات", "For community hosts") : L.t("للمحلات والمنظمين", "For shops & organizers")) {
+                        NavigationLink { SubmitRequestView(type: user.type) } label: {
+                            row("plus.circle", user.type == .host ? L.t("أضف تجمع أو فعالية", "Add a meetup or event")
+                                                                  : L.t("أضف محلك أو فعاليتك أو إعلانك", "Add your shop, event or ad"))
+                        }
+                        NavigationLink { MyRequestsView() } label: { row("doc.text", L.t("طلباتي", "My requests")) }
+                    }
                 }
 
                 if user.isAdmin {

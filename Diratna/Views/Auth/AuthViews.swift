@@ -207,6 +207,8 @@ struct SignupView: View {
                 Text(L.t("انضم لديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
                     .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
 
+                UserTypePicker(selection: $form.type)
+
                 HStack(alignment: .top, spacing: 10) {
                     AuthField(title: L.t("الاسم الأول", "First name"), icon: "person", text: $form.firstName,
                               error: form.visibleError(.firstName), contentType: .givenName) { form.touched.insert(.firstName) }
@@ -261,6 +263,42 @@ struct SignupView: View {
         .background { WavesBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.errorMessage = nil }
+    }
+}
+
+/// Cards for choosing Explorer, Activity Provider or Community Host.
+struct UserTypePicker: View {
+    @Binding var selection: UserType
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.t("نوع الحساب", "Account type")).font(.app(13, .semibold)).foregroundStyle(Theme.ink)
+            ForEach(UserType.signUpChoices) { type in
+                let on = selection == type
+                Button { selection = type } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: type.icon)
+                            .foregroundStyle(Theme.tealText)
+                            .frame(width: 42, height: 42)
+                            .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(type.title).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
+                            Text(type.detail).font(.app(12)).foregroundStyle(Theme.muted)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(on ? Theme.tealText : Theme.muted)
+                    }
+                    .padding(12)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(on ? Theme.teal : Theme.line, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 

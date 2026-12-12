@@ -10,7 +10,7 @@ IT8108 Mobile Programming – Section 05, Group 03 – Bahrain Polytechnic
 
 | # | Feature | Member |
 |---|---|---|
-| F1 | Sign up, log in with username or email, email verification, password reset, interests | Hussain Alaskari |
+| F1 | Sign up as an Explorer, Activity Provider or Community Host, log in with username or email, email verification, password reset, interests | Hussain Alaskari |
 | F2 | Home: greeting, points, category tiles, featured carousel, one section per category | Hussain Alaskari |
 | F3 | Search, sort, filters, list / grid | Abbas Sroor |
 | F4 | AI review summary, "Pick for me" with a reason, outing planner | Abbas Sroor |
@@ -23,6 +23,15 @@ IT8108 Mobile Programming – Section 05, Group 03 – Bahrain Polytechnic
 | F11 | Admin dashboard: approve, or reject with a required reason | Noor Kamal |
 
 Payments are a demo: the method is saved, but no money is taken.
+
+## User types
+
+| Type | `role` in Firestore | Can do |
+|---|---|---|
+| Explorer | `user` | Discover, book, review and save |
+| Activity Provider | `provider` | Everything above, and send shops, events, courses and ads for review |
+| Community Host | `host` | Everything an Explorer can, and send meetups and events for review |
+| Admin | `admin` | Approve or reject requests. Cannot be chosen at sign-up |
 
 ## Tech stack
 

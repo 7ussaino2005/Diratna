@@ -90,12 +90,13 @@ final class SessionViewModel {
                 return false
             }
             let uid = try await auth.signUp(email: email, password: form.password)
-            let newUser = AppUser(id: uid,
+            var newUser = AppUser(id: uid,
                                   firstName: form.firstName.trimmingCharacters(in: .whitespaces),
                                   lastName: form.lastName.trimmingCharacters(in: .whitespaces),
                                   username: username,
                                   email: email,
                                   phone: form.phone.filter(\.isNumber))
+            newUser.type = form.type
             do {
                 try await store.createUser(newUser)
             } catch {

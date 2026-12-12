@@ -17,8 +17,8 @@ struct SubmitRequestView: View {
     @State private var sent = false
 
     /// Starts empty, or with a rejected request to fix.
-    init(editing: ListingRequest? = nil) {
-        _form = State(initialValue: RequestFormViewModel(editing: editing))
+    init(type: UserType, editing: ListingRequest? = nil) {
+        _form = State(initialValue: RequestFormViewModel(type: type, editing: editing))
     }
 
     var body: some View {
@@ -32,7 +32,7 @@ struct SubmitRequestView: View {
             }
             Section(L.t("نوع الطلب", "Request type")) {
                 Picker(L.t("النوع", "Type"), selection: $form.kind) {
-                    ForEach(ListingRequest.Kind.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    ForEach(form.kinds) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
             }
             detailsSection
@@ -178,8 +178,8 @@ struct MyRequestsView: View {
         List(viewModel.requests) { request in
             Section {
                 RequestRow(request: request)
-                if request.status == .rejected {
-                    NavigationLink(L.t("عدّل وأرسل مرة ثانية", "Fix and resubmit")) { SubmitRequestView(editing: request) }
+                if request.status == .rejected, let type = session.user?.type, type.requestKinds.contains(request.kind) {
+                    NavigationLink(L.t("عدّل وأرسل مرة ثانية", "Fix and resubmit")) { SubmitRequestView(type: type, editing: request) }
                         .font(.app(14, .semibold))
                 }
             }

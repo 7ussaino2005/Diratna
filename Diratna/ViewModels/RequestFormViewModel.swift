@@ -7,7 +7,7 @@ import Observation
 @MainActor
 @Observable
 final class RequestFormViewModel {
-    var kind: ListingRequest.Kind = .shop
+    var kind: ListingRequest.Kind
     var businessName = ""
     var title = ""
     var area = Area.all[0].id
@@ -28,9 +28,14 @@ final class RequestFormViewModel {
     /// The rejected request being fixed, or nil for a new one.
     let editing: ListingRequest?
 
-    /// Fills the form with the old answers when fixing a request.
-    init(editing: ListingRequest? = nil) {
+    /// The request types this user can choose from.
+    let kinds: [ListingRequest.Kind]
+
+    /// Offers the request types of this user type, and fills in the old answers when fixing a request.
+    init(type: UserType, editing: ListingRequest? = nil) {
         self.editing = editing
+        kinds = type.requestKinds
+        kind = type.requestKinds.first ?? .shop
         guard let old = editing else { return }
         kind = old.kind
         businessName = old.ownerName

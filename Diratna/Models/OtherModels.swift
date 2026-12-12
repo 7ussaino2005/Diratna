@@ -11,7 +11,7 @@ struct AppUser: Identifiable, Hashable {
     var username: String
     var email: String
     var phone: String
-    var role: String = "user" // "user" or "admin"
+    var type: UserType = .explorer // saved as "role"
     var points: Int = 0
     var interests: [String] = []
     var saved: [String] = []  // saved item ids
@@ -19,7 +19,7 @@ struct AppUser: Identifiable, Hashable {
 
     var fullName: String { "\(firstName) \(lastName)" }
     var initials: String { "\(firstName.prefix(1))\(lastName.prefix(1))" }
-    var isAdmin: Bool { role == "admin" }
+    var isAdmin: Bool { type == .admin }
 
     /// Creates the value in the app.
     init(id: String, firstName: String, lastName: String, username: String, email: String, phone: String) {
@@ -36,7 +36,7 @@ struct AppUser: Identifiable, Hashable {
                   username: username,
                   email: d["email"] as? String ?? "",
                   phone: d["phone"] as? String ?? "")
-        role = d["role"] as? String ?? "user"
+        type = UserType(rawValue: d["role"] as? String ?? "") ?? .explorer
         points = d["points"] as? Int ?? 0
         interests = d["interests"] as? [String] ?? []
         saved = d["saved"] as? [String] ?? []
@@ -46,7 +46,7 @@ struct AppUser: Identifiable, Hashable {
     /// The fields saved in Firestore.
     var data: [String: Any] {
         ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
-         "phone": phone, "role": role, "points": points, "interests": interests, "saved": saved, "rewards": rewards]
+         "phone": phone, "role": type.rawValue, "points": points, "interests": interests, "saved": saved, "rewards": rewards]
     }
 }
 
