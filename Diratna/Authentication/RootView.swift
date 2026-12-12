@@ -1,61 +1,74 @@
-// Controls startup and presents the same onboarding flow in the app and previews.
+// Diratna – Chooses the first screen
+
 import SwiftUI
+import FirebaseCore
 
-enum OnboardingRoute: Hashable {
-    case signUp, verification(String), interests
-}
-
+/// Decides which flow to show: splash, authentication, onboarding or the main app.
 struct RootView: View {
-    @State private var isLaunching = true
+    @Environment(SessionViewModel.self) private var session
+    @Environment(CatalogViewModel.self) private var catalog
+    /// The Profile screen (F6) sets this to false when the user logs out.
+    @AppStorage("isLoggedIn") private var isLoggedIn = false
 
     var body: some View {
-        if isLaunching {
-            SplashView().task {
-                do {
-                    try await Task.sleep(for: .milliseconds(1500))
-                    isLaunching = false
-                } catch is CancellationError {
-                    return
-                } catch {
-                    isLaunching = false
-                }
-            }
+        if FirebaseApp.app() == nil {
+            MissingFirebaseView()
         } else {
-            OnboardingNavigationView()
-        }
-    }
-}
-
-struct OnboardingNavigationView: View {
-    var showsError = false
-    @State private var isSignedIn = false
-    @State private var path: [OnboardingRoute] = []
-
-    var body: some View {
-        if isSignedIn {
-            MainTabView()
-        } else {
-            NavigationStack(path: $path) {
-                LoginView(showsError: showsError, onLogin: enterApp)
-                    .navigationDestination(for: OnboardingRoute.self) { route in
-                        switch route {
-                        case .signUp:
-                            SignUpView { path.append(.verification($0)) }
-                        case .verification(let phone):
-                            VerificationView(phone: phone) { path.append(.interests) }
-                        case .interests:
-                            InterestsView(onContinue: enterApp)
-                        }
-                    }
-            }
-            .tint(.dTeal)
+            flow
         }
     }
 
-    private func enterApp() {
-        isSignedIn = true
-        path.removeAll()
+    /// The screens for each phase of the session.
+    private var flow: some View {
+        ZStack {
+            switch session.phase {
+            case .loading:
+                SplashView()
+            case .signedOut:
+                AuthFlowView()
+            case .verifyEmail:
+                NavigationStack { VerifyEmailView() }
+            case .onboarding:
+                NavigationStack { InterestsView() }
+            case .signedIn:
+                MainTabView()
+            }
+        }
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.35), value: session.phase)
+        .font(.app(16))
+        .task { await session.bootstrap() }
+        .task(id: session.phase) {
+            if session.phase == .signedIn {
+                shareUserWithProfile()
+                await catalog.load()
+            }
+        }
+        .onChange(of: isLoggedIn) { _, loggedIn in
+            if !loggedIn, session.phase == .signedIn { session.logout() }
+        }
+    }
+
+    /// The Profile screen (F6) reads the user from UserDefaults.
+    private func shareUserWithProfile() {
+        guard let user = session.user else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(user.firstName, forKey: "firstName")
+        defaults.set(user.lastName, forKey: "lastName")
+        defaults.set(user.email, forKey: "email")
+        defaults.set(user.phone, forKey: "phone")
+        isLoggedIn = true
     }
 }
 
-#Preview("Startup") { RootView() }
+/// Shown to developers who have not added their GoogleService-Info.plist yet.
+struct MissingFirebaseView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label(L.t("Firebase مو جاهز", "Firebase isn't set up"), systemImage: "flame")
+        } description: {
+            Text(L.t("ضيف ملف GoogleService-Info.plist داخل مجلد Diratna وشغّل التطبيق مرة ثانية. الخطوات في README.",
+                     "Add GoogleService-Info.plist to the Diratna folder and run the app again. The steps are in the README."))
+        }
+    }
+}

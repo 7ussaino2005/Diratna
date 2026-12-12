@@ -1,18 +1,44 @@
-// Starts Diratna at the authentication and onboarding flow.
-//
-//  DiratnaApp.swift
-//  Diratna
-//
-//  Created by Hussain Alaskari on 11/24/26.
-//
+// Diratna – App entry point
 
 import SwiftUI
+import FirebaseCore
 
+/// Configures Firebase and registers the custom font when the app launches.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// Runs once at launch: sets up Firebase and the font.
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // configure() crashes when the file is missing, so check first. RootView then explains what to do.
+        if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil {
+            FirebaseApp.configure()
+        }
+        FontLoader.registerFonts()
+        return true
+    }
+}
+
+/// App entry point. Applies the language, direction and appearance to every screen.
 @main
 struct DiratnaApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    // View models shared with the whole app through the SwiftUI environment.
+    @State private var session = SessionViewModel()
+    @State private var catalog = CatalogViewModel()
+
+    @AppStorage("lang") private var lang: String = "ar"
+    @AppStorage("appearance") private var appearance: String = "system"
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(session)
+                .environment(catalog)
+                .environment(\.layoutDirection, lang == "ar" ? .rightToLeft : .leftToRight)
+                .environment(\.locale, Locale(identifier: lang))
+                .preferredColorScheme(appearance == "dark" ? .dark : (appearance == "light" ? .light : nil))
+                .tint(Theme.tealText)
+                .id(lang) // rebuilds the UI when the language changes
         }
     }
 }

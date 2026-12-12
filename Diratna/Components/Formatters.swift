@@ -1,0 +1,69 @@
+// Diratna – Dates, times and prices as text
+
+import Foundation
+
+/// Shared helpers for dates and prices.
+enum Fmt {
+    /// "BD 5", "Free" or a note such as "Ticketed".
+    static func price(_ value: Double, note: String? = nil) -> String {
+        if let note, !note.isEmpty { return note }
+        if value == 0 { return L.t("مجاني", "Free") }
+        let number = value.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", value) : String(format: "%.2f", value)
+        return L.t("\(number) د.ب", "BD \(number)")
+    }
+
+    /// "4:00 PM" in the current language.
+    static func hour(_ hour: Int) -> String {
+        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "h:mm a"
+        return f.string(from: date)
+    }
+
+    /// Reads a typed price. Accepts Arabic digits and a decimal comma. Returns nil if it is not a number.
+    static func number(from text: String) -> Double? {
+        let latin = text.applyingTransform(.toLatin, reverse: false) ?? text
+        let clean = latin.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "٫", with: ".")
+        return Double(clean.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// "16 December"
+    static func day(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "d MMMM"
+        return f.string(from: date)
+    }
+
+    /// "Wed"
+    static func weekdayShort(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "EEE"
+        return f.string(from: date)
+    }
+
+    /// "Wednesday 16 December"
+    static func fullDay(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "EEEE d MMMM"
+        return f.string(from: date)
+    }
+
+    /// "2 hours ago"
+    static func relative(_ date: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.unitsStyle = .full
+        return f.localizedString(for: date, relativeTo: Date())
+    }
+
+    /// "From 1 December to 30 December", or a single day.
+    static func range(_ start: Date?, _ end: Date?) -> String {
+        guard let start else { return L.t("متوفر طول السنة", "Available all year") }
+        guard let end, !Calendar.current.isDate(start, inSameDayAs: end) else { return day(start) }
+        return L.t("من \(day(start)) إلى \(day(end))", "\(day(start)) – \(day(end))")
+    }
+}

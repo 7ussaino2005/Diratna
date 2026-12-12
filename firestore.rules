@@ -1,0 +1,215 @@
+rules_version = '2';
+
+// Diratna security rules.
+// The app changes points, seats and ratings itself, so these rules check that every
+// change comes with a real booking, review or reward in the same transaction.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function itemPath(id) { return /databases/$(database)/documents/items/$(id); }
+    function bookingPath(id) { return /databases/$(database)/documents/bookings/$(id); }
+    function reviewPath(itemId, uid) { return /databases/$(database)/documents/items/$(itemId)/reviews/$(uid); }
+    function usernamePath(name) { return /databases/$(database)/documents/usernames/$(name); }
+    function myRole() { return get(userPath(request.auth.uid)).data.role; }
+    function isAdmin() { return signedIn() && myRole() == 'admin'; }
+    // The fields this update changes.
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function near(a, b) { return math.abs(a - b) < 0.01; }
+    // Firestore rules have no math.min.
+    function smaller(a, b) { return a < b ? a : b; }
+
+    // ---------- Users: private to their owner ----------
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+
+      // New accounts choose Explorer ('user'), Activity Provider or Community Host.
+      // They start with no points and can never make themselves admin.
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'username', 'email', 'phone',
+                                                 'role', 'points', 'interests', 'saved', 'rewards'])
+        && request.resource.data.role in ['user', 'provider', 'host']
+        && request.resource.data.points == 0
+        && request.resource.data.rewards.size() == 0
+        && request.resource.data.email == request.auth.token.email
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
+
+      allow update: if isOwner(uid) && (editsProfile() || redeems() || earnsFromBooking(uid) || earnsFromReview(uid));
+
+      function editsProfile() {
+        return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved']);
+      }
+
+      // +50 points, only together with a new booking by this user.
+      function earnsFromBooking(uid) {
+        let id = request.resource.data.get('lastBookingId', 'none');
+        return changed().hasOnly(['points', 'rewards', 'lastBookingId'])
+          && request.resource.data.points == resource.data.points + 50
+          && !exists(bookingPath(id))
+          && getAfter(bookingPath(id)).data.userId == uid
+          && spendsReward(getAfter(bookingPath(id)).data.get('rewardId', ''));
+      }
+
+      // A reward used as a discount goes down by one. Without a reward nothing changes.
+      function spendsReward(rewardId) {
+        let before = resource.data.rewards;
+        let after = request.resource.data.rewards;
+        return rewardId == ''
+          ? after == before
+          : after.diff(before).affectedKeys().hasOnly([rewardId])
+            && before.get(rewardId, 0) > 0
+            && after[rewardId] == before[rewardId] - 1;
+      }
+
+      // +20 points, only together with this user's first review of an item.
+      function earnsFromReview(uid) {
+        let itemId = request.resource.data.get('lastReviewItemId', 'none');
+        return changed().hasOnly(['points', 'lastReviewItemId'])
+          && request.resource.data.points == resource.data.points + 20
+          && !exists(reviewPath(itemId, uid))
+          && existsAfter(reviewPath(itemId, uid));
+      }
+
+      // Swapping points for one reward. Keep the costs equal to Reward.swift.
+      function redeems() {
+        return changed().hasOnly(['points', 'rewards'])
+          && (buys('ten-percent', 200) || buys('activity-2', 300) || buys('course-5', 500));
+      }
+      function buys(rewardId, cost) {
+        let before = resource.data.rewards;
+        let after = request.resource.data.rewards;
+        return resource.data.points >= cost
+          && request.resource.data.points == resource.data.points - cost
+          && after.diff(before).affectedKeys().hasOnly([rewardId])
+          && after.get(rewardId, 0) == before.get(rewardId, 0) + 1;
+      }
+
+      match /hobbies/{entryId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 200;
+      }
+    }
+
+    // ---------- Usernames ----------
+    // Login by username needs one lookup before sign-in, so a single document can be read.
+    // Listing is blocked, so nobody can download every email.
+    match /usernames/{username} {
+      allow get: if true;
+      allow create: if signedIn()
+        && username.matches('^[a-z0-9_.]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid', 'email'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && getAfter(userPath(request.auth.uid)).data.username == username;
+    }
+
+    // ---------- Items ----------
+    match /items/{itemId} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || addsRating(itemId) || takesSeats(itemId);
+
+      // Seats change only together with a new booking for the same number of people.
+      function takesSeats(itemId) {
+        let id = getAfter(userPath(request.auth.uid)).data.get('lastBookingId', 'none');
+        let booking = getAfter(bookingPath(id)).data;
+        return signedIn()
+          && changed().hasOnly(['joined'])
+          && !exists(bookingPath(id))
+          && booking.itemId == itemId
+          && booking.userId == request.auth.uid
+          && request.resource.data.joined == resource.data.joined + booking.people
+          && request.resource.data.joined <= resource.data.capacity;
+      }
+
+      // The average changes only together with this user's first review.
+      function addsRating(itemId) {
+        let before = resource.data;
+        let after = request.resource.data;
+        return signedIn()
+          && changed().hasOnly(['rating', 'reviewCount'])
+          && !exists(reviewPath(itemId, request.auth.uid))
+          && after.reviewCount == before.reviewCount + 1
+          && near(after.rating * after.reviewCount,
+                  before.rating * before.reviewCount + getAfter(reviewPath(itemId, request.auth.uid)).data.rating);
+      }
+
+      // The review id is the user id: one review per person.
+      match /reviews/{reviewId} {
+        allow read: if signedIn();
+        allow create: if isAdmin() || (isOwner(reviewId)
+          && request.resource.data.userId == reviewId
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+          && getAfter(itemPath(itemId)).data.reviewCount == get(itemPath(itemId)).data.reviewCount + 1);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // ---------- Bookings: cannot be changed after they are made ----------
+    match /bookings/{bookingId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.people is int
+        && request.resource.data.people >= 1 && request.resource.data.people <= 10
+        && getAfter(userPath(request.auth.uid)).data.lastBookingId == bookingId
+        && validItem(request.resource.data);
+
+      // The item is bookable, its seats are taken and the price is right.
+      function validItem(booking) {
+        let before = get(itemPath(booking.itemId)).data;
+        let after = getAfter(itemPath(booking.itemId)).data;
+        let subtotal = before.price * booking.people;
+        return before.bookable == true
+          && (before.capacity == 0 || after.joined == before.joined + booking.people)
+          && near(booking.total + booking.discount, subtotal)
+          && booking.total >= 0
+          && near(booking.discount, expectedDiscount(booking.get('rewardId', ''), before.category, subtotal));
+      }
+
+      // Keep equal to Reward.swift.
+      function expectedDiscount(rewardId, category, subtotal) {
+        return rewardId == 'ten-percent' ? subtotal * 0.1
+          : rewardId == 'activity-2' && category == 'activities' ? smaller(2, subtotal)
+          : rewardId == 'course-5' && category == 'courses' ? smaller(5, subtotal)
+          : 0;
+      }
+    }
+
+    // ---------- Listing requests ----------
+    match /requests/{requestId} {
+      allow read: if signedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      // Shops can only send requests as "pending", so they cannot approve themselves.
+      allow create: if isAdmin() || ownPending();
+      // Shops can fix a rejected request. Admins can only change the decision.
+      allow update: if (resource.data.ownerId == request.auth.uid && resource.data.status == 'rejected' && ownPending())
+        || (isAdmin() && (changed().hasOnly(['status', 'reason']) || resource.data.ownerId == 'seed-owner'));
+
+      function ownPending() {
+        return signedIn()
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && !('reason' in request.resource.data)
+          && maySend(request.resource.data.kind);
+      }
+
+      // Explorers cannot send requests. Keep equal to UserType.requestKinds.
+      function maySend(kind) {
+        let role = myRole();
+        return role == 'admin'
+          || (role == 'provider' && kind in ['shop', 'event', 'course', 'ad'])
+          || (role == 'host' && kind in ['gathering', 'event']);
+      }
+    }
+  }
+}
