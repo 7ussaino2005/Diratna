@@ -68,6 +68,15 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     /// Light tint used for the icon on top of `color`.
     var tint: Color { Color(hex: tintHex) }
 
+    /// Drawing behind the symbol of items that have no photo.
+    var illustration: String {
+        switch self {
+        case .events, .openings: "illustration_heritage_houses"
+        case .activities, .gatherings: "illustration_kayak"
+        case .courses: "illustration_pottery"
+        }
+    }
+
     var unit: String {
         switch self {
         case .events: L.t("فعالية", "events")

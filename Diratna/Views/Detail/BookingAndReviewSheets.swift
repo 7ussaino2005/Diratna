@@ -54,7 +54,13 @@ struct BookingSheet: View {
             }
             Section {
                 Picker(L.t("الدفع", "Payment"), selection: $viewModel.payment) {
-                    ForEach(BookingViewModel.Payment.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    ForEach(BookingViewModel.Payment.allCases) { method in
+                        HStack(spacing: 14) {
+                            paymentIcon(method)
+                            Text(method.title)
+                        }
+                        .tag(method)
+                    }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
@@ -103,6 +109,22 @@ struct BookingSheet: View {
                 .padding(.vertical, 4)
             }
         }
+    }
+
+    /// A small card-shaped badge for a payment method. VoiceOver reads the title next to it.
+    private func paymentIcon(_ method: BookingViewModel.Payment) -> some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(method.logo == nil ? AnyShapeStyle(Color.blue.gradient) : AnyShapeStyle(.white))
+            .overlay {
+                if let logo = method.logo {
+                    Image(logo).resizable().scaledToFit().padding(.horizontal, 5).padding(.vertical, 4)
+                } else {
+                    Image(systemName: "creditcard.fill").font(.system(size: 15)).foregroundStyle(.white)
+                }
+            }
+            .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.black.opacity(0.12)) }
+            .frame(width: 42, height: 28)
+            .accessibilityHidden(true)
     }
 
     /// Reward choice and the final price.

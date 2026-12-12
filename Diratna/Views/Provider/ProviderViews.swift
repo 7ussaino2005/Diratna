@@ -188,7 +188,7 @@ struct MyRequestsView: View {
             if let error = viewModel.errorMessage {
                 EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الطلبات", "Couldn't load requests"), message: error)
             } else if viewModel.requests.isEmpty && !viewModel.isLoading {
-                EmptyStateView(icon: "doc.text", title: L.t("ما أرسلت طلبات للحين", "No requests yet"))
+                EmptyStateView(icon: "doc.text", title: L.t("ما أرسلت طلبات للحين", "No requests yet"), illustration: "illustration_pottery")
             }
         }
         .navigationTitle(L.t("طلباتي", "My requests"))

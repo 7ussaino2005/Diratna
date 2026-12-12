@@ -114,9 +114,18 @@ final class FirestoreService {
 
     /// Uploads the demo data (admins only). Ratings are calculated from the demo reviews,
     /// so the numbers always match the reviews people can read.
+    /// Loading it again updates the texts and photos, but keeps real seats, reviews and decisions.
     func seedDemoData() async throws {
+        let oldItems = Set(try await db.collection("items").getDocuments().documents.map(\.documentID))
+        let oldRequests = Set(try await db.collection("requests").getDocuments().documents.map(\.documentID))
         let batch = db.batch()
         for demoItem in SeedData.items {
+            if oldItems.contains(demoItem.id) {
+                var changes = demoItem.data
+                for field in ["joined", "rating", "reviewCount", "createdAt"] { changes[field] = nil }
+                batch.updateData(changes, forDocument: db.collection("items").document(demoItem.id))
+                continue
+            }
             var item = demoItem
             let reviews = SeedData.reviews[item.id] ?? []
             item.reviewCount = reviews.count
@@ -127,7 +136,7 @@ final class FirestoreService {
                 batch.setData(review.data, forDocument: itemRef.collection("reviews").document("seed-" + review.id))
             }
         }
-        for request in SeedData.requests {
+        for request in SeedData.requests where !oldRequests.contains(request.id) {
             batch.setData(request.data, forDocument: db.collection("requests").document(request.id))
         }
         try await batch.commit()

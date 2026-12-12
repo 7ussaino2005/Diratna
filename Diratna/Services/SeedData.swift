@@ -35,28 +35,28 @@ enum SeedData {
              ("ليالي المحرق ترجع على طول مسار اللؤلؤ المسجّل في اليونسكو: عروض شعبية، موسيقى، أسواق وورش، ضمن موسم احتفالات البحرين.",
               "Muharraq Nights returns along the UNESCO-listed Pearling Path: folk shows, music, markets and workshops, part of Celebrate Bahrain."),
              ("5:00 م – 11:00 م", "5:00 PM – 11:00 PM"), lat: 26.2572, lng: 50.6119, symbol: "moon.stars") {
-            $0.start = d(2026, 12, 1); $0.end = d(2026, 12, 30); $0.rating = 4.8; $0.reviewCount = 3
+            $0.photoName = "illustration_heritage_houses"; $0.start = d(2026, 12, 1); $0.end = d(2026, 12, 30); $0.rating = 4.8; $0.reviewCount = 3
         },
         make("wonder-festival", .events, ("مهرجان وِن و بكم", "Wonder Festival"), ("الصخير", "Sakhir"),
              ("حلبة البحرين الدولية", "Bahrain International Circuit"),
              ("النسخة السابعة من المهرجان: ألعاب وعروض وأكل وفعاليات للعائلة كل يوم من العصر لين نص الليل.",
               "The 7th edition: rides, shows, food and family fun every day from afternoon until midnight."),
              ("4:00 م – 12:00 ص", "4:00 PM – 12:00 AM"), lat: 26.0325, lng: 50.5106, symbol: "ferriswheel") {
-            $0.start = d(2026, 12, 2); $0.end = d(2026, 12, 19); $0.priceNoteAR = "حسب التذكرة"; $0.priceNoteEN = "Ticketed"
+            $0.photoName = "wonder_festival"; $0.start = d(2026, 12, 2); $0.end = d(2026, 12, 19); $0.priceNoteAR = "حسب التذكرة"; $0.priceNoteEN = "Ticketed"
             $0.rating = 4.5; $0.reviewCount = 2
         },
         make("horse-cup", .events, ("كأس البحرين الدولي لسباق الخيل", "Bahrain International Horse Racing Cup"),
              ("الرفاع", "Riffa"), ("نادي راشد للفروسية وسباق الخيل", "Rashid Equestrian & Horseracing Club"),
              ("سباق دولي بمناسبة العيد الوطني، مع فعاليات مصاحبة للعائلة.", "An international race for National Day, with family activities."),
              ("3:00 م – 7:00 م", "3:00 PM – 7:00 PM"), lat: 26.1290, lng: 50.5150, symbol: "trophy") {
-            $0.start = d(2026, 12, 16); $0.end = d(2026, 12, 17); $0.rating = 4.6; $0.reviewCount = 1
+            $0.photoName = "horse_racing"; $0.start = d(2026, 12, 16); $0.end = d(2026, 12, 17); $0.rating = 4.6; $0.reviewCount = 1
         },
         make("farmers-market", .events, ("سوق المزارعين البحريني", "Bahrain Farmers' Market"), ("البديع", "Budaiya"),
              ("حديقة البديع النباتية", "Budaiya Botanical Garden"),
              ("الموسم الرابع عشر: خضار وفواكه طازجة من مزارع بحرينية، عسل وأكلات شعبية كل سبت.",
               "The 14th season: fresh produce from Bahraini farms, honey and traditional food every Saturday."),
              ("السبت 7:00 ص – 12:00 ظ", "Sat 7:00 AM – 12:00 PM"), lat: 26.2153, lng: 50.4650, symbol: "leaf") {
-            $0.start = d(2026, 12, 5); $0.end = d(2027, 3, 31); $0.weekdays = [7]; $0.rating = 4.7; $0.reviewCount = 2
+            $0.photoName = "farmers_market"; $0.start = d(2026, 12, 5); $0.end = d(2027, 3, 31); $0.weekdays = [7]; $0.rating = 4.7; $0.reviewCount = 2
         },
         make("food-festival", .events, ("مهرجان الأكل", "Food Festival"), ("مدينة عيسى", "Isa Town"),
              ("بوليتكنك البحرين", "Bahrain Polytechnic"),
@@ -80,32 +80,32 @@ enum SeedData {
              ("جولة قصيرة على البوني مع مدرب يمسك الحبل طول الوقت. تجربة آمنة لأول مرة.",
               "A short pony ride with a trainer holding the lead the whole time. A safe first ride."),
              ("الجمعة والسبت 3:00 م – 6:00 م", "Fri & Sat 3:00 PM – 6:00 PM"), lat: 26.0470, lng: 50.4900, symbol: "hare") {
-            $0.price = 2; $0.bookable = true; $0.subType = "horse"; $0.audience = .kids; $0.weekdays = [6, 7]
+            $0.photoName = "pony_ride"; $0.price = 2; $0.bookable = true; $0.subType = "horse"; $0.audience = .kids; $0.weekdays = [6, 7]
             $0.agesAR = "4 – 10 سنوات"; $0.agesEN = "4 – 10 years"; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 1
         },
         make("football-pitch", .activities, ("حجز ملعب كورة خماسي", "5-a-side Football Pitch"), ("مدينة عيسى", "Isa Town"),
              ("ملاعب مدينة عيسى الرياضية", "Isa Town Sports Pitches"),
              ("ملعب عشب صناعي مضاء بالليل، السعر للملعب كامل لمدة ساعة.", "A floodlit artificial-grass pitch, price is for the whole pitch per hour."),
              ("يومياً 4:00 م – 12:00 ص", "Daily 4:00 PM – 12:00 AM"), lat: 26.1700, lng: 50.5500, symbol: "soccerball") {
-            $0.price = 15; $0.bookable = true; $0.subType = "football"; $0.isSample = true; $0.rating = 4.5; $0.reviewCount = 1
+            $0.photoName = "football_pitch"; $0.price = 15; $0.bookable = true; $0.subType = "football"; $0.isSample = true; $0.rating = 4.5; $0.reviewCount = 1
         },
         make("kids-football", .activities, ("أكاديمية كورة للصغار", "Kids' Football Academy"), ("الرفاع", "Riffa"),
              ("نادي الرفاع", "Riffa Club"),
              ("تدريبات كورة مع مدربين معتمدين: مهارات، لياقة، ومباراة آخر كل حصة.", "Training with certified coaches: skills, fitness and a match at the end."),
              ("الأحد والثلاثاء 4:30 م", "Sun & Tue 4:30 PM"), lat: 26.1300, lng: 50.5550, symbol: "figure.soccer") {
-            $0.price = 4; $0.bookable = true; $0.subType = "football"; $0.audience = .kids; $0.weekdays = [1, 3]
+            $0.photoName = "kids_football"; $0.price = 4; $0.bookable = true; $0.subType = "football"; $0.audience = .kids; $0.weekdays = [1, 3]
             $0.agesAR = "6 – 12 سنة"; $0.agesEN = "6 – 12 years"; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 1
         },
         make("tennis", .activities, ("تنس للمبتدئين", "Tennis for Beginners"), ("الجفير", "Juffair"),
              ("نادي البحرين للتنس", "Bahrain Tennis Club"),
              ("حصة ساعة مع مدرب: المسكة والإرسال والضربات الأساسية. المضارب موفرة.", "A one-hour lesson: grip, serve and basic strokes. Rackets provided."),
              ("يومياً 5:00 م – 9:00 م", "Daily 5:00 PM – 9:00 PM"), lat: 26.2150, lng: 50.6000, symbol: "tennisball") {
-            $0.price = 10; $0.bookable = true; $0.subType = "tennis"; $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1
+            $0.photoName = "tennis_court"; $0.price = 10; $0.bookable = true; $0.subType = "tennis"; $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1
         },
         make("bike", .activities, ("ركوب السياكل", "Cycling"), ("المنامة", "Manama"), ("ممشى خليج البحرين", "Bahrain Bay Walk"),
              ("استأجر سيكل لمدة ساعة على الواجهة البحرية. يتوفر خوذ وسياكل للعيال.", "Rent a bike for an hour on the waterfront. Helmets and kids' bikes available."),
              ("يومياً 6:00 ص – 10:00 م", "Daily 6:00 AM – 10:00 PM"), lat: 26.2440, lng: 50.5870, symbol: "bicycle") {
-            $0.price = 1.5; $0.bookable = true; $0.subType = "bike"; $0.isSample = true; $0.rating = 4.5; $0.reviewCount = 1
+            $0.photoName = "cycling"; $0.price = 1.5; $0.bookable = true; $0.subType = "bike"; $0.isSample = true; $0.rating = 4.5; $0.reviewCount = 1
         },
         make("desert-camp", .activities, ("ليلة تخييم في الصحراء", "Desert Camping Night"), ("الصخير", "Sakhir"),
              ("صحراء الصخير", "Sakhir Desert"),
@@ -118,7 +118,7 @@ enum SeedData {
              ("قلعة البحرين، كرباباد", "Bahrain Fort, Karbabad"),
              ("موقع تراث عالمي في اليونسكو. تمشّى على الأسوار وقت الغروب وزور المتحف.", "A UNESCO World Heritage Site. Walk the walls at sunset and visit the museum."),
              ("يومياً 8:00 ص – 8:00 م", "Daily 8:00 AM – 8:00 PM"), lat: 26.2335, lng: 50.5206, symbol: "building.columns") {
-            $0.photoName = "bahrain_fort_visit"; $0.subType = "heritage"; $0.rating = 4.9; $0.reviewCount = 1
+            $0.photoName = "bahrain_fort_hero"; $0.subType = "heritage"; $0.rating = 4.9; $0.reviewCount = 1
         },
         make("escape-rooms", .activities, ("غرف الهروب", "Escape Rooms"), ("السيف", "Seef"), ("سيتي سنتر البحرين", "City Centre Bahrain"),
              ("حلّوا الألغاز مع ربعكم واطلعوا قبل ما يخلص الوقت.", "Work with your group to solve puzzles and escape before time runs out."),
@@ -150,13 +150,13 @@ enum SeedData {
         make("cake-course", .courses, ("دورة تزيين الكيك", "Cake Decorating Course"), ("سار", "Saar"), ("مطبخ حلا، سار", "Hala Kitchen, Saar"),
              ("تعلّم خبز الكيك وتزيينه مع شيف محترفة. المكونات موفرة وتاخذ كيكتك معاك.", "Bake and decorate a cake with a professional chef. Ingredients provided."),
              ("السبت 4:00 م – 7:00 م", "Sat 4:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "birthday.cake") {
-            $0.start = d(2026, 12, 19); $0.end = d(2026, 12, 19); $0.capacity = 12; $0.price = 25; $0.bookable = true; $0.subType = "cooking"
+            $0.photoName = "cake_decorating"; $0.start = d(2026, 12, 19); $0.end = d(2026, 12, 19); $0.capacity = 12; $0.price = 25; $0.bookable = true; $0.subType = "cooking"
             $0.audience = .adults; $0.agesAR = "14 سنة وفوق"; $0.agesEN = "14 years+"; $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 2
         },
         make("little-chef", .courses, ("الطباخ الصغير: كب كيك", "Little Chef: Cupcakes"), ("سار", "Saar"), ("مطبخ حلا، سار", "Hala Kitchen, Saar"),
              ("العيال يخبزون الكب كيك ويزينونه، مع مريول وقبعة طباخ هدية.", "Kids bake and decorate cupcakes, with a free apron and chef's hat."),
              ("السبت 10:00 ص – 12:00 ظ", "Sat 10:00 AM – 12:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "frying.pan") {
-            $0.start = d(2026, 12, 12); $0.end = d(2026, 12, 12); $0.capacity = 10; $0.price = 8; $0.bookable = true; $0.subType = "cooking"
+            $0.photoName = "cupcakes"; $0.start = d(2026, 12, 12); $0.end = d(2026, 12, 12); $0.capacity = 10; $0.price = 8; $0.bookable = true; $0.subType = "cooking"
             $0.audience = .kids; $0.agesAR = "6 – 12 سنة"; $0.agesEN = "6 – 12 years"; $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 1
         },
         make("plumbing", .courses, ("أساسيات السباكة", "Plumbing Basics"), ("مدينة حمد", "Hamad Town"),
@@ -169,7 +169,7 @@ enum SeedData {
         make("first-aid", .courses, ("الإسعافات الأولية", "First Aid"), ("الرفاع", "Riffa"), ("الرفاع", "Riffa"),
              ("دورة عملية: الإنعاش القلبي، الاختناق والحروق. شهادة حضور.", "Hands-on: CPR, choking and burns. Certificate of attendance."),
              ("الإثنين 5:00 م – 8:00 م", "Mon 5:00 PM – 8:00 PM"), lat: 26.1300, lng: 50.5550, symbol: "cross.case") {
-            $0.start = d(2026, 12, 21); $0.end = d(2026, 12, 21); $0.capacity = 20; $0.price = 10; $0.bookable = true; $0.subType = "safety"
+            $0.photoName = "first_aid"; $0.start = d(2026, 12, 21); $0.end = d(2026, 12, 21); $0.capacity = 20; $0.price = 10; $0.bookable = true; $0.subType = "safety"
             $0.audience = .adults; $0.agesAR = "15 سنة وفوق"; $0.agesEN = "15 years+"; $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1
         },
         make("mechanic-basics", .courses, ("أساسيات الميكانيكا", "Mechanic Basics"), ("سلماباد", "Salmabad"), ("سلماباد", "Salmabad"),
@@ -196,12 +196,12 @@ enum SeedData {
              ("أول فرع لبريمارك في البحرين بالشراكة مع مجموعة الشايع. ملابس وأساسيات بأسعار معقولة.",
               "Primark's first store in Bahrain, with Alshaya Group. Affordable fashion and essentials."),
              ("يومياً 10:00 ص – 10:00 م", "Daily 10:00 AM – 10:00 PM"), lat: 26.2330, lng: 50.5530, symbol: "tshirt") {
-            $0.start = d(2026, 9, 23); $0.priceNoteAR = "$"; $0.priceNoteEN = "$"; $0.rating = 4.3; $0.reviewCount = 2
+            $0.photoName = "clothes_store"; $0.start = d(2026, 9, 23); $0.priceNoteAR = "$"; $0.priceNoteEN = "$"; $0.rating = 4.3; $0.reviewCount = 2
         },
         make("fereej-cafe", .openings, ("قهوة الفريج", "Fereej Café"), ("البسيتين", "Busaiteen"), ("البسيتين", "Busaiteen"),
              ("كافيه بحريني جديد بطابع الفريج القديم، قهوة مختصة وحلويات محلية.", "A new Bahraini café inspired by the old neighbourhood, specialty coffee and local sweets."),
              ("يومياً 7:00 ص – 1:00 ص", "Daily 7:00 AM – 1:00 AM"), lat: 26.2640, lng: 50.6100, symbol: "cup.and.saucer") {
-            $0.start = d(2026, 12, 3); $0.priceNoteAR = "$$"; $0.priceNoteEN = "$$"; $0.isSample = true
+            $0.photoName = "fereej_cafe"; $0.start = d(2026, 12, 3); $0.priceNoteAR = "$$"; $0.priceNoteEN = "$$"; $0.isSample = true
             $0.offerAR = "خصم 20٪ أول أسبوعين"; $0.offerEN = "20% off for the first two weeks"; $0.rating = 4.5; $0.reviewCount = 1
         },
 
@@ -211,7 +211,7 @@ enum SeedData {
              ("يمعة أسبوعية لكبار السن: ريوق شعبي وسوالف وزيارة لمكان تراثي. الباص يمر عليكم ويرجعكم.",
               "A weekly meetup for seniors: traditional breakfast, chats and a heritage visit. The bus picks you up and drops you back."),
              ("كل أحد 9:00 ص", "Every Sunday 9:00 AM"), lat: 26.2470, lng: 50.6140, symbol: "cup.and.heat.waves") {
-            $0.weekdays = [1]; $0.price = 1.5; $0.bookable = true; $0.capacity = 20; $0.joined = 14
+            $0.photoName = "elders_meetup"; $0.weekdays = [1]; $0.price = 1.5; $0.bookable = true; $0.capacity = 20; $0.joined = 14
             $0.groupAR = "كبار السن"; $0.groupEN = "Seniors"; $0.agesAR = "60 سنة وفوق"; $0.agesEN = "60 years+"
             $0.meetPointAR = "مجمع الرفاع 8:15 ص، مجمع السيف 8:40 ص"; $0.meetPointEN = "Riffa Mall 8:15 AM, Seef Mall 8:40 AM"
             $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 1
@@ -221,7 +221,7 @@ enum SeedData {
              ("يمعة أسبوعية للبنات: كل خميس مكان جديد. مكان آمن تتعرفين فيه على بنات جدد.",
               "A weekly girls' meetup: somewhere new every Thursday. A safe space to meet new friends."),
              ("كل خميس 5:00 م", "Every Thursday 5:00 PM"), lat: 26.2572, lng: 50.6119, symbol: "person.2") {
-            $0.weekdays = [5]; $0.price = 1.5; $0.bookable = true; $0.capacity = 25; $0.joined = 22
+            $0.photoName = "girls_meetup"; $0.weekdays = [5]; $0.price = 1.5; $0.bookable = true; $0.capacity = 25; $0.joined = 22
             $0.groupAR = "البنات"; $0.groupEN = "Girls"; $0.agesAR = "16 – 30 سنة"; $0.agesEN = "16 – 30 years"
             $0.meetPointAR = "جامعة البحرين 4:00 م، مجمع السيف 4:30 م"; $0.meetPointEN = "University of Bahrain 4:00 PM, Seef Mall 4:30 PM"
             $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 1
@@ -230,7 +230,7 @@ enum SeedData {
              ("ملاعب الصخير ثم شوي في الصحراء", "Sakhir pitches, then a desert BBQ"),
              ("كل جمعة: مباراة كورة، بعدها شوي وجلسة في الصحراء.", "Every Friday: a football match, then BBQ in the desert."),
              ("كل جمعة 4:00 م", "Every Friday 4:00 PM"), lat: 26.0400, lng: 50.5200, symbol: "figure.soccer") {
-            $0.weekdays = [6]; $0.price = 1.5; $0.bookable = true; $0.capacity = 30; $0.joined = 18
+            $0.photoName = "beach_group_meetup"; $0.weekdays = [6]; $0.price = 1.5; $0.bookable = true; $0.capacity = 30; $0.joined = 18
             $0.groupAR = "الشباب"; $0.groupEN = "Youth"; $0.agesAR = "16 – 30 سنة"; $0.agesEN = "16 – 30 years"
             $0.meetPointAR = "مدينة عيسى 3:30 م، مجمع الرفاع 3:50 م"; $0.meetPointEN = "Isa Town 3:30 PM, Riffa Mall 3:50 PM"
             $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1

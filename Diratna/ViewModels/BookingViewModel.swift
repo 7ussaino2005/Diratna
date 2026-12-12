@@ -18,11 +18,12 @@ final class BookingViewModel {
             case .card: L.t("بطاقة", "Card")
             }
         }
-        var icon: String {
+        /// Logo picture. A normal card has none, so it shows an SF Symbol.
+        var logo: String? {
             switch self {
-            case .applePay: "apple.logo"
-            case .benefitPay: "qrcode"
-            case .card: "creditcard"
+            case .applePay: "apple_pay_logo"
+            case .benefitPay: "benefitpay_logo"
+            case .card: nil
             }
         }
     }

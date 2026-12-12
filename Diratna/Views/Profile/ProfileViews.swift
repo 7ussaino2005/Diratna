@@ -195,7 +195,7 @@ struct SavedView: View {
         }
         .listStyle(.plain)
         .overlay {
-            if saved.isEmpty { EmptyStateView(icon: "bookmark", title: L.t("ما حفظت شي للحين", "Nothing saved yet")) }
+            if saved.isEmpty { EmptyStateView(icon: "bookmark", title: L.t("ما حفظت شي للحين", "Nothing saved yet"), illustration: "illustration_heritage_houses") }
         }
         .navigationTitle(L.t("المحفوظات", "Saved"))
     }
@@ -220,7 +220,8 @@ struct MyBookingsView: View {
         .overlay {
             if session.bookings.isEmpty {
                 EmptyStateView(icon: "calendar", title: L.t("ما عندك حجوزات للحين", "No bookings yet"),
-                               message: L.t("احجز نشاط أو سجّل في دورة وبتطلع هني", "Book an activity or join a course and it will show here"))
+                               message: L.t("احجز نشاط أو سجّل في دورة وبتطلع هني", "Book an activity or join a course and it will show here"),
+                               illustration: "illustration_kayak")
             }
         }
         .navigationTitle(L.t("حجوزاتي", "My bookings"))

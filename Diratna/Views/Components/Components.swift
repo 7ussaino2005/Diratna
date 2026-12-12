@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// Item picture: the Cloudinary photo, a photo from the app, or a gradient with the item's symbol.
+/// Item picture: the Cloudinary photo, a photo from the app, or a drawing with the item's symbol.
 /// The photo is an overlay, so a wide photo is cropped and never stretches the card.
 struct ItemThumb: View {
     let item: Item
@@ -11,6 +11,7 @@ struct ItemThumb: View {
     var body: some View {
         LinearGradient(colors: [item.category.color.opacity(0.85), item.category.color],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay { Image(item.category.illustration).resizable().scaledToFill().opacity(0.35) }
             .overlay {
                 Image(systemName: item.symbol)
                     .font(.system(size: 30, weight: .light))
@@ -267,9 +268,21 @@ struct EmptyStateView: View {
     let icon: String
     let title: String
     var message: String? = nil
+    /// A drawing shown instead of the icon.
+    var illustration: String? = nil
     var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: icon)
+            if let illustration {
+                VStack(spacing: 14) {
+                    Image(illustration).resizable().scaledToFill()
+                        .frame(width: 220, height: 143)
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .accessibilityHidden(true)
+                    Text(title)
+                }
+            } else {
+                Label(title, systemImage: icon)
+            }
         } description: {
             if let message { Text(message) }
         }

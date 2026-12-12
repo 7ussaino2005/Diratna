@@ -75,4 +75,22 @@ Diratna/
 
 - Font: Alexandria, SIL Open Font License (`Diratna/Resources/OFL.txt`)
 - Items marked **Sample** are demo data
+- Free photos found through Openverse:
+  - `wonder_festival`: CC0, <https://www.rawpixel.com/image/3286001/free-photo-image-france-amusement-park-cc0>
+  - `horse_racing`: CC0, <https://www.rawpixel.com/image/6036292/horse-racing-track-free-public-domain-cc0-photo>
+  - `football_pitch`: CC0, <https://stocksnap.io/photo/soccer-field-5FKA3VHPRW>
+  - `kids_football`: CC0, <https://www.rawpixel.com/image/5916861/image-public-domain-green-free>
+  - `tennis_court`: CC0, <https://stocksnap.io/photo/tennis-racket-8ODE0WIMD9>
+  - `girls_meetup`: CC0, <https://stocksnap.io/photo/coffee-cappuccino-9QUVG8OY1I>
+  - `fereej_cafe`: CC0, <https://stocksnap.io/photo/cafe-coffee-0DFCQK31OQ>
+  - `clothes_store`: CC0, <https://stocksnap.io/photo/fashion-clothes-ZN97ZIF3ZU>
+  - `cupcakes`: CC0, <https://stocksnap.io/photo/cupcakes-icing-KDOALRLDV8>
+  - `farmers_market`: CC0, <https://www.rawpixel.com/image/3284018/free-photo-image-farmers-market-vegetables-store-fruit-shop>
+  - `pony_ride`: CC0, <https://www.rawpixel.com/image/6050868/free-public-domain-cc0-photo>
+  - `cycling`: Public Domain Mark, <https://www.flickr.com/photos/115357548@N08/51847242395>
+  - `cake_decorating`: CC0, <https://stocksnap.io/photo/birthday-cake-W7T1J6B7DM>
+  - `first_aid`: Public Domain Mark, <https://www.flickr.com/photos/156869144@N02/52197642417>
+  - `elders_meetup`: CC0, <https://stocksnap.io/photo/teapot-cup-183UHT407W>
+- The other photos and the drawings come from the group's Figma prototype
+- The Apple Pay and BenefitPay logos belong to their owners and only label the demo payment options
 - Parts of this project were developed with AI assistance (Claude)

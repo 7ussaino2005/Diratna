@@ -122,7 +122,8 @@ struct ExploreView: View {
 
                 if results.isEmpty {
                     EmptyStateView(icon: "line.3.horizontal.decrease.circle", title: L.t("ما في شي بهالفلتر", "Nothing matches these filters"),
-                                   message: L.t("جرّب يوم ثاني أو امسح الفلاتر", "Try another day or clear the filters"))
+                                   message: L.t("جرّب يوم ثاني أو امسح الفلاتر", "Try another day or clear the filters"),
+                                   illustration: "illustration_pottery")
                 } else if gridMode {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(results) { item in
