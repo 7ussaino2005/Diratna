@@ -41,6 +41,11 @@ final class CatalogViewModel {
         return Array((picks.isEmpty ? topRated : picks).prefix(5))
     }
 
+    /// Items the user can go to on a given day. Used by the outing planner (F4).
+    func available(on date: Date, category: ItemCategory?) -> [Item] {
+        items.filter { ($0.category == category || category == nil) && $0.isAvailable(on: date) && !$0.hasEnded }
+    }
+
     /// Finds one item by its id.
     func item(id: String) -> Item? { items.first { $0.id == id } }
 
