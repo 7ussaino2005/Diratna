@@ -30,6 +30,7 @@ struct Item: Identifiable, Hashable {
     var subType: String? = nil
     var symbol: String = "star"       // SF Symbol shown when there is no photo
     var imageURL: String? = nil       // Cloudinary URL
+    var photoName: String? = nil      // photo inside Assets.xcassets (demo items)
     var latitude: Double = 26.2235
     var longitude: Double = 50.5876
     var bookable: Bool = false
@@ -143,6 +144,7 @@ struct Item: Identifiable, Hashable {
         subType = d["subType"] as? String
         symbol = d["symbol"] as? String ?? symbol
         imageURL = d["imageURL"] as? String
+        photoName = d["photoName"] as? String
         latitude = (d["latitude"] as? NSNumber)?.doubleValue ?? latitude
         longitude = (d["longitude"] as? NSNumber)?.doubleValue ?? longitude
         bookable = d["bookable"] as? Bool ?? false
@@ -177,6 +179,7 @@ struct Item: Identifiable, Hashable {
         if let subType { d["subType"] = subType }
         if let adPlacement { d["adPlacement"] = adPlacement }
         if let imageURL { d["imageURL"] = imageURL }
+        if let photoName { d["photoName"] = photoName }
         if let priceNoteAR { d["priceNoteAR"] = priceNoteAR; d["priceNoteEN"] = priceNoteEN ?? priceNoteAR }
         if let offerAR { d["offerAR"] = offerAR; d["offerEN"] = offerEN ?? offerAR }
         if let groupAR { d["groupAR"] = groupAR; d["groupEN"] = groupEN ?? groupAR }

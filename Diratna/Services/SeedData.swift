@@ -63,7 +63,7 @@ enum SeedData {
              ("نكهات من كل العالم: مطاعم بحرينية ناشئة، فود تركات، حلويات وعروض حية.",
               "Flavours from around the world: new Bahraini restaurants, food trucks, desserts and live shows."),
              ("4:00 م – 11:00 م", "4:00 PM – 11:00 PM"), lat: 26.1736, lng: 50.5478, symbol: "fork.knife") {
-            $0.start = d(2026, 12, 18); $0.end = d(2026, 12, 20); $0.price = 1; $0.isSample = true; $0.rating = 4.4; $0.reviewCount = 1
+            $0.photoName = "food_festival"; $0.start = d(2026, 12, 18); $0.end = d(2026, 12, 20); $0.price = 1; $0.isSample = true; $0.rating = 4.4; $0.reviewCount = 1
         },
 
         // MARK: Activities
@@ -72,7 +72,7 @@ enum SeedData {
              ("ركوب خيل على ساحل البحرين مع مدربين محترفين وخيل هادية. يناسب المبتدئين.",
               "Ride along Bahrain's coast with trained guides and calm horses. Great for beginners."),
              ("يومياً 4:00 م – 7:00 م", "Daily 4:00 PM – 7:00 PM"), lat: 26.0450, lng: 50.4870, symbol: "figure.equestrian.sports") {
-            $0.price = 2.99; $0.bookable = true; $0.subType = "horse"; $0.agesAR = "9 سنوات وفوق"; $0.agesEN = "9 years+"
+            $0.photoName = "horse_riding_detail"; $0.price = 2.99; $0.bookable = true; $0.subType = "horse"; $0.agesAR = "9 سنوات وفوق"; $0.agesEN = "9 years+"
             $0.rating = 4.7; $0.reviewCount = 2
         },
         make("pony-rides", .activities, ("ركوب البوني للصغار", "Pony Rides for Little Ones"), ("الزلاق", "Zallaq"),
@@ -111,14 +111,39 @@ enum SeedData {
              ("صحراء الصخير", "Sakhir Desert"),
              ("شوي تقليدي وموسيقى حية وجلسة عربية تحت النجوم.", "Traditional BBQ, live music and Arabic seating under the stars."),
              ("الخميس والجمعة 5:00 م – 11:00 م", "Thu & Fri 5:00 PM – 11:00 PM"), lat: 26.0300, lng: 50.5300, symbol: "tent") {
-            $0.price = 12; $0.bookable = true; $0.subType = "adventure"; $0.weekdays = [5, 6]; $0.isSample = true
+            $0.photoName = "desert_camping"; $0.price = 12; $0.bookable = true; $0.subType = "adventure"; $0.weekdays = [5, 6]; $0.isSample = true
             $0.rating = 4.8; $0.reviewCount = 1
         },
         make("bahrain-fort", .activities, ("زيارة قلعة البحرين", "Bahrain Fort Visit"), ("كرباباد", "Karbabad"),
              ("قلعة البحرين، كرباباد", "Bahrain Fort, Karbabad"),
              ("موقع تراث عالمي في اليونسكو. تمشّى على الأسوار وقت الغروب وزور المتحف.", "A UNESCO World Heritage Site. Walk the walls at sunset and visit the museum."),
              ("يومياً 8:00 ص – 8:00 م", "Daily 8:00 AM – 8:00 PM"), lat: 26.2335, lng: 50.5206, symbol: "building.columns") {
-            $0.subType = "heritage"; $0.rating = 4.9; $0.reviewCount = 1
+            $0.photoName = "bahrain_fort_visit"; $0.subType = "heritage"; $0.rating = 4.9; $0.reviewCount = 1
+        },
+        make("escape-rooms", .activities, ("غرف الهروب", "Escape Rooms"), ("السيف", "Seef"), ("سيتي سنتر البحرين", "City Centre Bahrain"),
+             ("حلّوا الألغاز مع ربعكم واطلعوا قبل ما يخلص الوقت.", "Work with your group to solve puzzles and escape before time runs out."),
+             ("يومياً 4:00 م – 10:00 م", "Daily 4:00 PM – 10:00 PM"), lat: 26.2330, lng: 50.5530, symbol: "key") {
+            $0.photoName = "escape_rooms"; $0.price = 8; $0.bookable = true; $0.subType = "adventure"; $0.isSample = true
+        },
+        make("color-run", .activities, ("سباق الألوان", "Color Run"), ("سار", "Saar"), ("سار", "Saar"),
+             ("سباق ملوّن في الهواء الطلق مع الأهل والربع.", "Join a colourful outdoor run with friends and family."),
+             ("الجمعة 4:00 م – 7:00 م", "Fri 4:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "figure.run") {
+            $0.photoName = "color_run"; $0.price = 6; $0.bookable = true; $0.subType = "adventure"; $0.weekdays = [6]; $0.isSample = true
+        },
+        make("beit-al-quran", .activities, ("زيارة بيت القرآن", "Beit Al Quran Visit"), ("المنامة", "Manama"), ("بيت القرآن، المنامة", "Beit Al Quran, Manama"),
+             ("شوف مجموعة من مخطوطات القرآن والفن الإسلامي.", "Explore a collection of Quranic manuscripts and Islamic art."),
+             ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.2380, lng: 50.5900, symbol: "book") {
+            $0.photoName = "beit_al_quran"; $0.price = 1; $0.subType = "heritage"; $0.isSample = true
+        },
+        make("dilmun-mounds", .activities, ("تلال دلمون", "Dilmun Mounds"), ("عالي", "A'ali"), ("عالي", "A'ali"),
+             ("اكتشف تلال المدافن وتعرّف على حضارة دلمون القديمة.", "Discover the burial mounds and learn about the ancient Dilmun civilisation."),
+             ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.1530, lng: 50.5150, symbol: "mountain.2") {
+            $0.photoName = "dilmun_mounds"; $0.subType = "heritage"; $0.isSample = true
+        },
+        make("museum-visit", .activities, ("زيارة المتحف الوطني", "National Museum Visit"), ("المنامة", "Manama"), ("متحف البحرين الوطني", "Bahrain National Museum"),
+             ("قاعات عن تاريخ البحرين وتراثها والحياة اليومية.", "Explore galleries about Bahrain's history, traditions and daily life."),
+             ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.2410, lng: 50.5990, symbol: "building.columns") {
+            $0.photoName = "museum_visit"; $0.price = 1; $0.subType = "heritage"; $0.isSample = true
         },
 
         // MARK: Courses
@@ -138,7 +163,7 @@ enum SeedData {
              ("مدينة حمد، المحافظة الشمالية", "Hamad Town, Northern Governorate"),
              ("تعلّم تصليح تسريب الحنفيات وانسداد المغاسل مع سباك معتمد. الأدوات موفرة.", "Fix leaking taps and blocked sinks with a certified plumber. Tools provided."),
              ("الإثنين 5:00 م – 7:00 م", "Mon 5:00 PM – 7:00 PM"), lat: 26.1153, lng: 50.5070, symbol: "wrench.and.screwdriver") {
-            $0.start = d(2026, 12, 14); $0.end = d(2026, 12, 14); $0.capacity = 15; $0.price = 19.99; $0.bookable = true; $0.subType = "home"
+            $0.photoName = "plumbing_basics"; $0.start = d(2026, 12, 14); $0.end = d(2026, 12, 14); $0.capacity = 15; $0.price = 19.99; $0.bookable = true; $0.subType = "home"
             $0.audience = .adults; $0.agesAR = "16 سنة وفوق"; $0.agesEN = "16 years+"; $0.isSample = true
         },
         make("first-aid", .courses, ("الإسعافات الأولية", "First Aid"), ("الرفاع", "Riffa"), ("الرفاع", "Riffa"),
@@ -146,6 +171,24 @@ enum SeedData {
              ("الإثنين 5:00 م – 8:00 م", "Mon 5:00 PM – 8:00 PM"), lat: 26.1300, lng: 50.5550, symbol: "cross.case") {
             $0.start = d(2026, 12, 21); $0.end = d(2026, 12, 21); $0.capacity = 20; $0.price = 10; $0.bookable = true; $0.subType = "safety"
             $0.audience = .adults; $0.agesAR = "15 سنة وفوق"; $0.agesEN = "15 years+"; $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1
+        },
+        make("mechanic-basics", .courses, ("أساسيات الميكانيكا", "Mechanic Basics"), ("سلماباد", "Salmabad"), ("سلماباد", "Salmabad"),
+             ("تعلّم الفحص الدوري للسيارة وأساسيات صيانتها.", "Learn routine vehicle checks and the basics of maintaining your car."),
+             ("الثلاثاء 5:00 م – 7:00 م", "Tue 5:00 PM – 7:00 PM"), lat: 26.1850, lng: 50.5230, symbol: "car") {
+            $0.photoName = "mechanic_basics"; $0.start = d(2026, 12, 22); $0.end = d(2026, 12, 22); $0.capacity = 15; $0.price = 15
+            $0.bookable = true; $0.subType = "home"; $0.audience = .adults; $0.isSample = true
+        },
+        make("home-fixing-kids", .courses, ("تصليحات البيت للصغار", "Home Fixing for Kids"), ("السنابس", "Sanabis"), ("السنابس", "Sanabis"),
+             ("ورشة للعيال على تصليحات البيت البسيطة مع مدرب.", "Practise simple home repair skills in a guided workshop."),
+             ("السبت 10:00 ص – 12:00 ظ", "Sat 10:00 AM – 12:00 PM"), lat: 26.2280, lng: 50.5480, symbol: "lightbulb") {
+            $0.photoName = "home_fixing_kids"; $0.start = d(2026, 12, 26); $0.end = d(2026, 12, 26); $0.capacity = 12; $0.price = 12
+            $0.bookable = true; $0.subType = "home"; $0.audience = .kids; $0.isSample = true
+        },
+        make("makeup-tutorial", .courses, ("دورة مكياج", "Makeup Tutorial"), ("سار", "Saar"), ("سار", "Saar"),
+             ("تعلّمي أساسيات المكياج اليومي مع مدربة.", "Practise everyday makeup techniques with guidance from an instructor."),
+             ("الأربعاء 5:00 م – 7:00 م", "Wed 5:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "paintbrush") {
+            $0.photoName = "makeup_tutorial"; $0.start = d(2026, 12, 23); $0.end = d(2026, 12, 23); $0.capacity = 10; $0.price = 18
+            $0.bookable = true; $0.subType = "home"; $0.audience = .adults; $0.isSample = true
         },
 
         // MARK: New openings

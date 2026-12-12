@@ -126,11 +126,10 @@ struct LoginView: View {
         ScrollView {
             VStack(spacing: 14) {
                 HStack { Spacer(); LanguageSwitch() }
-                Image("LaunchLogo")
+                Image("Logo")
                     .resizable().scaledToFit()
-                    .frame(width: 110)
-                    .padding(8)
-                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 28))
+                    .frame(width: 130)
+                    .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
                     .padding(.top, 10)
                 Text(L.t("أهلاً فيك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
                 Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",

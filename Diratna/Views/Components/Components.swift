@@ -2,26 +2,35 @@
 
 import SwiftUI
 
-/// Item picture: the Cloudinary photo if there is one, otherwise a gradient with the item's symbol.
+/// Item picture: the Cloudinary photo, a photo from the app, or a gradient with the item's symbol.
+/// The photo is an overlay, so a wide photo is cropped and never stretches the card.
 struct ItemThumb: View {
     let item: Item
     var corner: CGFloat = 14
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [item.category.color.opacity(0.85), item.category.color],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: item.symbol)
-                .font(.system(size: 30, weight: .light))
-                .foregroundStyle(item.category.tint)
-            if let urlString = item.imageURL, let url = URL(string: urlString) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() }
-                }
+        LinearGradient(colors: [item.category.color.opacity(0.85), item.category.color],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(item.category.tint)
             }
+            .overlay { photo }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// The real photo, when the item has one.
+    @ViewBuilder
+    private var photo: some View {
+        if let urlString = item.imageURL, let url = URL(string: urlString) {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() }
+            }
+        } else if let name = item.photoName {
+            Image(name).resizable().scaledToFill()
         }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .accessibilityHidden(true)
     }
 }
 

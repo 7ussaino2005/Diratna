@@ -51,7 +51,7 @@ Payments are a demo: the method is saved, but no money is taken.
 | `users/{uid}` | firstName, lastName, username, email, phone, role, points, interests, saved, rewards, lastBookingId, lastReviewItemId |
 | `users/{uid}/hobbies/{id}` | title, category, date, note |
 | `usernames/{username}` | uid, email (login by username and unique names) |
-| `items/{id}` | category, title / area / place / about / time (AR + EN), start, end, weekdays, price, ages, audience, subType, symbol, imageURL, latitude, longitude, bookable, rating, reviewCount, capacity, joined, group, meetPoint, adPlacement, offer, isSample |
+| `items/{id}` | category, title / area / place / about / time (AR + EN), start, end, weekdays, price, ages, audience, subType, symbol, imageURL, photoName, latitude, longitude, bookable, rating, reviewCount, capacity, joined, group, meetPoint, adPlacement, offer, isSample |
 | `items/{id}/reviews/{uid}` | userId, userName, rating, text, createdAt (one review per person) |
 | `bookings/{id}` | userId, itemId, itemTitle, date, time, people, total, discount, payment, rewardId, createdAt |
 | `requests/{id}` | ownerId, ownerName, kind, title, area, place, dates, start, end, price, about, contact, logoURL, capacity, group, meetPoint, adPlacement, adDays, adCost, status, reason, createdAt |
