@@ -350,6 +350,7 @@ struct AddHobbySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
     }
 }
 

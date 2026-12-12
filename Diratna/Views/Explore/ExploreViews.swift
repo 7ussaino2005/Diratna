@@ -148,6 +148,7 @@ struct ExploreView: View {
         .sheet(isPresented: $showFilters) {
             FilterSheet(category: category, filter: $filter)
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Color(uiColor: .systemGroupedBackground))
         }
         .sheet(item: $pickedItem) { item in
             NavigationStack {

@@ -128,7 +128,7 @@ struct SubmitRequestView: View {
             Text(L.t("الصور", "Photos"))
         } footer: {
             if !CloudinaryService.isConfigured {
-                Text(L.t("رفع الصور يشتغل بعد إعداد CloudinaryService.swift", "Photos work after CloudinaryService.swift is set up"))
+                Text(L.t("رفع الصور مو متوفر للحين", "Photo upload isn't available yet"))
             }
         }
     }

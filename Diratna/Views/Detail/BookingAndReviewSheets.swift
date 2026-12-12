@@ -247,6 +247,7 @@ struct WriteReviewSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground)) // Solid, so the page behind does not show through
         .onAppear { viewModel.errorMessage = nil }
     }
 }

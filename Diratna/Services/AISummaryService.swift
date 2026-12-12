@@ -22,8 +22,8 @@ enum AISummaryService {
         if isModelAvailable {
             do {
                 let session = LanguageModelSession(instructions: L.t(
-                    "أنت مساعد يلخص آراء الزوار في جملتين قصيرتين باللهجة الخليجية: شنو يمدحون وشنو ينتقدون. بدون مقدمات.",
-                    "You summarise visitor reviews in two short sentences: what people praise and what they criticise. No preamble."))
+                    "لخّص اللي قالوه الزوار في جملة أو جملتين قصيرتين باللهجة الخليجية. استخدم الكلام المكتوب في الآراء بس، ولا تزيد عليه شي. بدون مقدمات.",
+                    "You summarise visitor reviews in one or two short sentences. Use only what the reviews say and add nothing. Mention a criticism only if a visitor wrote one; otherwise leave criticism out. No preamble."))
                 let joined = reviews.map { "(\($0.rating)/5) \($0.text)" }.joined(separator: "\n")
                 let response = try await session.respond(to: "\(itemTitle)\n\(joined)")
                 return response.content
