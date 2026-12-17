@@ -56,6 +56,7 @@ enum SeedData {
              ("الموسم الرابع عشر: خضار وفواكه طازجة من مزارع بحرينية، عسل وأكلات شعبية كل سبت.",
               "The 14th season: fresh produce from Bahraini farms, honey and traditional food every Saturday."),
              ("السبت 7:00 ص – 12:00 ظ", "Sat 7:00 AM – 12:00 PM"), lat: 26.2153, lng: 50.4650, symbol: "leaf") {
+            $0.seniorFriendly = true
             $0.photoName = "farmers_market"; $0.start = d(2026, 12, 5); $0.end = d(2027, 3, 31); $0.weekdays = [7]; $0.rating = 4.7; $0.reviewCount = 2
         },
         make("food-festival", .events, ("مهرجان الأكل", "Food Festival"), ("مدينة عيسى", "Isa Town"),
@@ -118,6 +119,7 @@ enum SeedData {
              ("قلعة البحرين، كرباباد", "Bahrain Fort, Karbabad"),
              ("موقع تراث عالمي في اليونسكو. تمشّى على الأسوار وقت الغروب وزور المتحف.", "A UNESCO World Heritage Site. Walk the walls at sunset and visit the museum."),
              ("يومياً 8:00 ص – 8:00 م", "Daily 8:00 AM – 8:00 PM"), lat: 26.2335, lng: 50.5206, symbol: "building.columns") {
+            $0.seniorFriendly = true
             $0.photoName = "bahrain_fort_hero"; $0.subType = "heritage"; $0.rating = 4.9; $0.reviewCount = 1
         },
         make("escape-rooms", .activities, ("غرف الهروب", "Escape Rooms"), ("السيف", "Seef"), ("سيتي سنتر البحرين", "City Centre Bahrain"),
@@ -133,16 +135,19 @@ enum SeedData {
         make("beit-al-quran", .activities, ("زيارة بيت القرآن", "Beit Al Quran Visit"), ("المنامة", "Manama"), ("بيت القرآن، المنامة", "Beit Al Quran, Manama"),
              ("شوف مجموعة من مخطوطات القرآن والفن الإسلامي.", "Explore a collection of Quranic manuscripts and Islamic art."),
              ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.2380, lng: 50.5900, symbol: "book") {
+            $0.seniorFriendly = true
             $0.photoName = "beit_al_quran"; $0.price = 1; $0.subType = "heritage"; $0.isSample = true
         },
         make("dilmun-mounds", .activities, ("تلال دلمون", "Dilmun Mounds"), ("عالي", "A'ali"), ("عالي", "A'ali"),
              ("اكتشف تلال المدافن وتعرّف على حضارة دلمون القديمة.", "Discover the burial mounds and learn about the ancient Dilmun civilisation."),
              ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.1530, lng: 50.5150, symbol: "mountain.2") {
+            $0.seniorFriendly = true
             $0.photoName = "dilmun_mounds"; $0.subType = "heritage"; $0.isSample = true
         },
         make("museum-visit", .activities, ("زيارة المتحف الوطني", "National Museum Visit"), ("المنامة", "Manama"), ("متحف البحرين الوطني", "Bahrain National Museum"),
              ("قاعات عن تاريخ البحرين وتراثها والحياة اليومية.", "Explore galleries about Bahrain's history, traditions and daily life."),
              ("تأكد من أوقات الزيارة", "Check visiting hours"), lat: 26.2410, lng: 50.5990, symbol: "building.columns") {
+            $0.seniorFriendly = true
             $0.photoName = "museum_visit"; $0.price = 1; $0.subType = "heritage"; $0.isSample = true
         },
 
@@ -150,6 +155,7 @@ enum SeedData {
         make("cake-course", .courses, ("دورة تزيين الكيك", "Cake Decorating Course"), ("سار", "Saar"), ("مطبخ حلا، سار", "Hala Kitchen, Saar"),
              ("تعلّم خبز الكيك وتزيينه مع شيف محترفة. المكونات موفرة وتاخذ كيكتك معاك.", "Bake and decorate a cake with a professional chef. Ingredients provided."),
              ("السبت 4:00 م – 7:00 م", "Sat 4:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "birthday.cake") {
+            $0.womenOnly = true
             $0.photoName = "cake_decorating"; $0.start = d(2026, 12, 19); $0.end = d(2026, 12, 19); $0.capacity = 12; $0.price = 25; $0.bookable = true; $0.subType = "cooking"
             $0.audience = .adults; $0.agesAR = "14 سنة وفوق"; $0.agesEN = "14 years+"; $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 2
         },
@@ -187,6 +193,7 @@ enum SeedData {
         make("makeup-tutorial", .courses, ("دورة مكياج", "Makeup Tutorial"), ("سار", "Saar"), ("سار", "Saar"),
              ("تعلّمي أساسيات المكياج اليومي مع مدربة.", "Practise everyday makeup techniques with guidance from an instructor."),
              ("الأربعاء 5:00 م – 7:00 م", "Wed 5:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "paintbrush") {
+            $0.womenOnly = true
             $0.photoName = "makeup_tutorial"; $0.start = d(2026, 12, 23); $0.end = d(2026, 12, 23); $0.capacity = 10; $0.price = 18
             $0.bookable = true; $0.subType = "home"; $0.audience = .adults; $0.isSample = true
         },
@@ -205,12 +212,82 @@ enum SeedData {
             $0.offerAR = "خصم 20٪ أول أسبوعين"; $0.offerEN = "20% off for the first two weeks"; $0.rating = 4.5; $0.reviewCount = 1
         },
 
+        // MARK: Sprint 3 · Kids, seniors and women (F2 filters). Photos: Unsplash, free licence.
+        make("kids-pottery", .courses, ("فخار الصغار في عالي", "Kids' Pottery in A'ali"), ("عالي", "A'ali"),
+             ("قرية الفخار، عالي", "A'ali Pottery Village"),
+             ("الصغار يشكّلون الطين على الدولاب مع خزّاف من عالي، ويرجعون البيت بقطعة من صنعهم.",
+              "Kids shape clay on the wheel with an A'ali potter and take home a piece they made."),
+             ("السبت 9:00 ص – 11:00 ص", "Sat 9:00 AM – 11:00 AM"), lat: 26.1550, lng: 50.5270, symbol: "hands.sparkles") {
+            $0.photoName = "kids_pottery"; $0.price = 5; $0.bookable = true; $0.audience = .kids; $0.weekdays = [7]
+            $0.agesAR = "6 – 12 سنة"; $0.agesEN = "6 – 12 years"; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 1
+        },
+        make("kids-waterpark", .activities, ("يوم في الألعاب المائية", "Water Park Day"), ("الصخير", "Sakhir"),
+             ("الصخير، المحافظة الجنوبية", "Sakhir, Southern Governorate"),
+             ("زحاليق وألعاب مائية للصغار مع منقذين طول الوقت. لا تنسون واقي الشمس!",
+              "Slides and splash zones for kids, with lifeguards on duty all day. Don't forget sunscreen!"),
+             ("يومياً 10:00 ص – 6:00 م", "Daily 10:00 AM – 6:00 PM"), lat: 26.0300, lng: 50.5500, symbol: "figure.pool.swim") {
+            $0.photoName = "kids_waterpark"; $0.price = 10; $0.bookable = true; $0.audience = .kids
+            $0.agesAR = "3 سنوات وفوق"; $0.agesEN = "3 years+"; $0.isSample = true; $0.rating = 4.6; $0.reviewCount = 1
+        },
+        make("kids-wildlife", .activities, ("زيارة محمية العرين", "Al Areen Wildlife Park Visit"), ("الصخير", "Sakhir"),
+             ("محمية العرين للحياة البرية", "Al Areen Wildlife Park"),
+             ("جولة بالباص بين الزرافات والمها العربي والغزلان، مع شرح بسيط يناسب الأطفال.",
+              "A bus tour past giraffes, Arabian oryx and gazelles, with a simple talk made for kids."),
+             ("الأحد – الخميس 8:00 ص – 5:00 م", "Sun – Thu 8:00 AM – 5:00 PM"), lat: 25.9950, lng: 50.4950, symbol: "pawprint") {
+            $0.photoName = "kids_wildlife"; $0.price = 1; $0.bookable = true; $0.audience = .kids; $0.weekdays = [1, 2, 3, 4, 5]
+            $0.agesAR = "كل الأعمار"; $0.agesEN = "All ages"; $0.isSample = true; $0.rating = 4.7; $0.reviewCount = 1
+        },
+        make("seniors-park-walk", .activities, ("مشي الصباح في الحديقة", "Gentle Morning Park Walk"), ("الحد", "Hidd"),
+             ("حديقة الأمير خليفة بن سلمان", "Prince Khalifa bin Salman Park"),
+             ("مشي هادي على ممشى مستوي مع كراسي للراحة وقهوة بعد المشي.",
+              "A calm walk on a flat path, with benches to rest and coffee afterwards."),
+             ("يومياً 6:30 ص – 8:00 ص", "Daily 6:30 AM – 8:00 AM"), lat: 26.2300, lng: 50.6600, symbol: "figure.walk") {
+            $0.seniorFriendly = true
+            $0.photoName = "seniors_park"; $0.price = 0; $0.agesAR = "55 سنة وفوق"; $0.agesEN = "55 years+"
+            $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 1
+        },
+        make("souq-stroll", .activities, ("جولة في سوق المنامة", "Manama Souq Stroll"), ("المنامة", "Manama"),
+             ("باب البحرين", "Bab Al Bahrain"),
+             ("جولة على مهل بين محلات البهارات والعطور والحلوى البحرينية، تبدأ من باب البحرين.",
+              "An easy-paced stroll past spice, perfume and Bahraini sweets shops, starting at Bab Al Bahrain."),
+             ("يومياً 5:00 م – 9:00 م", "Daily 5:00 PM – 9:00 PM"), lat: 26.2350, lng: 50.5760, symbol: "basket") {
+            $0.seniorFriendly = true
+            $0.photoName = "seniors_souq"; $0.price = 0; $0.isSample = true; $0.rating = 4.6; $0.reviewCount = 1
+        },
+        make("arad-fort", .activities, ("زيارة قلعة عراد", "Arad Fort Visit"), ("المحرق", "Muharraq"),
+             ("قلعة عراد", "Arad Fort"),
+             ("قلعة من القرن الخامس عشر على البحر، أرضها مستوية وفيها جلسات وقت المغرب.",
+              "A 15th-century fort by the sea, with level ground and seating at sunset."),
+             ("السبت – الخميس 7:00 ص – 2:00 م", "Sat – Thu 7:00 AM – 2:00 PM"), lat: 26.2525, lng: 50.6265, symbol: "building.columns") {
+            $0.seniorFriendly = true
+            $0.photoName = "arad_fort"; $0.price = 0; $0.isSample = true; $0.rating = 4.5; $0.reviewCount = 1
+        },
+        make("ladies-yoga", .activities, ("يوغا للسيدات على البحر", "Ladies' Beach Yoga"), ("أمواج", "Amwaj"),
+             ("شاطئ جزر أمواج", "Amwaj Islands Beach"),
+             ("جلسة يوغا للسيدات فقط مع مدربة، وقت الشروق على البحر. المستوى مبتدئ.",
+              "A women-only yoga session with a female coach at sunrise by the sea. Beginner level."),
+             ("الجمعة 6:00 ص – 7:00 ص", "Fri 6:00 AM – 7:00 AM"), lat: 26.2900, lng: 50.6600, symbol: "figure.yoga") {
+            $0.womenOnly = true
+            $0.photoName = "ladies_yoga"; $0.price = 6; $0.bookable = true; $0.audience = .adults; $0.weekdays = [6]
+            $0.agesAR = "16 سنة وفوق"; $0.agesEN = "16 years+"; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 1
+        },
+        make("ladies-sadu", .courses, ("ورشة السدو للسيدات", "Ladies' Sadu Weaving Workshop"), ("الجسرة", "Jasra"),
+             ("مركز الجسرة للحرف اليدوية", "Al Jasra Handicraft Centre"),
+             ("تعلّمي نسيج السدو البحريني على النول مع حرفية من الجسرة. المواد علينا.",
+              "Learn Bahraini Sadu weaving on the loom with a Jasra craftswoman. Materials included."),
+             ("الثلاثاء 4:00 م – 6:00 م", "Tue 4:00 PM – 6:00 PM"), lat: 26.1700, lng: 50.4600, symbol: "scissors") {
+            $0.womenOnly = true
+            $0.photoName = "ladies_sadu"; $0.price = 8; $0.bookable = true; $0.audience = .adults; $0.weekdays = [3]
+            $0.agesAR = "14 سنة وفوق"; $0.agesEN = "14 years+"; $0.isSample = true; $0.rating = 4.9; $0.reviewCount = 1
+        },
+
         // MARK: Meetups (fee covers the bus only)
         make("elders-meetup", .gatherings, ("صباحية الأجداد", "Grandparents' Morning"), ("المحرق", "Muharraq"),
              ("بيت الشيخ عيسى بن علي، المحرق", "Shaikh Isa bin Ali House, Muharraq"),
              ("يمعة أسبوعية لكبار السن: ريوق شعبي وسوالف وزيارة لمكان تراثي. الباص يمر عليكم ويرجعكم.",
               "A weekly meetup for seniors: traditional breakfast, chats and a heritage visit. The bus picks you up and drops you back."),
              ("كل أحد 9:00 ص", "Every Sunday 9:00 AM"), lat: 26.2470, lng: 50.6140, symbol: "cup.and.heat.waves") {
+            $0.seniorFriendly = true
             $0.photoName = "elders_meetup"; $0.weekdays = [1]; $0.price = 1.5; $0.bookable = true; $0.capacity = 20; $0.joined = 14
             $0.groupAR = "كبار السن"; $0.groupEN = "Seniors"; $0.agesAR = "60 سنة وفوق"; $0.agesEN = "60 years+"
             $0.meetPointAR = "مجمع الرفاع 8:15 ص، مجمع السيف 8:40 ص"; $0.meetPointEN = "Riffa Mall 8:15 AM, Seef Mall 8:40 AM"
@@ -221,6 +298,7 @@ enum SeedData {
              ("يمعة أسبوعية للبنات: كل خميس مكان جديد. مكان آمن تتعرفين فيه على بنات جدد.",
               "A weekly girls' meetup: somewhere new every Thursday. A safe space to meet new friends."),
              ("كل خميس 5:00 م", "Every Thursday 5:00 PM"), lat: 26.2572, lng: 50.6119, symbol: "person.2") {
+            $0.womenOnly = true
             $0.photoName = "girls_meetup"; $0.weekdays = [5]; $0.price = 1.5; $0.bookable = true; $0.capacity = 25; $0.joined = 22
             $0.groupAR = "البنات"; $0.groupEN = "Girls"; $0.agesAR = "16 – 30 سنة"; $0.agesEN = "16 – 30 years"
             $0.meetPointAR = "جامعة البحرين 4:00 م، مجمع السيف 4:30 م"; $0.meetPointEN = "University of Bahrain 4:00 PM, Seef Mall 4:30 PM"
