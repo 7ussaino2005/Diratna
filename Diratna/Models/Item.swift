@@ -27,6 +27,8 @@ struct Item: Identifiable, Hashable {
     var agesAR: String = "كل الأعمار"
     var agesEN: String = "All ages"
     var audience: Audience = .all
+    var womenOnly: Bool = false       // F2: only for women and girls
+    var seniorFriendly: Bool = false  // F2: easy for older people (Seniors' Corner)
     var subType: String? = nil
     var symbol: String = "star"       // SF Symbol shown when there is no photo
     var imageURL: String? = nil       // Cloudinary URL
@@ -65,6 +67,10 @@ struct Item: Identifiable, Hashable {
     var seatsLeft: Int { max(0, capacity - joined) }
     /// Items with a capacity of 0 have no seat limit.
     var hasSeatLimit: Bool { capacity > 0 }
+    /// F2: shown when the women-only filter is on. Girls' meetups count too.
+    var isForWomen: Bool { womenOnly || groupEN == MeetupGroup.girls.en }
+    /// F2: shown in Seniors' Corner. Seniors' meetups count too.
+    var isForSeniors: Bool { seniorFriendly || groupEN == MeetupGroup.seniors.en }
     var isFull: Bool { hasSeatLimit && seatsLeft == 0 }
 
     /// Opening hours read from the English time text, e.g. "Daily 8:00 AM – 8:00 PM" gives 8 to 20.
@@ -161,6 +167,8 @@ struct Item: Identifiable, Hashable {
         agesAR = d["agesAR"] as? String ?? agesAR
         agesEN = d["agesEN"] as? String ?? agesEN
         audience = Audience(rawValue: d["audience"] as? String ?? "") ?? .all
+        womenOnly = d["womenOnly"] as? Bool ?? false
+        seniorFriendly = d["seniorFriendly"] as? Bool ?? false
         subType = d["subType"] as? String
         symbol = d["symbol"] as? String ?? symbol
         imageURL = d["imageURL"] as? String
@@ -190,7 +198,7 @@ struct Item: Identifiable, Hashable {
             "areaAR": areaAR, "areaEN": areaEN, "placeAR": placeAR, "placeEN": placeEN,
             "aboutAR": aboutAR, "aboutEN": aboutEN, "timeAR": timeAR, "timeEN": timeEN,
             "weekdays": weekdays, "price": price, "agesAR": agesAR, "agesEN": agesEN,
-            "audience": audience.rawValue, "symbol": symbol, "latitude": latitude, "longitude": longitude,
+            "audience": audience.rawValue, "womenOnly": womenOnly, "seniorFriendly": seniorFriendly, "symbol": symbol, "latitude": latitude, "longitude": longitude,
             "bookable": bookable, "rating": rating, "reviewCount": reviewCount, "isSample": isSample,
             "capacity": capacity, "joined": joined, "createdAt": Timestamp(date: createdAt)
         ]
