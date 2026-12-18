@@ -10,6 +10,8 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var heroIndex = 0
     @State private var showPlanner = false
+    /// F2: who the outings are for (kids, women, seniors, families). Empty = everything.
+    @State private var audience: Set<HomeAudience> = []
 
     /// Height of the status bar.
     @State private var topInset: CGFloat = 0
@@ -21,7 +23,13 @@ struct HomeView: View {
         catalog.items.filter { $0.category != .openings && $0.status?.live == true }.count
     }
 
-    private var heroItems: [Item] { catalog.featured }
+    /// The carousel follows the women-only filter too (F2).
+    private var heroItems: [Item] { catalog.featured.filter { audience.allows($0) } }
+
+    /// True when a filter is on and nothing matches (F2).
+    private var nothingMatches: Bool {
+        !audience.isEmpty && !catalog.items.contains { audience.allows($0) && !$0.hasEnded }
+    }
 
     var body: some View {
         ScrollView {
@@ -51,7 +59,17 @@ struct HomeView: View {
 
                 aiCards
 
+                HostShortcutCard()
+
                 if catalog.items.isEmpty { emptyState }
+
+                if !catalog.items.isEmpty { AudienceFilter(selected: $audience) }
+
+                if nothingMatches { AudienceEmpty() }
+
+                RecommendedRow(filter: audience)
+
+                if audience.isEmpty { SeniorsCorner() }
 
                 section(.openings)
                 section(.events)
@@ -70,6 +88,7 @@ struct HomeView: View {
             // Keeps the clock readable after the photo has scrolled away.
             Color.clear.frame(height: 0).background(Theme.tealDark).opacity(scrolled ? 1 : 0)
         }
+        .onChange(of: audience) { heroIndex = 0 } // The carousel list changed
         .refreshable { await catalog.load() }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showPlanner) { NavigationStack { PlannerView() } }
@@ -174,7 +193,7 @@ struct HomeView: View {
     /// A horizontal list of one category.
     @ViewBuilder
     private func section(_ category: ItemCategory) -> some View {
-        let items = catalog.items(in: category).filter { !$0.hasEnded }
+        let items = catalog.items(in: category).filter { !$0.hasEnded && audience.allows($0) }
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: category == .openings ? L.t("جديد في ديرتنا", "New on Diratna") : category.title) {

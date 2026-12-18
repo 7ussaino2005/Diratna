@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "kids_wildlife.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
