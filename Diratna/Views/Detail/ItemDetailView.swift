@@ -207,41 +207,97 @@ struct ItemDetailView: View {
 
     /// List of reviews and the "Write a review" button.
     private func reviewsCard(_ item: Item) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L.t("التعليقات والتقييمات", "Reviews")).font(.app(17, .bold))
-                Spacer()
-                if !viewModel.hasReview(by: session.user?.id) {
-                    Button { showReview = true } label: {
-                        Text(L.t("اكتب رأيك", "Write a review")).frame(minHeight: 44)
-                    }
-                    .font(.app(13, .semibold))
-                }
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            Text(L.t("التعليقات والتقييمات", "Ratings & reviews")).font(.app(17, .bold))
             if viewModel.reviews.isEmpty {
-                Text(L.t("كون أول واحد يكتب رأيه!", "Be the first to write a review!")).font(.app(13)).foregroundStyle(Theme.muted)
+                VStack(spacing: 6) {
+                    Image(systemName: "star.bubble").font(.system(size: 30)).foregroundStyle(Theme.gold)
+                    Text(L.t("ما في تقييمات للحين", "No reviews yet")).font(.app(14, .semibold))
+                    Text(L.t("كون أول واحد يشارك تجربته!", "Be the first to share your experience!"))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            } else {
+                ratingSummary
+            }
+            if !viewModel.hasReview(by: session.user?.id) {
+                Button { showReview = true } label: {
+                    Label(L.t("اكتب رأيك", "Write a review"), systemImage: "square.and.pencil")
+                        .font(.app(14, .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(Theme.tealText)
+                }
+                .buttonStyle(.plain)
             }
             ForEach(viewModel.reviews) { review in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text(String(review.userName.prefix(1)))
-                            .font(.app(14, .bold)).foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(item.category.color, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(review.userName).font(.app(14, .semibold))
-                            HStack(spacing: 6) {
-                                StarsView(rating: Double(review.rating), size: 10)
-                                Text(Fmt.relative(review.createdAt)).font(.app(11)).foregroundStyle(Theme.muted)
-                            }
-                        }
-                    }
-                    Text(review.text).font(.app(14)).foregroundStyle(Theme.ink.opacity(0.85))
-                }
-                if review.id != viewModel.reviews.last?.id { Divider() }
+                reviewRow(review, color: item.category.color)
             }
         }
         .card()
+    }
+
+    /// Big average score on one side, and a bar for each number of stars on the other.
+    private var ratingSummary: some View {
+        let reviews = viewModel.reviews
+        let average = Double(reviews.map(\.rating).reduce(0, +)) / Double(max(reviews.count, 1))
+        return HStack(spacing: 18) {
+            VStack(spacing: 4) {
+                Text(String(format: "%.1f", average)).font(.app(40, .bold))
+                StarsView(rating: average, size: 12)
+                Text(L.plural(reviews.count, L.t("تقييم", "review"), L.t("تقييم", "reviews")))
+                    .font(.app(11)).foregroundStyle(Theme.muted)
+            }
+            .frame(minWidth: 90)
+            VStack(spacing: 5) {
+                ForEach((1...5).reversed(), id: \.self) { star in
+                    let count = reviews.filter { $0.rating == star }.count
+                    HStack(spacing: 8) {
+                        Text("\(star)").font(.app(11, .semibold)).foregroundStyle(Theme.muted).frame(width: 10)
+                        GeometryReader { geo in
+                            Capsule().fill(Theme.line)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(Theme.gold)
+                                        .frame(width: geo.size.width * CGFloat(count) / CGFloat(max(reviews.count, 1)))
+                                }
+                        }
+                        .frame(height: 7)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.t("المعدل \(String(format: "%.1f", average)) من 5", "Average \(String(format: "%.1f", average)) out of 5"))
+    }
+
+    /// One review as a small card: initial, name, stars, time and the comment.
+    private func reviewRow(_ review: Review, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text(String(review.userName.prefix(1)))
+                    .font(.app(15, .bold)).foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(color.gradient, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(review.userName).font(.app(14, .semibold))
+                    Text(Fmt.relative(review.createdAt)).font(.app(11)).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                HStack(spacing: 3) {
+                    Image(systemName: "star.fill").font(.system(size: 11))
+                    Text("\(review.rating)").font(.app(12, .bold))
+                }
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .background(Theme.gold.opacity(0.18), in: Capsule())
+                .foregroundStyle(Theme.goldText)
+            }
+            Text(review.text).font(.app(14)).foregroundStyle(Theme.ink.opacity(0.85))
+        }
+        .padding(12)
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     // MARK: Bottom bar
