@@ -55,6 +55,14 @@ final class RequestFormViewModel {
         meetPoint = old.meetPoint
     }
 
+    /// Sprint 3: 8 digits, with or without +973. Landlines start with 1 or 7, mobiles with 3 or 6.
+    static func isBahrainiPhone(_ text: String) -> Bool {
+        var digits = text.filter(\.isNumber)
+        if digits.count == 11, digits.hasPrefix("973") { digits.removeFirst(3) }
+        guard digits.count == 8, let first = digits.first else { return false }
+        return "1367".contains(first)
+    }
+
     var needsEndDate: Bool { kind == .event || kind == .course }
     var needsCapacity: Bool { kind == .event || kind == .course || kind == .gathering }
     var adCost: Double { placement.pricePerDay * Double(adDays) }
@@ -64,6 +72,10 @@ final class RequestFormViewModel {
         if isBlank(businessName) { return L.t("اكتب اسم المحل أو الجهة", "Enter the shop or organizer name") }
         if isBlank(title) { return L.t("اكتب الاسم اللي يطلع في التطبيق", "Enter the name shown in the app") }
         if isBlank(hours) { return L.t("اكتب الوقت أو ساعات العمل", "Enter the time or opening hours") }
+        // Sprint 3: a new event, course or meetup can't start in the past. (A shop may already be open.)
+        if editing == nil, kind != .shop, Calendar.current.startOfDay(for: start) < Calendar.current.startOfDay(for: Date()) {
+            return L.t("أول يوم ما يكون في الماضي", "The first day can't be in the past")
+        }
         if needsEndDate, Calendar.current.startOfDay(for: end) < Calendar.current.startOfDay(for: start) {
             return L.t("آخر يوم لازم يكون بعد أول يوم", "The last day must be after the first day")
         }
@@ -74,7 +86,9 @@ final class RequestFormViewModel {
         if about.trimmingCharacters(in: .whitespacesAndNewlines).count < 10 {
             return L.t("اكتب وصف من 10 حروف على الأقل", "Write a description of at least 10 characters")
         }
-        if contact.filter(\.isNumber).count < 8 { return L.t("اكتب رقم تواصل صحيح", "Enter a valid contact number") }
+        if !Self.isBahrainiPhone(contact) {
+            return L.t("رقم تواصل بحريني من 8 أرقام (يبدأ بـ 1 أو 3 أو 6 أو 7)", "An 8-digit Bahraini number (starts with 1, 3, 6 or 7)")
+        }
         return nil
     }
 
