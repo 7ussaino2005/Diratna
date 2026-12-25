@@ -97,9 +97,31 @@ struct AdminRequestDetailView: View {
                     }
                     Text(request.title).font(.app(20, .bold))
                     if let error = viewModel.errorMessage { Text(error).foregroundStyle(Theme.dangerText) }
-                    if let logo = request.logoURL, let url = URL(string: logo) {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
-                            .frame(maxHeight: 160)
+                }
+                // Sprint 4 (F8): the admin sees every photo, cover first, before deciding.
+                let photos = request.photoURLs.isEmpty ? [request.logoURL].compactMap { $0 } : request.photoURLs
+                if !photos.isEmpty {
+                    Section(L.t("الصور (\(photos.count))", L.plural(photos.count, "photo", "photos"))) {
+                        ListingPhotoGallery(urls: photos)
+                            .frame(height: 230)
+                            .listRowInsets(EdgeInsets())
+                    }
+                }
+                Section {
+                    if let confirmedAt = request.confirmedAt {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L.t("أكّد صاحب الطلب إن المعلومات صحيحة", "The owner confirmed the information is true"))
+                                Text(L.line(Fmt.fullDay(confirmedAt), Fmt.time(confirmedAt))).font(.app(12))
+                            }
+                        } icon: {
+                            Image(systemName: "checkmark.shield.fill")
+                        }
+                        .foregroundStyle(Theme.successText)
+                    } else {
+                        Label(L.t("ما فيه تأكيد سياسة الإعلان الصادق على هالطلب", "No honest listing confirmation on this request"),
+                              systemImage: "exclamationmark.shield")
+                            .foregroundStyle(Theme.goldText)
                     }
                 }
                 Section(L.t("البيانات", "Details")) {

@@ -31,7 +31,13 @@ struct ItemDetailView: View {
     private func content(_ item: Item) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ItemThumb(item: item, corner: 0)
+                Group {
+                    if item.imageURLs.count > 1 {
+                        ListingPhotoGallery(urls: item.imageURLs, showsCoverTag: false) // F8: all the listing's photos
+                    } else {
+                        ItemThumb(item: item, corner: 0)
+                    }
+                }
                     .frame(height: 260)
                     .overlay(alignment: .bottomLeading) {
                         HStack(spacing: 6) {

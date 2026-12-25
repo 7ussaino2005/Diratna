@@ -12,7 +12,8 @@ struct SubmitRequestView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var form: RequestFormViewModel
     @State private var viewModel = RequestsViewModel()
-    @State private var photo: PhotosPickerItem?
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var loadingPhotos = false
     @State private var sending = false
     @State private var sent = false
 
@@ -40,13 +41,15 @@ struct SubmitRequestView: View {
             if form.kind == .gathering { meetupSection }
             if form.kind == .ad { adSection }
             photoSection
+            policySection
             submitSection
         }
         .font(.app(15))
         .navigationTitle(form.editing == nil ? L.t("أضف محلك أو فعاليتك", "Add your listing") : L.t("عدّل الطلب", "Fix your request"))
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: photo) { _, newItem in
-            Task { form.photoData = await Self.loadJPEG(newItem) }
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            Task { await addPhotos(items) }
         }
         .alert(L.t("انرسل طلبك للمراجعة", "Request sent for review"), isPresented: $sent) {
             Button(L.t("تمام", "OK")) { dismiss() }
@@ -116,20 +119,61 @@ struct SubmitRequestView: View {
         }
     }
 
+    /// Sprint 4 (F8): up to five photos in a grid. The first one is the cover; tap another to make it the cover.
     private var photoSection: some View {
-        let hasPhoto = form.photoData != nil
-        return Section {
-            PhotosPicker(selection: $photo, matching: .images) {
-                Label(!hasPhoto ? L.t("أضف الشعار أو صورة", "Add a logo or photo") : L.t("تمت إضافة الصورة", "Photo added"),
-                      systemImage: !hasPhoto ? "photo.badge.plus" : "checkmark.circle.fill")
-            }
-            .disabled(!CloudinaryService.isConfigured)
+        Section {
+            ListingPhotoGrid(photos: form.photos,
+                             canAdd: form.canAddPhotos && CloudinaryService.isConfigured,
+                             remaining: RequestFormViewModel.maxPhotos - form.photos.count,
+                             isLoading: loadingPhotos,
+                             picked: $picked,
+                             onCover: { form.makeCover($0) },
+                             onRemove: { form.remove($0) })
+                .padding(.vertical, 4)
         } header: {
-            Text(L.t("الصور", "Photos"))
+            Text(L.t("الصور (\(form.photos.count) من \(RequestFormViewModel.maxPhotos))", "Photos (\(form.photos.count) of \(RequestFormViewModel.maxPhotos))"))
         } footer: {
-            if !CloudinaryService.isConfigured {
-                Text(L.t("رفع الصور مو متوفر للحين", "Photo upload isn't available yet"))
+            if form.photos.isEmpty && !CloudinaryService.isConfigured {
+                // The team adds the Cloudinary cloud name and preset in CloudinaryService.swift.
+                Text(L.t("رفع الصور بيتوفر قريب. تقدر ترسل طلبك بدون صور.", "Photo upload is coming soon. You can send your request without photos."))
+            } else {
+                Text(L.t("أول صورة هي الغلاف اللي يطلع في التطبيق. اضغط على صورة ثانية عشان تصير الغلاف.",
+                         "The first photo is the cover shown in the app. Tap another photo to make it the cover."))
             }
+        }
+    }
+
+    /// Sprint 4 (F8): the honest listing policy, and the checkbox that unlocks the submit button.
+    private var policySection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(L.t("سياسة الإعلان الصادق", "Honest listing policy"), systemImage: "checkmark.shield")
+                    .font(.app(15, .bold)).foregroundStyle(Theme.tealText)
+                Text(L.t("اكتب معلومات صحيحة عن نشاطك: الاسم والمكان والتواريخ والسعر والصور لازم تكون حقيقية وحديثة. فريق ديرتنا يراجع كل طلب، والمعلومات المضللة تنرفض ويمكن يوقف الحساب.",
+                         "Give true information about your listing: the name, place, dates, price and photos must be real and current. The Diratna team reviews every request; misleading listings are rejected and the account can be suspended."))
+                    .font(.app(13)).foregroundStyle(Theme.ink.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 4)
+            Button {
+                form.confirmedHonest.toggle()
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: form.confirmedHonest ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 24))
+                        .foregroundStyle(form.confirmedHonest ? Theme.teal : Theme.muted)
+                    Text(L.t("أؤكد إن كل المعلومات والصور صحيحة وأتحمل مسؤوليتها",
+                             "I confirm that all the information and photos are true and I am responsible for them"))
+                        .font(.app(14, .semibold)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(form.confirmedHonest ? L.t("مؤكد", "Checked") : L.t("غير مؤكد", "Not checked"))
+        } header: {
+            Text(L.t("التعهد", "Confirmation"))
         }
     }
 
@@ -150,20 +194,147 @@ struct SubmitRequestView: View {
         }
     }
 
-    /// Sends the form and shows the success message.
+    /// Uploads the new photos, sends the form and shows the success message.
     private func send() async {
         guard let user = session.user else { return }
         sending = true
-        sent = await viewModel.submit(form.makeRequest(ownerId: user.id), imageData: form.photoData)
-        sending = false
+        defer { sending = false }
+        do {
+            try await form.uploadPhotos() // new photos go to Cloudinary first, cover first
+        } catch {
+            viewModel.errorMessage = error.localizedDescription
+            return
+        }
+        sent = await viewModel.submit(form.makeRequest(ownerId: user.id))
     }
 
-    /// Loads the chosen photo and makes it smaller, so the upload is quick.
-    private static func loadJPEG(_ item: PhotosPickerItem?) async -> Data? {
-        guard let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) else { return nil }
-        let scale = min(1, 1200 / max(image.size.width, image.size.height))
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        return await image.byPreparingThumbnail(ofSize: size)?.jpegData(compressionQuality: 0.8)
+    /// Shrinks the picked photos and adds them to the form, then clears the picker.
+    private func addPhotos(_ items: [PhotosPickerItem]) async {
+        loadingPhotos = true
+        var list: [Data] = []
+        for item in items {
+            if let data = await PhotoLoader.jpeg(item) { list.append(data) }
+        }
+        form.add(photoData: list)
+        picked = []
+        loadingPhotos = false
+    }
+}
+
+/// The listing photos as a grid: the cover first with a label, a remove button on each,
+/// and an "add" tile that opens the Photos picker while there is room (F8).
+private struct ListingPhotoGrid: View {
+    let photos: [RequestFormViewModel.ListingPhoto]
+    let canAdd: Bool
+    let remaining: Int
+    /// True while picked photos are being made smaller, before they appear in the grid.
+    let isLoading: Bool
+    @Binding var picked: [PhotosPickerItem]
+    var onCover: (RequestFormViewModel.ListingPhoto) -> Void
+    var onRemove: (RequestFormViewModel.ListingPhoto) -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                tile(photo, isCover: index == 0)
+            }
+            if isLoading {
+                square(fill: Theme.bg, stroke: Theme.line).overlay { ProgressView() }
+                    .accessibilityLabel(L.t("نجهّز الصور", "Preparing photos"))
+            } else if canAdd {
+                PhotosPicker(selection: $picked, maxSelectionCount: max(1, remaining), matching: .images) {
+                    addTile(enabled: true)
+                }
+                .buttonStyle(.plain)
+            } else if photos.isEmpty {
+                // Upload is off (no Cloudinary keys yet): show the empty slot so the design is still clear.
+                addTile(enabled: false).accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// A dashed square that fills its grid column (a shape with a 1:1 ratio takes the column's width).
+    private func square(fill: Color, stroke: Color) -> some View {
+        RoundedRectangle(cornerRadius: 14)
+            .fill(fill)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(stroke, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+    }
+
+    /// The square that adds photos.
+    private func addTile(enabled: Bool) -> some View {
+        square(fill: enabled ? Theme.tealLight : Theme.bg, stroke: enabled ? Theme.teal.opacity(0.5) : Theme.line)
+            .overlay {
+                VStack(spacing: 6) {
+                    Image(systemName: "photo.badge.plus").font(.system(size: 26))
+                    Text(photos.isEmpty ? L.t("أضف صور", "Add photos") : L.t("أضف", "Add"))
+                        .font(.app(12, .semibold)).minimumScaleFactor(0.8).lineLimit(1)
+                }
+                .foregroundStyle(enabled ? Theme.tealText : Theme.muted)
+                .padding(6)
+            }
+    }
+
+    /// One photo. Tapping a non-cover photo makes it the cover; the corner button removes it.
+    private func tile(_ photo: RequestFormViewModel.ListingPhoto, isCover: Bool) -> some View {
+        Button { if !isCover { onCover(photo) } } label: {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let url = photo.url {
+                        RemotePhoto(urlString: url)
+                    } else if let data = photo.data {
+                        PickedPhoto(data: data)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .contentShape(RoundedRectangle(cornerRadius: 14))   // a tap counts for this tile only, never its neighbour
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(isCover ? Theme.gold : Theme.line, lineWidth: isCover ? 2.5 : 1))
+                .overlay(alignment: .bottomLeading) {
+                    if isCover { CategoryTag(text: L.t("الغلاف", "Cover"), color: Theme.tealDark).padding(6) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCover ? L.t("صورة الغلاف", "Cover photo") : L.t("صورة", "Photo"))
+        .accessibilityHint(isCover ? "" : L.t("اضغط عشان تصير الغلاف", "Makes this photo the cover"))
+        .overlay(alignment: .topTrailing) {
+            // A separate button, so VoiceOver reaches it. The 44-point frame keeps it easy to tap.
+            Button { onRemove(photo) } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 22))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .black.opacity(0.6))
+                    .padding(4)
+                    .frame(width: 44, height: 44, alignment: .topTrailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L.t("احذف الصورة", "Remove photo"))
+        }
+    }
+}
+
+/// A photo that was just picked. Its JPEG is decoded once, when the tile appears,
+/// and not again every time the form redraws (for example on each typed letter).
+private struct PickedPhoto: View {
+    let data: Data
+    @State private var image: UIImage?
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Rectangle().fill(Theme.line)
+                }
+            }
+            .clipped()
+            .contentShape(Rectangle())
+            .accessibilityHidden(true)
+            .task { image = await PhotoLoader.thumbnail(data) }
     }
 }
 
@@ -218,6 +389,17 @@ struct RequestRow: View {
             Text(request.title).font(.app(15, .semibold))
             Text(L.line(request.ownerName, Area.title(for: request.area), Fmt.relative(request.createdAt)))
                 .font(.app(12)).foregroundStyle(Theme.muted)
+            if !request.photoURLs.isEmpty {
+                HStack(spacing: 6) {
+                    // The position is the id, so the same address twice cannot clash.
+                    ForEach(Array(request.photoURLs.prefix(5).enumerated()), id: \.offset) { _, url in
+                        RemotePhoto(urlString: url)
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                .accessibilityLabel(L.t("\(request.photoURLs.count) صور", L.plural(request.photoURLs.count, "photo", "photos")))
+            }
             if request.kind == .ad {
                 Text(L.line(AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "",
                             L.t("\(request.adDays) أيام", L.plural(request.adDays, "day", "days")),

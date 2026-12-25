@@ -38,16 +38,13 @@ final class RequestsViewModel {
     func count(_ status: ListingRequest.Status) -> Int { requests.filter { $0.status == status }.count }
 
     /// Shop side: sends a new request, or a rejected one after the shop fixed it.
-    /// The logo is uploaded to Cloudinary first.
-    func submit(_ request: ListingRequest, imageData: Data?) async -> Bool {
+    /// The photos are already uploaded by then (`RequestFormViewModel.uploadPhotos`).
+    func submit(_ request: ListingRequest) async -> Bool {
         var request = request
         request.status = .pending
         request.reason = nil
         errorMessage = nil
         do {
-            if let imageData, CloudinaryService.isConfigured {
-                request.logoURL = try await CloudinaryService.upload(imageData: imageData, folder: "diratna/requests")
-            }
             try await store.submitRequest(request)
             return true
         } catch {
@@ -80,7 +77,8 @@ final class RequestsViewModel {
                         aboutAR: request.about, aboutEN: request.about,
                         timeAR: request.dates, timeEN: request.dates)
         item.price = request.price
-        item.imageURL = request.logoURL
+        item.imageURL = request.logoURL ?? request.photoURLs.first
+        item.imageURLs = request.photoURLs
         item.photoName = request.photoName
         item.symbol = request.kind.icon
         item.start = request.start

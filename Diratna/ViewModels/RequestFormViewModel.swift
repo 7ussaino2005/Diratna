@@ -7,6 +7,16 @@ import Observation
 @MainActor
 @Observable
 final class RequestFormViewModel {
+    /// One listing photo: already on Cloudinary (when fixing a rejected request) or just picked.
+    struct ListingPhoto: Identifiable {
+        let id = UUID()
+        var url: String? = nil   // https address on Cloudinary
+        var data: Data? = nil    // JPEG picked now, uploaded when the form is sent
+    }
+
+    /// Sprint 4 (F8): a listing can have up to five photos; the first one is the cover.
+    static let maxPhotos = 5
+
     var kind: ListingRequest.Kind
     var businessName = ""
     var title = ""
@@ -23,7 +33,8 @@ final class RequestFormViewModel {
     var capacity = 20
     var group: MeetupGroup = .youth
     var meetPoint = ""
-    var photoData: Data?
+    var photos: [ListingPhoto] = []   // cover first
+    var confirmedHonest = false       // Sprint 4 (F8): the honest listing policy checkbox
 
     /// The rejected request being fixed, or nil for a new one.
     let editing: ListingRequest?
@@ -53,6 +64,39 @@ final class RequestFormViewModel {
         capacity = max(1, old.capacity)
         group = MeetupGroup(rawValue: old.group ?? "") ?? .youth
         meetPoint = old.meetPoint
+        let oldURLs = old.photoURLs.isEmpty ? [old.logoURL].compactMap { $0 } : old.photoURLs
+        photos = oldURLs.prefix(Self.maxPhotos).map { ListingPhoto(url: $0) }
+    }
+
+    // MARK: Photos (F8)
+
+    var canAddPhotos: Bool { photos.count < Self.maxPhotos }
+
+    /// Adds picked photos until the limit of five.
+    func add(photoData list: [Data]) {
+        for data in list where canAddPhotos { photos.append(ListingPhoto(data: data)) }
+    }
+
+    func remove(_ photo: ListingPhoto) { photos.removeAll { $0.id == photo.id } }
+
+    /// Moves the photo to the front, so it becomes the cover.
+    func makeCover(_ photo: ListingPhoto) {
+        guard let index = photos.firstIndex(where: { $0.id == photo.id }), index > 0 else { return }
+        photos.remove(at: index)
+        photos.insert(photo, at: 0)
+    }
+
+    /// Uploads the photos that were just picked to Cloudinary, in order, and keeps their addresses.
+    /// A photo that is already uploaded is skipped, so trying again after a failure never uploads it twice.
+    func uploadPhotos() async throws {
+        guard CloudinaryService.isConfigured else { return }
+        for id in photos.map(\.id) {
+            guard let index = photos.firstIndex(where: { $0.id == id }),
+                  photos[index].url == nil, let data = photos[index].data else { continue }
+            let url = try await CloudinaryService.upload(imageData: data, folder: "diratna/requests")
+            // Look the photo up again: the list may have changed while this one was uploading.
+            if let index = photos.firstIndex(where: { $0.id == id }) { photos[index].url = url }
+        }
     }
 
     /// Sprint 3: 8 digits, with or without +973. Landlines start with 1 or 7, mobiles with 3 or 6.
@@ -89,6 +133,8 @@ final class RequestFormViewModel {
         if !Self.isBahrainiPhone(contact) {
             return L.t("رقم تواصل بحريني من 8 أرقام (يبدأ بـ 1 أو 3 أو 6 أو 7)", "An 8-digit Bahraini number (starts with 1, 3, 6 or 7)")
         }
+        // Sprint 4 (F8): the button stays off until the owner confirms the information is true.
+        if !confirmedHonest { return L.t("أكّد إن المعلومات صحيحة قبل الإرسال", "Confirm that the information is true before sending") }
         return nil
     }
 
@@ -102,7 +148,11 @@ final class RequestFormViewModel {
                                      place: isBlank(place) ? Area.title(for: area) : place, dates: hours,
                                      price: kind == .ad ? 0 : (Fmt.number(from: price) ?? 0),
                                      about: about, contact: contact)
-        request.logoURL = editing?.logoURL
+        // Only uploaded photos are saved, so call `uploadPhotos()` before this. The first one is the cover.
+        request.photoURLs = Array(photos.compactMap(\.url).prefix(Self.maxPhotos))
+        request.logoURL = request.photoURLs.first
+        // FirestoreService.submitRequest replaces this with the server's own time.
+        request.confirmedAt = confirmedHonest ? Date() : nil
         request.createdAt = Date()
         request.start = Calendar.current.startOfDay(for: start)
         if needsEndDate { request.end = Calendar.current.startOfDay(for: end) }
