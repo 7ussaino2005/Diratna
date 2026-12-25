@@ -91,3 +91,22 @@ enum Fmt {
         return L.t("من \(day(start)) إلى \(day(end))", "\(day(start)) – \(day(end))")
     }
 }
+
+// MARK: - Text length
+
+nonisolated extension String {
+    /// The text cut to at most `limit` UTF-16 units, without cutting a letter in half.
+    /// firestore.rules measure text with `size()`, and the Firestore emulator counts these units
+    /// there (an emoji is two, and so is a letter with a diacritic). A text cut this way also fits
+    /// a count in Unicode scalars, because a text never has more scalars than UTF-16 units.
+    func cut(toSize limit: Int) -> String {
+        var result = ""
+        var units = 0
+        for letter in self { // one pass, so a very long pasted text stays fast
+            units += letter.utf16.count
+            if units > limit { break }
+            result.append(letter)
+        }
+        return result
+    }
+}

@@ -61,8 +61,8 @@ struct HobbyEntry: Identifiable, Hashable {
         return f.string(from: date)
     }
 
-    /// Cuts text to `limit` Unicode scalars, the unit firestore.rules count with `size()`.
+    /// Trims the text and cuts it to `limit` units (see `String.cut`), so firestore.rules accept its length.
     static func clip(_ text: String, to limit: Int) -> String {
-        String(text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.prefix(limit))
+        text.trimmingCharacters(in: .whitespacesAndNewlines).cut(toSize: limit)
     }
 }
