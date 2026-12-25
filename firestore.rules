@@ -249,7 +249,8 @@ service cloud.firestore {
 
       // The review id is the user id: one review per person.
       match /reviews/{reviewId} {
-        allow read: if signedIn();
+        // F10: like the catalogue, a banned account cannot read the reviews.
+        allow read: if signedIn() && !banned(myAccount());
         allow create: if isAdmin() || (isOwner(reviewId)
           && mayAct() // F10
           && request.resource.data.userId == reviewId

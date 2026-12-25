@@ -30,6 +30,8 @@ final class ReviewsViewModel {
     /// Posts a review, then refreshes the item's rating and the user's points.
     func post(rating: Int, text: String, item: Item, session: SessionViewModel, catalog: CatalogViewModel) async -> Bool {
         guard let user = session.user else { return false }
+        // F10: the account may have been restricted while the review sheet was open.
+        guard user.canAct else { errorMessage = SessionViewModel.restrictedMessage; return false }
         errorMessage = nil
         isSaving = true
         defer { isSaving = false }

@@ -25,7 +25,11 @@ final class AccountsViewModel {
             accounts = try await store.fetchUsers()
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            // The usual reason for a refusal here: the database still has the rules from before F10.
+            errorMessage = FirestoreService.isPermissionDenied(error)
+                ? L.t("قاعدة البيانات رفضت الطلب. يمكن قواعدها مو محدّثة للحين.",
+                      "The database refused this request. Its rules may not be updated yet.")
+                : error.localizedDescription
         }
     }
 
@@ -34,7 +38,8 @@ final class AccountsViewModel {
 
     /// The accounts that match the filter and the search text (name, username or email).
     var shown: [AppUser] {
-        let text = search.trimmingCharacters(in: .whitespaces).lowercased()
+        var text = search.trimmingCharacters(in: .whitespaces).lowercased()
+        if text.hasPrefix("@") { text.removeFirst() } // the rows show "@username", so people type it that way
         return accounts.filter { account in
             if let filter, account.status != filter { return false }
             if text.isEmpty { return true }
@@ -60,7 +65,7 @@ final class AccountsViewModel {
     func setAccess(_ account: AppUser, to status: AccountStatus, reasons: [AccessReason] = [], note: String = "",
                    until: Date? = nil, by admin: AppUser?) async -> Bool {
         guard let admin, canManage(account, by: admin) else { return false }
-        let cleanNote = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AccountAccess.noteLimit))
+        let cleanNote = AccountAccess.clip(note.trimmingCharacters(in: .whitespacesAndNewlines))
         var access = AccountAccess(status: status)
         if status != .active {
             access.reasons = AccessReason.allCases.filter { reasons.contains($0) } // always in the same order

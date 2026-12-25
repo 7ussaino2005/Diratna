@@ -49,6 +49,11 @@ final class HobbyLogViewModel {
         return Self.paidToday(user) < HobbyEntry.paidEntriesPerDay ? HobbyEntry.pointsPerEntry : 0
     }
 
+    /// Said after an entry is saved for a restricted account (F10).
+    private static var restrictedNotice: String {
+        L.t("انحفظ بدون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
+    }
+
     // MARK: Adding and deleting
 
     /// Saves `item` as a new entry and returns it, or nil if it failed.
@@ -68,26 +73,29 @@ final class HobbyLogViewModel {
         do {
             try await store.addHobby(entry, uid: user.id, countToday: paidToday + 1)
             if entry.points > 0 {
-                session.user?.points += entry.points
-                session.user?.hobbyDay = HobbyEntry.dayKey(Date())
-                session.user?.hobbyCount = paidToday + 1
+                // Reload the balance instead of adding to it here. The live profile (F10) already
+                // shows the new points, so adding them again would count them twice on screen.
+                await session.refreshUser()
                 notice = L.t("انحفظ، وأخذت \(entry.points) نقاط", "Saved, you earned \(entry.points) points")
             } else if !user.canAct {
-                notice = L.t("انحفظ بدون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
+                notice = Self.restrictedNotice
             } else {
                 notice = L.t("انحفظ. نقاط اليوم خلصت (3 نشاطات في اليوم)", "Saved. Today's points are used up (3 activities a day)")
             }
         } catch where entry.points > 0 {
-            // The points were refused: today's three were used on another device, or the rules are not
-            // deployed yet. Reload the profile so the counters are right, then keep the activity without points.
+            // The points were refused: today's three were used on another device, the account was
+            // restricted a moment ago (F10), or the rules are not deployed yet. Reload the profile so
+            // the counters are right, then keep the activity without points.
             await session.refreshUser()
-            if let fresh = session.user, Self.paidToday(fresh) < HobbyEntry.paidEntriesPerDay {
-                pointsPaused = true // the limit is not the reason, so stop promising points
+            let restricted = session.user?.canAct == false
+            if !restricted, let fresh = session.user, Self.paidToday(fresh) < HobbyEntry.paidEntriesPerDay {
+                pointsPaused = true // neither the limit nor a restriction is the reason, so stop promising points
             }
             entry.points = 0
             do {
                 try await store.addHobby(entry, uid: user.id, countToday: paidToday)
-                notice = L.t("انحفظ النشاط، بس ما قدرنا نضيف النقاط الحين", "Saved, but the points couldn't be added right now")
+                notice = restricted ? Self.restrictedNotice
+                    : L.t("انحفظ النشاط، بس ما قدرنا نضيف النقاط الحين", "Saved, but the points couldn't be added right now")
             } catch {
                 errorMessage = error.localizedDescription
                 return nil

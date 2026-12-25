@@ -229,7 +229,7 @@ final class SessionViewModel {
     /// Checks with Firebase whether the user opened the link in the email.
     func checkEmailVerified() async -> Bool {
         let verified = await auth.reloadVerified()
-        if verified { phase = .onboarding }
+        if verified, phase != .blocked { phase = .onboarding } // F10: a ban that arrived meanwhile stays
         return verified
     }
 
@@ -253,7 +253,7 @@ final class SessionViewModel {
         do {
             try await store.updateUser(uid: uid, fields: ["interests": ids])
             user?.interests = ids
-            phase = .signedIn
+            if phase != .blocked { phase = .signedIn } // F10: a ban that arrived meanwhile stays
             await loadBookings()
         } catch {
             errorMessage = error.localizedDescription

@@ -93,8 +93,16 @@ enum RestrictionLength: String, CaseIterable, Identifiable {
 
 /// The access saved on a profile: the status, why, until when, and who set it.
 struct AccountAccess: Hashable {
-    /// The longest note the rules accept.
+    /// The longest note the rules accept. The rules count UTF-16 units (an emoji is two, and so is
+    /// a letter with a diacritic), so `clip` counts the same way.
     static let noteLimit = 300
+
+    /// Cuts a note to the length the rules accept, without cutting a letter in half.
+    static func clip(_ note: String) -> String {
+        var clean = note
+        while clean.utf16.count > noteLimit { clean.removeLast() }
+        return clean
+    }
 
     var status: AccountStatus = .active
     var reasons: [AccessReason] = []

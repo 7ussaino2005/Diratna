@@ -106,6 +106,12 @@ final class FirestoreService {
 
     // MARK: Accounts and access (admin, F10)
 
+    /// True when Firestore refused a read or write because of the security rules.
+    nonisolated static func isPermissionDenied(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.permissionDenied.rawValue
+    }
+
     /// Loads every profile, sorted by name. The rules allow this for admins only.
     func fetchUsers() async throws -> [AppUser] {
         let snap = try await db.collection("users").getDocuments()

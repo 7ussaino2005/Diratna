@@ -9,44 +9,23 @@ struct AdminAccountsView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var viewModel = AccountsViewModel()
 
+    /// The list could not be loaded at all, so there is nothing to count, filter or open.
+    private var loadFailed: Bool { viewModel.errorMessage != nil && viewModel.accounts.isEmpty }
+
     var body: some View {
         List {
-            Section {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    AdminStatTile(title: AccountStatus.active.title, value: viewModel.count(.active), color: Theme.successText)
-                    AdminStatTile(title: AccountStatus.restricted.title, value: viewModel.count(.restricted), color: Theme.goldText)
-                    AdminStatTile(title: AccountStatus.banned.title, value: viewModel.count(.banned), color: Theme.dangerText)
-                    AdminStatTile(title: L.t("الكل", "Total"), value: viewModel.accounts.count, color: Theme.tealText)
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-            Section {
-                Picker(L.t("الحالة", "Status"), selection: $viewModel.filter) {
-                    Text(L.t("الكل", "All")).tag(AccountStatus?.none)
-                    ForEach(AccountStatus.allCases) { status in
-                        Text(status.title).tag(AccountStatus?.some(status))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-            }
-            Section {
-                if viewModel.shown.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
-                    Text(L.t("ما في حسابات هني", "No accounts here")).foregroundStyle(Theme.muted)
-                }
-                ForEach(viewModel.shown) { account in
-                    NavigationLink {
-                        AdminAccountDetailView(viewModel: viewModel, accountID: account.id)
-                    } label: {
-                        AccountRow(account: account, isMe: account.id == session.user?.id)
-                    }
-                }
-            }
+            if !loadFailed { content }
         }
         .overlay {
-            if let error = viewModel.errorMessage, viewModel.accounts.isEmpty {
-                EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الحسابات", "Couldn't load accounts"), message: error)
+            if loadFailed {
+                VStack(spacing: 4) {
+                    EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الحسابات", "Couldn't load accounts"),
+                                   message: viewModel.errorMessage)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load() } }
+                        .font(.app(15, .semibold))
+                        .disabled(viewModel.isLoading)
+                }
             }
         }
         .searchable(text: $viewModel.search, placement: .navigationBarDrawer(displayMode: .always),
@@ -55,6 +34,42 @@ struct AdminAccountsView: View {
         .navigationTitle(L.t("الحسابات", "Accounts"))
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
+    }
+
+    /// The counters, the status filter and the accounts.
+    @ViewBuilder private var content: some View {
+        Section {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                AdminStatTile(title: AccountStatus.active.title, value: viewModel.count(.active), color: Theme.successText)
+                AdminStatTile(title: AccountStatus.restricted.title, value: viewModel.count(.restricted), color: Theme.goldText)
+                AdminStatTile(title: AccountStatus.banned.title, value: viewModel.count(.banned), color: Theme.dangerText)
+                AdminStatTile(title: L.t("الكل", "Total"), value: viewModel.accounts.count, color: Theme.tealText)
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+        Section {
+            Picker(L.t("الحالة", "Status"), selection: $viewModel.filter) {
+                Text(L.t("الكل", "All")).tag(AccountStatus?.none)
+                ForEach(AccountStatus.allCases) { status in
+                    Text(status.title).tag(AccountStatus?.some(status))
+                }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+        }
+        Section {
+            if viewModel.shown.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
+                Text(L.t("ما في حسابات هني", "No accounts here")).foregroundStyle(Theme.muted)
+            }
+            ForEach(viewModel.shown) { account in
+                NavigationLink {
+                    AdminAccountDetailView(viewModel: viewModel, accountID: account.id)
+                } label: {
+                    AccountRow(account: account, isMe: account.id == session.user?.id)
+                }
+            }
+        }
     }
 }
 
@@ -171,7 +186,7 @@ struct AdminAccountDetailView: View {
             }
             if account.status != .restricted {
                 Button { target = .restricted } label: { Label(L.t("قيّد", "Restrict"), systemImage: AccountStatus.restricted.icon) }
-                    .buttonStyle(PrimaryButtonStyle(color: Color(hex: 0xB07A12)))
+                    .buttonStyle(PrimaryButtonStyle(color: Color(hex: 0x946510))) // dark gold: white text on it is 5:1
             }
             if account.status != .banned {
                 Button { target = .banned } label: { Label(L.t("احظر", "Ban"), systemImage: AccountStatus.banned.icon) }
@@ -232,7 +247,9 @@ struct AccessSheet: View {
                             HStack {
                                 Text(reason.title).foregroundStyle(Theme.ink)
                                 Spacer()
-                                if selected.contains(reason) { Image(systemName: "checkmark").foregroundStyle(Theme.dangerText) }
+                                if selected.contains(reason) {
+                                    Image(systemName: "checkmark").foregroundStyle(Theme.dangerText).accessibilityHidden(true)
+                                }
                             }
                         }
                         .accessibilityAddTraits(selected.contains(reason) ? .isSelected : [])
@@ -241,7 +258,7 @@ struct AccessSheet: View {
                 Section(L.t("ملاحظة (اختياري)", "Note (optional)")) {
                     TextField(L.t("مثال: 3 إعلانات بمعلومات غلط", "e.g. three listings with wrong information"), text: $note, axis: .vertical)
                         .lineLimit(2...5)
-                        .onChange(of: note) { if note.count > AccountAccess.noteLimit { note = String(note.prefix(AccountAccess.noteLimit)) } }
+                        .onChange(of: note) { if note.utf16.count > AccountAccess.noteLimit { note = AccountAccess.clip(note) } }
                 }
                 if target == .restricted {
                     Section {

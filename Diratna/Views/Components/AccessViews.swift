@@ -37,7 +37,7 @@ struct AccessFacts: View {
             if !access.reasonText.isEmpty { fact(L.t("السبب", "Reason"), access.reasonText) }
             if let date = access.changedAt { fact(L.t("من", "Since"), Fmt.fullDay(date)) }
             if access.status == .restricted {
-                fact(L.t("ينتهي", "Ends"), access.until.map { Fmt.fullDay($0) } ?? L.t("لين يرفعه الأدمن", "When an admin lifts it"))
+                fact(L.t("ينتهي", "Ends"), access.until.map { L.line(Fmt.fullDay($0), Fmt.time($0)) } ?? L.t("لين يرفعه الأدمن", "When an admin lifts it"))
             }
             if let setBy { fact(L.t("بواسطة", "Set by"), L.code("@" + setBy)) }
         }

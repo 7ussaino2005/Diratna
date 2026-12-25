@@ -25,7 +25,7 @@ struct SubmitRequestView: View {
     var body: some View {
         Form {
             if session.user?.canAct == false { // F10: say it before the form is filled in
-                RestrictedNotice(text: L.t("حسابك مقيّد، فإرسال الطلبات موقوف", "Your account is restricted, so you can't send listings"))
+                RestrictedNotice(text: restrictedText)
             }
             if let reason = form.editing?.reason {
                 Section(L.t("سبب الرفض", "Rejection reason")) { Text(reason).foregroundStyle(Theme.dangerText) }
@@ -180,6 +180,11 @@ struct SubmitRequestView: View {
         }
     }
 
+    /// Shown at the top and next to the button when the account is restricted (F10).
+    private var restrictedText: String {
+        L.t("حسابك مقيّد، فإرسال الطلبات موقوف", "Your account is restricted, so you can't send listings")
+    }
+
     private var submitSection: some View {
         Section {
             Button {
@@ -190,7 +195,7 @@ struct SubmitRequestView: View {
             .disabled(form.problem != nil || sending || session.user?.canAct == false)
         } footer: {
             if session.user?.canAct == false { // F10
-                RestrictedNotice(text: L.t("حسابك مقيّد، فإرسال الطلبات موقوف", "Your account is restricted, so you can't send listings"))
+                RestrictedNotice(text: restrictedText)
             } else if let error = viewModel.errorMessage {
                 Text(error).foregroundStyle(Theme.dangerText)
             } else if let problem = form.problem {
