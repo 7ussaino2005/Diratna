@@ -25,7 +25,7 @@ struct FavouriteExperienceCard: View {
                         .font(.app(13, .semibold))
                         .buttonStyle(.borderedProminent).tint(Theme.teal)
                 }
-            } else if viewModel.loadFailed {
+            } else if viewModel.loadFailed && !viewModel.isLoading {
                 // Not "no favourite yet": the log could not be read, so there is nothing to pick from.
                 invitation(L.t("ما قدرنا نحمّل سجل هواياتك", "Your hobby log couldn't be loaded")) {
                     Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
@@ -326,6 +326,7 @@ struct FavouriteNoteSheet: View {
             if text.utf16.count > Self.limit { note = text.cut(toSize: Self.limit) }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(saving) // no swipe away in the middle of a save
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .appLayoutDirection()
     }

@@ -239,8 +239,10 @@ struct SubmitRequestView: View {
         form.add(photoData: list)
         let failed = items.count - list.count
         if failed > 0 {
-            photoProblem = L.t("ما قدرنا نفتح \(failed) من \(items.count) صور. جرّب صور ثانية.",
-                               "\(failed) of \(items.count) photos couldn't be opened. Try other photos.")
+            photoProblem = items.count == 1
+                ? L.t("ما قدرنا نفتح هالصورة. جرّب صورة ثانية.", "This photo couldn't be opened. Try another one.")
+                : L.t("ما قدرنا نفتح \(failed) من \(items.count) صور. جرّب صور ثانية.",
+                      "\(failed) of \(items.count) photos couldn't be opened. Try other photos.")
         }
         picked = []
         loadingPhotos = false

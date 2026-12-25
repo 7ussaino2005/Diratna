@@ -37,7 +37,7 @@ struct HobbyLogView: View {
                     timeline
                 } else if viewModel.hasLoaded {
                     emptyCard
-                } else if viewModel.loadFailed {
+                } else if viewModel.loadFailed && !viewModel.isLoading {
                     // The reason is shown above. The log is not called empty before it was read once.
                     Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
                         .buttonStyle(.bordered)
@@ -62,7 +62,7 @@ struct HobbyLogView: View {
         .sheet(item: $adding) { start in AddHobbySheet(viewModel: viewModel, start: start) }
         .sheet(item: $favouriteOf) { entry in FavouriteNoteSheet(entry: entry, viewModel: viewModel) }
         .task { await viewModel.load(uid: session.user?.id) }
-        .refreshable { await viewModel.load(uid: session.user?.id) }
+        .refreshable { await viewModel.refresh(uid: session.user?.id) }
         .onAppear { viewModel.notice = nil }    // a notice from an older save is not shown again
         .onDisappear { viewModel.notice = nil }
     }
@@ -94,13 +94,14 @@ struct HobbyLogView: View {
         }
     }
 
-    /// No promise of points when the account can't earn them now (restricted, or points are paused).
+    /// Promises points only when the next entry really earns them (not for a restricted account,
+    /// when today's three are used, or while the points are paused).
     private var emptyHint: String {
-        if session.user?.canAct == false || viewModel.pointsPaused {
-            return L.t("أضف نشاط سويته من ديرتنا عشان يبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
+        if let user = session.user, viewModel.pointsForNextEntry(user) > 0 {
+            return L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
+                       "Add an activity you did from Diratna and earn 5 points for each new one")
         }
-        return L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
-                   "Add an activity you did from Diratna and earn 5 points for each new one")
+        return L.t("أضف نشاط سويته من ديرتنا عشان يبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
     }
 
     private var emptyCard: some View {
@@ -377,6 +378,7 @@ struct AddHobbySheet: View {
             }
         }
         .presentationDetents([.large])
+        .interactiveDismissDisabled(saving) // no swipe away in the middle of a save
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .appLayoutDirection()
     }
