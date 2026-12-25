@@ -50,16 +50,12 @@ struct AppUser: Identifiable, Hashable {
         hobbyCount = d["hobbyCount"] as? Int ?? 0
     }
 
-    /// The fields saved in Firestore.
-    /// The fields saved in Firestore. The Sprint 4 fields are added only when they have a value,
-    /// because firestore.rules allow exactly the first ten keys when an account is created.
+    /// The fields saved when the account is created: exactly the ten keys firestore.rules allow.
+    /// The Sprint 4 fields (photo, hobby counter) are written later, each by its own update.
     var data: [String: Any] {
-        var d: [String: Any] = ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
-                                "phone": phone, "role": type.rawValue, "points": points, "interests": interests,
-                                "saved": saved, "rewards": rewards]
-        if let photoURL { d["photoURL"] = photoURL }
-        if let hobbyDay { d["hobbyDay"] = hobbyDay; d["hobbyCount"] = hobbyCount }
-        return d
+        ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
+         "phone": phone, "role": type.rawValue, "points": points, "interests": interests,
+         "saved": saved, "rewards": rewards]
     }
 }
 

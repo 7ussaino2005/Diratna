@@ -38,15 +38,15 @@ struct ItemDetailView: View {
                         ItemThumb(item: item, corner: 0)
                     }
                 }
-                    .frame(height: 260)
-                    .overlay(alignment: .bottomLeading) {
-                        HStack(spacing: 6) {
-                            CategoryTag(text: item.group ?? item.category.title, color: item.category.color)
-                            if let status = item.status { StatusBadge(text: status.text, live: status.live).background(Theme.card, in: Capsule()) }
-                            if item.isSample { CategoryTag(text: L.t("تجريبي", "Sample"), color: .gray) }
-                        }
-                        .padding()
+                .frame(height: 260)
+                .overlay(alignment: .bottomLeading) {
+                    HStack(spacing: 6) {
+                        CategoryTag(text: item.group ?? item.category.title, color: item.category.color)
+                        if let status = item.status { StatusBadge(text: status.text, live: status.live).background(Theme.card, in: Capsule()) }
+                        if item.isSample { CategoryTag(text: L.t("تجريبي", "Sample"), color: .gray) }
                     }
+                    .padding()
+                }
 
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
