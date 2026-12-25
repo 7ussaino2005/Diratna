@@ -175,8 +175,8 @@ struct ExploreView: View {
         .searchable(text: $filter.query, prompt: L.t("مثال: خيل، كيك، المحرق...", "e.g. horses, cake, Muharraq..."))
         .sheet(isPresented: $showFilters) {
             FilterSheet(category: category, filter: $filter)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                .presentationDetents([.large])
+                .presentationBackground(Theme.bg)
         }
         .sheet(item: $pickedItem) { item in
             NavigationStack {
@@ -299,69 +299,98 @@ struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(CatalogViewModel.self) private var catalog
 
+    private var tint: Color { category?.color ?? Theme.teal }
+
     var body: some View {
         NavigationStack {
-            Form {
-                if category == .activities || category == .courses || category == nil {
-                    Section(L.t("الفئة", "Group")) {
-                        Picker(L.t("الفئة", "Group"), selection: $filter.audience) {
+            ScrollView {
+                VStack(spacing: 14) {
+                    if category == .activities || category == .courses || category == nil {
+                        section(L.t("لمنو؟", "Who is it for?"), icon: "person.2") {
                             ForEach(Audience.allCases) { a in
-                                Text(option(a == .all ? L.t("الكل", "All") : a.title) { $0.audience = a }).tag(a)
+                                chip(a == .all ? L.t("الكل", "All") : a.title, selected: filter.audience == a) { $0.audience = a }
                             }
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
                     }
-                }
-                if category == .gatherings {
-                    Section(L.t("التجمع", "Meetup")) {
-                        Picker(L.t("التجمع", "Meetup"), selection: $filter.group) {
-                            Text(L.t("الكل", "All")).tag(String?.none)
-                            ForEach(MeetupGroup.allCases) { g in Text(option(g.title) { $0.group = g.ar }).tag(String?.some(g.ar)) }
+                    if category == .gatherings {
+                        section(L.t("التجمع", "Meetup"), icon: "person.3") {
+                            chip(L.t("الكل", "All"), selected: filter.group == nil) { $0.group = nil }
+                            ForEach(MeetupGroup.allCases) { g in
+                                chip(g.title, selected: filter.group == g.ar) { $0.group = g.ar }
+                            }
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
                     }
-                }
-                Section(L.t("الوقت", "Time")) {
-                    Picker(L.t("الوقت", "Time"), selection: $filter.when) {
+                    section(L.t("متى؟", "When?"), icon: "calendar") {
                         ForEach(ExploreFilter.When.allCases) { w in
-                            Text(option(w.title) { $0.when = w }).tag(w)
+                            chip(w.title, selected: filter.when == w) { $0.when = w }
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-                Section(L.t("السعر", "Price")) {
-                    Picker(L.t("السعر", "Price"), selection: $filter.price) {
+                    section(L.t("السعر", "Price"), icon: "banknote") {
                         ForEach(ExploreFilter.Price.allCases) { p in
-                            Text(option(p.title) { $0.price = p }).tag(p)
+                            chip(p.title, selected: filter.price == p) { $0.price = p }
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
                 }
+                .padding(16)
             }
-            .font(.app(15))
+            .background(Theme.bg)
             .navigationTitle(L.t("تصفية", "Filter"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L.t("مسح الكل", "Clear all")) {
-                        filter.audience = .all; filter.subType = nil; filter.group = nil; filter.when = .any; filter.price = .any
+                        withAnimation { filter.audience = .all; filter.subType = nil; filter.group = nil; filter.when = .any; filter.price = .any }
                     }
+                    .disabled(filter.activeCount == 0)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(option(L.t("عرض النتائج", "Show results")) { _ in }) { dismiss() }
-                        .fontWeight(.semibold)
+            }
+            .safeAreaInset(edge: .bottom) {
+                let total = count { _ in }
+                Button { dismiss() } label: {
+                    Text(total == 0 ? L.t("ما في نتائج", "No results") : L.t("عرض \(total) نتيجة", "Show \(L.plural(total, "result", "results"))"))
+                        .contentTransition(.numericText())
                 }
+                .buttonStyle(PrimaryButtonStyle(color: tint, enabled: total > 0))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(.bar)
+                .animation(.snappy, value: total)
             }
         }
     }
 
-    /// "Title (count)" for an option.
-    private func option(_ title: String, _ change: (inout ExploreFilter) -> Void) -> String {
-        "\(title) (\(count(change)))"
+    /// A card with a title and wrapping chips.
+    private func section<Content: View>(_ title: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: icon).font(.app(15, .bold))
+            WrapLayout(spacing: 8) { content() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    /// One option as a chip with how many results it would give. Options with none are faded.
+    private func chip(_ title: String, selected: Bool, _ change: @escaping (inout ExploreFilter) -> Void) -> some View {
+        let n = count(change)
+        return Button {
+            withAnimation(.snappy) { change(&filter) }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).font(.app(13, .semibold))
+                Text("\(n)")
+                    .font(.app(11, .bold))
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(selected ? .white.opacity(0.25) : Theme.line, in: Capsule())
+            }
+            .fixedSize()
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(selected ? tint : Theme.bg, in: Capsule())
+            .overlay(Capsule().stroke(selected ? tint : Theme.line))
+            .foregroundStyle(selected ? .white : Theme.ink)
+            .opacity(n == 0 && !selected ? 0.45 : 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(L.plural(n, L.t("نتيجة", "result"), L.t("نتيجة", "results")))")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// How many results this option would give (shown next to each option).
