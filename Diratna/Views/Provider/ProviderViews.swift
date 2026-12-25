@@ -14,6 +14,8 @@ struct SubmitRequestView: View {
     @State private var viewModel = RequestsViewModel()
     @State private var picked: [PhotosPickerItem] = []
     @State private var loadingPhotos = false
+    /// Picked photos that could not be opened, said under the photo grid.
+    @State private var photoProblem: String?
     @State private var sending = false
     @State private var sent = false
 
@@ -31,17 +33,20 @@ struct SubmitRequestView: View {
                          "Fill in the details and the Diratna team will review them. If rejected, we'll tell you why."))
                     .font(.app(13)).foregroundStyle(Theme.muted)
             }
-            Section(L.t("نوع الطلب", "Request type")) {
-                Picker(L.t("النوع", "Type"), selection: $form.kind) {
-                    ForEach(form.kinds) { Label($0.title, systemImage: $0.icon).tag($0) }
+            Group {
+                Section(L.t("نوع الطلب", "Request type")) {
+                    Picker(L.t("النوع", "Type"), selection: $form.kind) {
+                        ForEach(form.kinds) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    }
                 }
+                detailsSection
+                datesSection
+                if form.kind == .gathering { meetupSection }
+                if form.kind == .ad { adSection }
+                photoSection
+                policySection
             }
-            detailsSection
-            datesSection
-            if form.kind == .gathering { meetupSection }
-            if form.kind == .ad { adSection }
-            photoSection
-            policySection
+            .disabled(sending) // what is sent is what was checked: nothing changes while it uploads
             submitSection
         }
         .font(.app(15))
@@ -133,7 +138,9 @@ struct SubmitRequestView: View {
         } header: {
             Text(L.t("الصور (\(form.photos.count) من \(RequestFormViewModel.maxPhotos))", "Photos (\(form.photos.count) of \(RequestFormViewModel.maxPhotos))"))
         } footer: {
-            if form.photos.isEmpty && !CloudinaryService.isConfigured {
+            if let photoProblem {
+                Text(photoProblem).foregroundStyle(Theme.dangerText)
+            } else if form.photos.isEmpty && !CloudinaryService.isConfigured {
                 // The team adds the Cloudinary cloud name and preset in CloudinaryService.swift.
                 Text(L.t("رفع الصور بيتوفر قريب. تقدر ترسل طلبك بدون صور.", "Photo upload is coming soon. You can send your request without photos."))
             } else {
@@ -184,7 +191,8 @@ struct SubmitRequestView: View {
             } label: {
                 if sending { ProgressView() } else { Text(L.t("أرسل الطلب للمراجعة", "Submit for review")).frame(maxWidth: .infinity) }
             }
-            .disabled(form.problem != nil || sending)
+            // Off while picked photos are still being prepared, so the request is never sent without them.
+            .disabled(form.problem != nil || sending || loadingPhotos)
         } footer: {
             if let error = viewModel.errorMessage {
                 Text(error).foregroundStyle(Theme.dangerText)
@@ -196,7 +204,7 @@ struct SubmitRequestView: View {
 
     /// Uploads the new photos, sends the form and shows the success message.
     private func send() async {
-        guard let user = session.user else { return }
+        guard let user = session.user, !sending, !loadingPhotos, form.problem == nil else { return }
         sending = true
         defer { sending = false }
         do {
@@ -209,13 +217,20 @@ struct SubmitRequestView: View {
     }
 
     /// Shrinks the picked photos and adds them to the form, then clears the picker.
+    /// A photo that cannot be opened is left out, and the grid's footer says how many.
     private func addPhotos(_ items: [PhotosPickerItem]) async {
         loadingPhotos = true
+        photoProblem = nil
         var list: [Data] = []
         for item in items {
             if let data = await PhotoLoader.jpeg(item) { list.append(data) }
         }
         form.add(photoData: list)
+        let failed = items.count - list.count
+        if failed > 0 {
+            photoProblem = L.t("ما قدرنا نفتح \(failed) من \(items.count) صور. جرّب صور ثانية.",
+                               "\(failed) of \(items.count) photos couldn't be opened. Try other photos.")
+        }
         picked = []
         loadingPhotos = false
     }
