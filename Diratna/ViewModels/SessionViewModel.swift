@@ -2,6 +2,7 @@
 
 import Foundation
 import Observation
+import AuthenticationServices
 
 /// Holds the signed-in user and everything tied to their account
 /// (login, sign-up, points, saved items, bookings).
@@ -111,6 +112,83 @@ final class SessionViewModel {
             errorMessage = AuthService.message(for: error)
             return false
         }
+    }
+
+    // MARK: Sign in with Apple (Sprint 4)
+
+    /// Signs in with an Apple ID. The first time, it also creates the Diratna profile.
+    /// - Parameter type: the account type to use when the profile is new
+    ///   (chosen on the sign-up screen; Explorer when the button is on the login screen).
+    func signInWithApple(_ outcome: Swift.Result<ASAuthorization, Error>, as type: UserType = .explorer) async {
+        errorMessage = nil
+        let authorization: ASAuthorization
+        switch outcome {
+        case .success(let value):
+            authorization = value
+        case .failure(let error):
+            switch (error as? ASAuthorizationError)?.code {
+            case .canceled:
+                return // closing Apple's sheet is not a mistake, so show nothing
+            case .unknown:
+                // iOS reports "unknown" (code 1000) when no Apple ID is signed in on the device.
+                errorMessage = L.t("تأكد إنك مسجّل دخول بحساب Apple في إعدادات الجهاز، وبعدين حاول مرة ثانية",
+                                   "Make sure an Apple ID is signed in on this device, then try again")
+            default:
+                errorMessage = error.localizedDescription
+            }
+            return
+        }
+
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let result = try await AppleSignInService.shared.signIn(with: authorization)
+
+            // Returning user: load the profile and continue as usual.
+            if let existing = try await store.fetchUser(uid: result.uid) {
+                user = existing
+                phase = nextPhase(for: existing)
+                await loadBookings()
+                return
+            }
+
+            // New user: Apple gives the name and email only once, so save them now.
+            guard !result.email.isEmpty else {
+                errorMessage = L.t("Apple ما أعطانا بريدك، جرّب التسجيل بالبريد الإلكتروني",
+                                   "Apple did not share an email, please sign up with email instead")
+                return
+            }
+            let username = try await freeUsername(from: result.uid)
+            var newUser = AppUser(id: result.uid,
+                                  firstName: result.firstName.isEmpty ? L.t("مستكشف", "Explorer") : result.firstName,
+                                  lastName: result.lastName,
+                                  username: username,
+                                  email: result.email,
+                                  phone: "")
+            newUser.type = type == .admin ? .explorer : type // nobody becomes admin from sign-up
+            do {
+                try await store.createUser(newUser)
+            } catch {
+                await auth.deleteCurrentUser() // don't leave an account without a profile
+                throw error
+            }
+            user = newUser
+            phase = .onboarding // Apple already verified the email, so go straight to interests
+        } catch {
+            errorMessage = AuthService.message(for: error)
+        }
+    }
+
+    /// Makes a username like `apple_3f9k2x1a` that follows the username rules and is not taken.
+    private func freeUsername(from uid: String) async throws -> String {
+        let base = "apple_" + uid.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8)
+        var candidate = String(base)
+        var attempt = 1
+        while try await store.isUsernameTaken(candidate), attempt < 10 {
+            candidate = String(base.prefix(14)) + "\(attempt)"
+            attempt += 1
+        }
+        return candidate
     }
 
     /// Checks with Firebase whether the user opened the link in the email.

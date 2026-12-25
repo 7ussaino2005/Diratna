@@ -71,6 +71,8 @@ final class AuthService {
             return L.t("تأكد من اتصالك بالإنترنت", "Check your internet connection")
         case .tooManyRequests:
             return L.t("محاولات كثيرة، جرّب بعد شوي", "Too many attempts, try again later")
+        case .operationNotAllowed:
+            return L.t("طريقة الدخول هذي مو مفعّلة بعد في Firebase", "This sign-in method isn't enabled in Firebase yet")
         default:
             return error.localizedDescription
         }
