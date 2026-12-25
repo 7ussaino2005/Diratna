@@ -341,6 +341,9 @@ struct FavouriteNoteSheet: View {
         case .entry(let chosen):
             entry = chosen
         case .booking(let booking, let item):
+            // The picker offers a booking only while its activity is not in the log. If it is there
+            // now, an earlier try saved it (this sheet was closed before that save ended): use it.
+            if added == nil { added = viewModel.entries.first { $0.itemId == item.id } }
             if added == nil { added = await viewModel.add(item: item, date: booking.date, note: "", session: session) }
             guard let added else { return }
             entry = added
