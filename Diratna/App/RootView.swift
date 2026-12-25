@@ -30,6 +30,8 @@ struct RootView: View {
                 NavigationStack { InterestsView() }
             case .signedIn:
                 MainTabView()
+            case .blocked:
+                NavigationStack { BannedView() } // F10: a banned account sees only this
             }
         }
         .transition(.opacity)

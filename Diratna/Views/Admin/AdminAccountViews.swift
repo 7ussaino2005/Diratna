@@ -1,0 +1,279 @@
+// Diratna – F10 · Admin: accounts and access (restrict, ban, restore)
+
+import SwiftUI
+
+// MARK: - Accounts list
+
+/// Every account, with search and a status filter. Tapping one opens its access page (F10).
+struct AdminAccountsView: View {
+    @Environment(SessionViewModel.self) private var session
+    @State private var viewModel = AccountsViewModel()
+
+    var body: some View {
+        List {
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    AdminStatTile(title: AccountStatus.active.title, value: viewModel.count(.active), color: Theme.successText)
+                    AdminStatTile(title: AccountStatus.restricted.title, value: viewModel.count(.restricted), color: Theme.goldText)
+                    AdminStatTile(title: AccountStatus.banned.title, value: viewModel.count(.banned), color: Theme.dangerText)
+                    AdminStatTile(title: L.t("الكل", "Total"), value: viewModel.accounts.count, color: Theme.tealText)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+            Section {
+                Picker(L.t("الحالة", "Status"), selection: $viewModel.filter) {
+                    Text(L.t("الكل", "All")).tag(AccountStatus?.none)
+                    ForEach(AccountStatus.allCases) { status in
+                        Text(status.title).tag(AccountStatus?.some(status))
+                    }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                if viewModel.shown.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
+                    Text(L.t("ما في حسابات هني", "No accounts here")).foregroundStyle(Theme.muted)
+                }
+                ForEach(viewModel.shown) { account in
+                    NavigationLink {
+                        AdminAccountDetailView(viewModel: viewModel, accountID: account.id)
+                    } label: {
+                        AccountRow(account: account, isMe: account.id == session.user?.id)
+                    }
+                }
+            }
+        }
+        .overlay {
+            if let error = viewModel.errorMessage, viewModel.accounts.isEmpty {
+                EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الحسابات", "Couldn't load accounts"), message: error)
+            }
+        }
+        .searchable(text: $viewModel.search, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: L.t("ابحث بالاسم أو اسم المستخدم", "Search by name or username"))
+        .font(.app(15))
+        .navigationTitle(L.t("الحسابات", "Accounts"))
+        .task { await viewModel.load() }
+        .refreshable { await viewModel.load() }
+    }
+}
+
+/// One account in the list: photo, name, username, type and status.
+private struct AccountRow: View {
+    let account: AppUser
+    let isMe: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ProfileAvatar(user: account, size: 44)
+                .overlay(Circle().stroke(Theme.line))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isMe ? L.line(account.fullName, L.t("أنت", "You")) : account.fullName)
+                    .font(.app(15, .semibold))
+                    .lineLimit(1)
+                Text(L.line(L.code("@" + account.username), account.type.title))
+                    .font(.app(12)).foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 6)
+            AccessPill(status: account.status)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - One account (restrict / ban / restore)
+
+/// One account: who it is, what it may do now, and the buttons that change it (F10).
+struct AdminAccountDetailView: View {
+    let viewModel: AccountsViewModel
+    let accountID: String
+
+    @Environment(SessionViewModel.self) private var session
+    /// The status the admin is about to give: opens the reason sheet.
+    @State private var target: AccountStatus?
+    @State private var confirmRestore = false
+    @State private var working = false
+
+    private var account: AppUser? { viewModel.account(id: accountID) }
+
+    var body: some View {
+        if let account {
+            let manageable = viewModel.canManage(account, by: session.user)
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        ProfileAvatar(user: account, size: 64)
+                            .overlay(Circle().stroke(Theme.line))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(account.fullName).font(.app(19, .bold))
+                            Text(L.code("@" + account.username)).font(.app(13)).foregroundStyle(Theme.muted)
+                            AccessPill(status: account.status)
+                        }
+                    }
+                    if let error = viewModel.errorMessage { Text(error).foregroundStyle(Theme.dangerText) }
+                }
+                Section(L.t("البيانات", "Details")) {
+                    LabeledContent(L.t("نوع الحساب", "Account type"), value: account.type.title)
+                    LabeledContent(L.t("الإيميل", "Email"), value: account.email)
+                    if !account.phone.isEmpty { LabeledContent(L.t("الهاتف", "Phone"), value: L.code(account.phone)) }
+                    LabeledContent(L.t("النقاط", "Points"), value: "\(account.points)")
+                }
+                Section {
+                    Label(account.status.detail, systemImage: account.status.icon)
+                        .foregroundStyle(account.status.color)
+                    if account.status != .active {
+                        AccessFacts(access: account.access, setBy: viewModel.username(ofAdmin: account.access.changedBy))
+                    } else if account.access.status == .restricted {
+                        // The end date passed, so the account is active again without an admin.
+                        Text(L.t("انتهت مدة التقييد، والحساب رجع نشط.", "The restriction ended by itself. The account is active again."))
+                            .font(.app(13)).foregroundStyle(Theme.muted)
+                    }
+                } header: {
+                    Text(L.t("الصلاحية", "Access"))
+                } footer: {
+                    if !manageable {
+                        Text(account.id == session.user?.id
+                             ? L.t("ما تقدر تغيّر صلاحية حسابك.", "You can't change the access of your own account.")
+                             : L.t("حسابات الأدمن ما تتقيّد ولا تنحظر.", "Admin accounts can't be restricted or banned."))
+                    }
+                }
+            }
+            .font(.app(15))
+            .navigationTitle(L.t("صلاحية الحساب", "Account access"))
+            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) {
+                if manageable { actions(account) }
+            }
+            .sheet(item: $target) { status in
+                AccessSheet(account: account, target: status) { reasons, note, until in
+                    change(account, to: status, reasons: reasons, note: note, until: until)
+                }
+            }
+        }
+    }
+
+    /// Two buttons: the two statuses the account does not have now.
+    private func actions(_ account: AppUser) -> some View {
+        HStack(spacing: 12) {
+            if account.status != .active {
+                Button { confirmRestore = true } label: {
+                    if working { ProgressView().tint(.white) } else { Label(L.t("رجّع الصلاحية", "Restore"), systemImage: "arrow.uturn.backward") }
+                }
+                .buttonStyle(PrimaryButtonStyle(color: Theme.success))
+                // On the button, so the question opens next to it.
+                .confirmationDialog(L.t("ترجّع الصلاحية الكاملة لـ \(account.fullName)؟", "Give \(account.fullName) full access again?"),
+                                    isPresented: $confirmRestore, titleVisibility: .visible) {
+                    Button(L.t("رجّع الصلاحية", "Restore access")) { change(account, to: .active) }
+                }
+            }
+            if account.status != .restricted {
+                Button { target = .restricted } label: { Label(L.t("قيّد", "Restrict"), systemImage: AccountStatus.restricted.icon) }
+                    .buttonStyle(PrimaryButtonStyle(color: Color(hex: 0xB07A12)))
+            }
+            if account.status != .banned {
+                Button { target = .banned } label: { Label(L.t("احظر", "Ban"), systemImage: AccountStatus.banned.icon) }
+                    .buttonStyle(PrimaryButtonStyle(color: Theme.danger))
+            }
+        }
+        .disabled(working)
+        .padding()
+        .background(.bar)
+    }
+
+    private func change(_ account: AppUser, to status: AccountStatus, reasons: [AccessReason] = [],
+                        note: String = "", until: Date? = nil) {
+        working = true
+        Task {
+            _ = await viewModel.setAccess(account, to: status, reasons: reasons, note: note, until: until, by: session.user)
+            working = false
+        }
+    }
+}
+
+// MARK: - Reason sheet
+
+/// The admin says why, and for a restriction how long. A reason is required (F10).
+struct AccessSheet: View {
+    let account: AppUser
+    /// `.restricted` or `.banned`.
+    let target: AccountStatus
+    var onConfirm: (_ reasons: [AccessReason], _ note: String, _ until: Date?) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: Set<AccessReason> = []
+    @State private var note = ""
+    @State private var length = RestrictionLength.week
+
+    private var hasReason: Bool {
+        !selected.isEmpty || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(L.line(account.fullName, L.code("@" + account.username))).font(.app(14, .semibold))
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("هالحساب ما راح يقدر على:", "This account will lose:"))
+                        ForEach(target.blocked, id: \.self) { line in
+                            Label(line, systemImage: "xmark.circle")
+                        }
+                    }
+                }
+                Section(L.t("السبب (يشوفه صاحب الحساب)", "Reason (the account owner sees it)")) {
+                    ForEach(AccessReason.allCases) { reason in
+                        Button {
+                            if selected.contains(reason) { selected.remove(reason) } else { selected.insert(reason) }
+                        } label: {
+                            HStack {
+                                Text(reason.title).foregroundStyle(Theme.ink)
+                                Spacer()
+                                if selected.contains(reason) { Image(systemName: "checkmark").foregroundStyle(Theme.dangerText) }
+                            }
+                        }
+                        .accessibilityAddTraits(selected.contains(reason) ? .isSelected : [])
+                    }
+                }
+                Section(L.t("ملاحظة (اختياري)", "Note (optional)")) {
+                    TextField(L.t("مثال: 3 إعلانات بمعلومات غلط", "e.g. three listings with wrong information"), text: $note, axis: .vertical)
+                        .lineLimit(2...5)
+                        .onChange(of: note) { if note.count > AccountAccess.noteLimit { note = String(note.prefix(AccountAccess.noteLimit)) } }
+                }
+                if target == .restricted {
+                    Section {
+                        Picker(L.t("المدة", "Duration"), selection: $length) {
+                            ForEach(RestrictionLength.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text(L.t("المدة", "Duration"))
+                    } footer: {
+                        Text(length == .open
+                             ? L.t("يبقى مقيّد لين يرفعه أدمن.", "It stays restricted until an admin lifts it.")
+                             : L.t("التقييد ينتهي بروحه بعد المدة.", "The restriction ends by itself after this time."))
+                    }
+                }
+            }
+            .font(.app(15))
+            .navigationTitle(target == .banned ? L.t("حظر الحساب", "Ban account") : L.t("تقييد الحساب", "Restrict account"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(target == .banned ? L.t("احظر", "Ban") : L.t("قيّد", "Restrict"), role: .destructive) {
+                        onConfirm(Array(selected), note, target == .restricted ? length.end : nil)
+                        dismiss()
+                    }
+                    .disabled(!hasReason) // a reason is required
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground)) // Solid, so the page behind does not show through
+        .appLayoutDirection()
+    }
+}

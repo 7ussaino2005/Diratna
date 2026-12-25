@@ -31,7 +31,7 @@ struct HobbyLogView: View {
                         .background(Theme.gold.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
                 }
                 if let user = session.user {
-                    HobbySummaryCard(viewModel: viewModel, paidToday: HobbyLogViewModel.paidToday(user))
+                    HobbySummaryCard(viewModel: viewModel, paidToday: HobbyLogViewModel.paidToday(user), restricted: !user.canAct)
                 }
                 if viewModel.entries.isEmpty {
                     if viewModel.isLoading {
@@ -89,12 +89,20 @@ struct HobbyLogView: View {
         }
     }
 
+    /// No promise of points when the account can't earn them now (restricted, or points are paused).
+    private var emptyHint: String {
+        if session.user?.canAct == false || viewModel.pointsPaused {
+            return L.t("أضف نشاط سويته من ديرتنا عشان يبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
+        }
+        return L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
+                   "Add an activity you did from Diratna and earn 5 points for each new one")
+    }
+
     private var emptyCard: some View {
         VStack(spacing: 12) {
             Image(systemName: "book.closed").font(.system(size: 40, weight: .light)).foregroundStyle(Theme.tealText)
             Text(L.t("سجلك فاضي للحين", "Your log is empty")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
-            Text(L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
-                     "Add an activity you did from Diratna and earn 5 points for each new one"))
+            Text(emptyHint)
                 .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             Button(L.t("أضف نشاط", "Add an activity")) { adding = .pick }
                 .buttonStyle(PrimaryButtonStyle())
@@ -145,6 +153,8 @@ struct HobbyLogView: View {
 struct HobbySummaryCard: View {
     let viewModel: HobbyLogViewModel
     let paidToday: Int
+    /// F10: a restricted account earns no points.
+    var restricted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -175,6 +185,9 @@ struct HobbySummaryCard: View {
 
     /// How many entries can still earn points today.
     private var todayLine: String {
+        if restricted {
+            return L.t("حسابك مقيّد، فالنشاطات تنحفظ بدون نقاط.", "Your account is restricted, so activities are saved without points.")
+        }
         if viewModel.pointsPaused {
             return L.t("النقاط مو متوفرة الحين. نشاطاتك تنحفظ عادي.", "Points aren't available right now. Your activities are still saved.")
         }
@@ -461,6 +474,9 @@ struct AddHobbySheet: View {
     /// Tells the user what this entry earns before they save it.
     private var pointsLine: String {
         guard let user = session.user else { return "" }
+        if !user.canAct { // F10
+            return L.t("حسابك مقيّد، هذا ينحفظ بدون نقاط", "Your account is restricted, so this one is saved without points")
+        }
         if viewModel.pointsPaused {
             return L.t("النقاط مو متوفرة الحين، هذا ينحفظ بدون نقاط", "Points aren't available right now, so this one is saved without points")
         }

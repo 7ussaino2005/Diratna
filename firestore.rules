@@ -27,9 +27,26 @@ service cloud.firestore {
       return url is string && url.size() <= 500 && url.matches('^https://res[.]cloudinary[.]com/.+');
     }
 
+    // ---------- Account access (F10) ----------
+    // An admin can restrict or ban an account (see setsAccess below). A profile with no "status"
+    // field is active. The app shows the same limits (AccountStatus in AccountAccess.swift), but
+    // these rules are what really stops a restricted or banned account.
+    function myAccount() { return get(userPath(request.auth.uid)).data; }
+    function banned(account) { return account.get('status', 'active') == 'banned'; }
+    // Restricted or banned right now. A restriction with an end date stops by itself.
+    function limited(account) {
+      let status = account.get('status', 'active');
+      return status == 'banned'
+        || (status == 'restricted' && (!('statusUntil' in account) || account.statusUntil > request.time));
+    }
+    // Booking, reviews, listing requests, rewards and points need an account in good standing.
+    function mayAct() { return !limited(myAccount()); }
+
     // ---------- Users: private to their owner ----------
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
+      // F10: only admins can list the accounts (the Accounts screen of the admin panel).
+      allow list: if isAdmin();
 
       // New accounts choose Explorer ('user'), Activity Provider or Community Host.
       // They start with no points and can never make themselves admin.
@@ -42,8 +59,44 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
 
-      allow update: if isOwner(uid)
-        && (editsProfile() || redeems() || earnsFromBooking(uid) || earnsFromReview(uid) || earnsFromHobby(uid));
+      // F10: a banned account changes nothing. A restricted account can still edit its profile and
+      // its saved items, but it cannot earn or spend points. Only an admin changes the access.
+      allow update: if (isOwner(uid) && !banned(resource.data)
+          && (editsProfile()
+              || (!limited(resource.data)
+                  && (redeems() || earnsFromBooking(uid) || earnsFromReview(uid) || earnsFromHobby(uid)))))
+        || setsAccess(uid);
+
+      // F10: an admin restricts, bans or restores another account. Admin accounts and the admin's
+      // own account cannot be changed. The time comes from the server and the admin's id is saved,
+      // so every change can be traced. A restriction or ban needs a reason; only a restriction can
+      // have an end date, and it must be in the future. Restoring removes the reason and the date.
+      function setsAccess(uid) {
+        let after = request.resource.data;
+        return isAdmin()
+          && request.auth.uid != uid
+          && resource.data.role != 'admin'
+          && changed().hasOnly(['status', 'statusReasons', 'statusNote', 'statusUntil', 'statusAt', 'statusBy'])
+          && after.status in ['active', 'restricted', 'banned']
+          && after.statusAt == request.time
+          && after.statusBy == request.auth.uid
+          && (after.status == 'active'
+              ? !('statusReasons' in after) && !('statusNote' in after) && !('statusUntil' in after)
+              : hasReason(after) && endsLater(after));
+      }
+      // At least one ready-made reason or a note. Keep the codes equal to AccessReason in AccountAccess.swift.
+      function hasReason(after) {
+        let reasons = after.get('statusReasons', []);
+        let note = after.get('statusNote', '');
+        return reasons is list && reasons.size() <= 5
+          && reasons.hasOnly(['fakeListing', 'abusiveReview', 'spam', 'noShow', 'terms'])
+          && note is string && note.size() <= 300
+          && (reasons.size() > 0 || note.size() > 0);
+      }
+      function endsLater(after) {
+        return !('statusUntil' in after)
+          || (after.status == 'restricted' && after.statusUntil is timestamp && after.statusUntil > request.time);
+      }
 
       // Sprint 4 (F7): the profile photo is a plain profile field, and only a Cloudinary address is accepted.
       function editsProfile() {
@@ -124,12 +177,14 @@ service cloud.firestore {
       }
 
       match /hobbies/{entryId} {
-        allow read, delete: if isOwner(uid);
+        allow read: if isOwner(uid);
+        // F10: a banned account cannot change its log. (A restricted one can, without points.)
+        allow delete: if isOwner(uid) && !banned(myAccount());
         // A new entry shows points only when the profile earns the same +5 in the same batch.
-        allow create: if isOwner(uid) && validEntry()
+        allow create: if isOwner(uid) && !banned(myAccount()) && validEntry()
           && (entryPoints() == 0 || (entryPoints() == 5 && earnedNow(entryId)));
         // Later edits (the favourite mark and opinion) never change the points of an entry.
-        allow update: if isOwner(uid) && validEntry()
+        allow update: if isOwner(uid) && !banned(myAccount()) && validEntry()
           && entryPoints() == resource.data.get('points', 0);
 
         function entryPoints() { return request.resource.data.get('points', 0); }
@@ -162,7 +217,8 @@ service cloud.firestore {
 
     // ---------- Items ----------
     match /items/{itemId} {
-      allow read: if signedIn();
+      // F10: a banned account cannot open the catalogue.
+      allow read: if signedIn() && !banned(myAccount());
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || addsRating(itemId) || takesSeats(itemId);
 
@@ -195,6 +251,7 @@ service cloud.firestore {
       match /reviews/{reviewId} {
         allow read: if signedIn();
         allow create: if isAdmin() || (isOwner(reviewId)
+          && mayAct() // F10
           && request.resource.data.userId == reviewId
           && request.resource.data.rating is int
           && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
@@ -209,6 +266,7 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       allow read: if signedIn() && resource.data.userId == request.auth.uid;
       allow create: if signedIn()
+        && mayAct() // F10: a restricted or banned account cannot book
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.people is int
         && request.resource.data.people >= 1 && request.resource.data.people <= 10
@@ -251,6 +309,7 @@ service cloud.firestore {
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.status == 'pending'
           && !('reason' in request.resource.data)
+          && mayAct() // F10: a restricted or banned account cannot send or resend a listing
           && maySend(request.resource.data.kind)
           && honestListing(request.resource.data);
       }

@@ -45,7 +45,7 @@ final class HobbyLogViewModel {
 
     /// Points the next entry earns right now: 5 for the first three entries of the day, then 0.
     func pointsForNextEntry(_ user: AppUser) -> Int {
-        if pointsPaused { return 0 }
+        if pointsPaused || !user.canAct { return 0 } // F10: a restricted account earns no points
         return Self.paidToday(user) < HobbyEntry.paidEntriesPerDay ? HobbyEntry.pointsPerEntry : 0
     }
 
@@ -72,6 +72,8 @@ final class HobbyLogViewModel {
                 session.user?.hobbyDay = HobbyEntry.dayKey(Date())
                 session.user?.hobbyCount = paidToday + 1
                 notice = L.t("انحفظ، وأخذت \(entry.points) نقاط", "Saved, you earned \(entry.points) points")
+            } else if !user.canAct {
+                notice = L.t("انحفظ بدون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
             } else {
                 notice = L.t("انحفظ. نقاط اليوم خلصت (3 نشاطات في اليوم)", "Saved. Today's points are used up (3 activities a day)")
             }

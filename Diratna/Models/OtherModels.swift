@@ -20,10 +20,17 @@ struct AppUser: Identifiable, Hashable {
     var photoURL: String? = nil          // profile photo on Cloudinary
     var hobbyDay: String? = nil          // day of the last hobby entry that earned points ("2026-12-25")
     var hobbyCount: Int = 0              // how many entries earned points on that day
+    // F10: what the account may do. Only an admin can change it (firestore.rules),
+    // so it is read from Firestore but never part of `data`.
+    var access = AccountAccess()
 
     var fullName: String { "\(firstName) \(lastName)" }
     var initials: String { "\(firstName.prefix(1))\(lastName.prefix(1))" }
     var isAdmin: Bool { type == .admin }
+    /// The status that counts right now (a restriction with an end date stops by itself).
+    var status: AccountStatus { access.current }
+    /// False for a restricted or banned account: no booking, reviews, listings, rewards or points.
+    var canAct: Bool { status == .active }
 
     /// Creates the value in the app.
     init(id: String, firstName: String, lastName: String, username: String, email: String, phone: String) {
@@ -48,9 +55,14 @@ struct AppUser: Identifiable, Hashable {
         photoURL = d["photoURL"] as? String
         hobbyDay = d["hobbyDay"] as? String
         hobbyCount = d["hobbyCount"] as? Int ?? 0
+        access.status = AccountStatus(rawValue: d["status"] as? String ?? "") ?? .active
+        access.reasons = (d["statusReasons"] as? [String] ?? []).compactMap { AccessReason(rawValue: $0) }
+        access.note = d["statusNote"] as? String ?? ""
+        access.until = (d["statusUntil"] as? Timestamp)?.dateValue()
+        access.changedAt = (d["statusAt"] as? Timestamp)?.dateValue()
+        access.changedBy = d["statusBy"] as? String
     }
 
-    /// The fields saved in Firestore.
     /// The fields saved in Firestore. The Sprint 4 fields are added only when they have a value,
     /// because firestore.rules allow exactly the first ten keys when an account is created.
     var data: [String: Any] {

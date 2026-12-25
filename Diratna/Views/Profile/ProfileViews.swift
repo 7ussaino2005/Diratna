@@ -29,6 +29,12 @@ struct ProfileView: View {
                         .padding(.horizontal)
                         .padding(.top, -12)
 
+                    // F10: a restricted account is told what is switched off, why and until when.
+                    if user.status == .restricted {
+                        RestrictedCard(access: user.access)
+                            .padding(.horizontal)
+                    }
+
                     // Sprint 4 (F7): the activity the user liked most, with their opinion.
                     FavouriteExperienceCard(viewModel: log)
                         .padding(.horizontal)
@@ -570,6 +576,9 @@ struct RewardsView: View {
                 earnSection
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L.t("استبدل نقاطك", "Spend your XP"), icon: "gift.fill")
+                    if session.user?.canAct == false { // F10
+                        RestrictedNotice(text: L.t("حسابك مقيّد، فاستبدال المكافآت موقوف", "Your account is restricted, so rewards can't be redeemed"))
+                    }
                     ForEach(Reward.all) { coupon($0, points: points) }
                     if let error = session.errorMessage {
                         Text(error).font(.app(12)).foregroundStyle(Theme.dangerText)
@@ -763,7 +772,8 @@ struct RewardsView: View {
                             .foregroundStyle(Color(hex: 0x0A3E43))
                     }
                     .buttonStyle(.plain)
-                    .disabled(working)
+                    .disabled(working || session.user?.canAct == false)
+                    .opacity(session.user?.canAct == false ? 0.45 : 1)
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(max(points, 0)), total: Double(reward.cost)).tint(Theme.gold)

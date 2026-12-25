@@ -24,6 +24,9 @@ struct SubmitRequestView: View {
 
     var body: some View {
         Form {
+            if session.user?.canAct == false { // F10: say it before the form is filled in
+                RestrictedNotice(text: L.t("حسابك مقيّد، فإرسال الطلبات موقوف", "Your account is restricted, so you can't send listings"))
+            }
             if let reason = form.editing?.reason {
                 Section(L.t("سبب الرفض", "Rejection reason")) { Text(reason).foregroundStyle(Theme.dangerText) }
             } else {
@@ -184,9 +187,11 @@ struct SubmitRequestView: View {
             } label: {
                 if sending { ProgressView() } else { Text(L.t("أرسل الطلب للمراجعة", "Submit for review")).frame(maxWidth: .infinity) }
             }
-            .disabled(form.problem != nil || sending)
+            .disabled(form.problem != nil || sending || session.user?.canAct == false)
         } footer: {
-            if let error = viewModel.errorMessage {
+            if session.user?.canAct == false { // F10
+                RestrictedNotice(text: L.t("حسابك مقيّد، فإرسال الطلبات موقوف", "Your account is restricted, so you can't send listings"))
+            } else if let error = viewModel.errorMessage {
                 Text(error).foregroundStyle(Theme.dangerText)
             } else if let problem = form.problem {
                 Text(problem)

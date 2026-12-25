@@ -10,7 +10,8 @@ import AuthenticationServices
 @Observable
 final class SessionViewModel {
     /// Which part of the app to show.
-    enum Phase: Equatable { case loading, signedOut, verifyEmail, onboarding, signedIn }
+    /// `blocked` is a banned account: it only sees the ban notice (F10).
+    enum Phase: Equatable { case loading, signedOut, verifyEmail, onboarding, signedIn, blocked }
 
     var phase: Phase = .loading
     var user: AppUser?
@@ -20,6 +21,8 @@ final class SessionViewModel {
 
     private let auth = AuthService.shared
     private let store = FirestoreService.shared
+    /// Follows the signed-in profile live (F10). Cancelled on log out.
+    @ObservationIgnored private var watcher: Task<Void, Never>?
 
     // MARK: Start-up
 
@@ -34,11 +37,14 @@ final class SessionViewModel {
         }
         user = loaded
         phase = nextPhase(for: loaded)
+        watchAccount()
         await loadBookings()
     }
 
-    /// New users verify their email and choose interests before they reach Home.
+    /// A banned account only sees the ban notice. New users verify their email and
+    /// choose interests before they reach Home.
     private func nextPhase(for user: AppUser) -> Phase {
+        if user.status == .banned { return .blocked }
         guard user.interests.isEmpty else { return .signedIn }
         return auth.isEmailVerified ? .onboarding : .verifyEmail
     }
@@ -72,6 +78,7 @@ final class SessionViewModel {
             }
             user = loaded
             phase = nextPhase(for: loaded)
+            watchAccount()
             await loadBookings()
         } catch {
             errorMessage = AuthService.message(for: error)
@@ -107,6 +114,7 @@ final class SessionViewModel {
             try? await auth.sendEmailVerification()
             user = newUser
             phase = .verifyEmail
+            watchAccount()
             return true
         } catch {
             errorMessage = AuthService.message(for: error)
@@ -178,6 +186,7 @@ final class SessionViewModel {
         if let existing = try await store.fetchUser(uid: uid) {
             user = existing
             phase = nextPhase(for: existing)
+            watchAccount()
             await loadBookings()
             return
         }
@@ -201,6 +210,7 @@ final class SessionViewModel {
         }
         user = newUser
         phase = .onboarding // Apple and Google already verified the email, so go straight to interests
+        watchAccount()
     }
 
     /// Makes a username like `apple_3f9k2x1a` or `google_7hd2k9qa` that follows the username rules
@@ -264,6 +274,8 @@ final class SessionViewModel {
     func logout() {
         do {
             try auth.signOut()
+            watcher?.cancel()
+            watcher = nil
             user = nil
             bookings = []
             phase = .signedOut
@@ -277,7 +289,33 @@ final class SessionViewModel {
     /// Reloads points, rewards and saved items from Firestore.
     func refreshUser() async {
         guard let uid = user?.id, let fresh = try? await store.fetchUser(uid: uid) else { return }
+        apply(fresh)
+    }
+
+    // MARK: Account access (F10)
+
+    /// Shown when a restricted account reaches a step that is switched off for it.
+    static var restrictedMessage: String {
+        L.t("حسابك مقيّد، فهالخطوة موقوفة", "Your account is restricted, so this step is switched off")
+    }
+
+    /// Follows the signed-in profile live, so a restriction or a ban by an admin
+    /// takes effect at once, without restarting the app.
+    private func watchAccount() {
+        watcher?.cancel()
+        guard let uid = user?.id else { return }
+        watcher = store.watchUser(uid: uid) { [weak self] fresh in self?.apply(fresh) }
+    }
+
+    /// Takes a fresh copy of the profile. A ban closes the app, and lifting it opens the app again.
+    private func apply(_ fresh: AppUser) {
+        guard fresh.id == user?.id else { return }
         user = fresh
+        if fresh.status == .banned {
+            phase = .blocked
+        } else if phase == .blocked {
+            phase = nextPhase(for: fresh)
+        }
     }
 
     /// Saves the edited name and phone. Returns false if it failed.
@@ -340,6 +378,7 @@ final class SessionViewModel {
     /// Swaps points for a reward. Returns false if it failed.
     func redeem(_ reward: Reward) async -> Bool {
         guard let uid = user?.id else { return false }
+        guard user?.canAct == true else { errorMessage = Self.restrictedMessage; return false }
         errorMessage = nil
         do {
             try await store.redeem(reward, uid: uid)
@@ -385,6 +424,7 @@ final class SessionViewModel {
     /// Creates a booking, uses the chosen reward as a discount and earns 50 points.
     func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?) async -> Booking? {
         guard let uid = user?.id else { return nil }
+        guard user?.canAct == true else { errorMessage = Self.restrictedMessage; return nil }
         errorMessage = nil
         let subtotal = item.price * Double(people)
         let discount = reward?.discount(on: subtotal) ?? 0

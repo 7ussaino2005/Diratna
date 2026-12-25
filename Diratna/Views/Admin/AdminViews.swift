@@ -16,12 +16,18 @@ struct AdminDashboardView: View {
 
     var body: some View {
         List {
+            // F10: every account, with restrict / ban / restore.
+            Section {
+                NavigationLink { AdminAccountsView() } label: {
+                    Label(L.t("الحسابات والصلاحيات", "Accounts & access"), systemImage: "person.2.fill")
+                }
+            }
             Section {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    statTile(L.t("طلبات جديدة", "New"), viewModel.count(.pending), Theme.goldText)
-                    statTile(L.t("مقبولة", "Approved"), viewModel.count(.approved), Theme.successText)
-                    statTile(L.t("مرفوضة", "Rejected"), viewModel.count(.rejected), Theme.dangerText)
-                    statTile(L.t("الكل", "Total"), viewModel.requests.count, Theme.tealText)
+                    AdminStatTile(title: L.t("طلبات جديدة", "New"), value: viewModel.count(.pending), color: Theme.goldText)
+                    AdminStatTile(title: L.t("مقبولة", "Approved"), value: viewModel.count(.approved), color: Theme.successText)
+                    AdminStatTile(title: L.t("مرفوضة", "Rejected"), value: viewModel.count(.rejected), color: Theme.dangerText)
+                    AdminStatTile(title: L.t("الكل", "Total"), value: viewModel.requests.count, color: Theme.tealText)
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
@@ -59,9 +65,15 @@ struct AdminDashboardView: View {
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
     }
+}
 
-    /// One number at the top of the dashboard.
-    private func statTile(_ title: String, _ value: Int, _ color: Color) -> some View {
+/// One number at the top of an admin screen (requests and accounts use it).
+struct AdminStatTile: View {
+    let title: String
+    let value: Int
+    let color: Color
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(value)").font(.app(26, .bold)).foregroundStyle(color)
             Text(title).font(.app(12)).foregroundStyle(Theme.muted)
@@ -69,6 +81,7 @@ struct AdminDashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
     }
 }
 

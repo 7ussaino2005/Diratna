@@ -227,7 +227,9 @@ struct ItemDetailView: View {
             } else {
                 ratingSummary
             }
-            if !viewModel.hasReview(by: session.user?.id) {
+            if !viewModel.hasReview(by: session.user?.id), session.user?.canAct == false { // F10
+                RestrictedNotice(text: L.t("حسابك مقيّد، فكتابة التقييم موقوفة", "Your account is restricted, so you can't write a review"))
+            } else if !viewModel.hasReview(by: session.user?.id) {
                 Button { showReview = true } label: {
                     Label(L.t("اكتب رأيك", "Write a review"), systemImage: "square.and.pencil")
                         .font(.app(14, .semibold))
@@ -310,31 +312,38 @@ struct ItemDetailView: View {
 
     /// Price and the main button, fixed at the bottom.
     private func bottomBar(_ item: Item) -> some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.category == .gatherings ? L.t("رسوم الباص", "Bus fee") : L.t("السعر", "Price"))
-                    .font(.app(11)).foregroundStyle(Theme.muted)
-                Text(item.priceText).font(.app(19, .bold)).foregroundStyle(item.category.textColor)
+        VStack(spacing: 8) {
+            if item.bookable, session.user?.canAct == false { // F10
+                RestrictedNotice(text: L.t("حسابك مقيّد، فالحجز موقوف", "Your account is restricted, so booking is switched off"))
             }
-            Button {
-                if item.bookable {
-                    showBooking = true
-                } else if let url = URL(string: "https://maps.apple.com/?daddr=\(item.latitude),\(item.longitude)") {
-                    openURL(url)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.category == .gatherings ? L.t("رسوم الباص", "Bus fee") : L.t("السعر", "Price"))
+                        .font(.app(11)).foregroundStyle(Theme.muted)
+                    Text(item.priceText).font(.app(19, .bold)).foregroundStyle(item.category.textColor)
                 }
-            } label: {
-                Text(ctaTitle(item))
+                Button {
+                    if item.bookable {
+                        showBooking = true
+                    } else if let url = URL(string: "https://maps.apple.com/?daddr=\(item.latitude),\(item.longitude)") {
+                        openURL(url)
+                    }
+                } label: {
+                    Text(ctaTitle(item))
+                }
+                .buttonStyle(PrimaryButtonStyle(color: item.category.color, enabled: canOpen(item)))
+                .disabled(!canOpen(item))
             }
-            .buttonStyle(PrimaryButtonStyle(color: item.category.color, enabled: canOpen(item)))
-            .disabled(!canOpen(item))
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
         .background(.bar)
     }
 
-    /// Full or finished items cannot be booked.
-    private func canOpen(_ item: Item) -> Bool { !item.bookable || !(item.isFull || item.hasEnded) }
+    /// Full or finished items cannot be booked, and a restricted account cannot book at all (F10).
+    private func canOpen(_ item: Item) -> Bool {
+        !item.bookable || !(item.isFull || item.hasEnded || session.user?.canAct == false)
+    }
 
     /// Text of the main button.
     private func ctaTitle(_ item: Item) -> String {

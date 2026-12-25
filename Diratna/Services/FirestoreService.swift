@@ -104,6 +104,47 @@ final class FirestoreService {
         }
     }
 
+    // MARK: Accounts and access (admin, F10)
+
+    /// Loads every profile, sorted by name. The rules allow this for admins only.
+    func fetchUsers() async throws -> [AppUser] {
+        let snap = try await db.collection("users").getDocuments()
+        return snap.documents.compactMap { AppUser(id: $0.documentID, data: $0.data()) }
+            .sorted { $0.fullName.localizedCaseInsensitiveCompare($1.fullName) == .orderedAscending }
+    }
+
+    /// Restricts, bans or restores an account. The time is written by the server and the admin's
+    /// id is saved with it, because firestore.rules check both. Fields that no longer apply
+    /// (the reason of a lifted restriction, an old end date) are removed.
+    func setAccess(uid: String, _ access: AccountAccess, adminId: String) async throws {
+        let limited = access.status != .active
+        var fields: [String: Any] = ["status": access.status.rawValue,
+                                     "statusAt": FieldValue.serverTimestamp(),
+                                     "statusBy": adminId,
+                                     "statusReasons": FieldValue.delete(),
+                                     "statusNote": FieldValue.delete(),
+                                     "statusUntil": FieldValue.delete()]
+        if limited, !access.reasons.isEmpty { fields["statusReasons"] = access.reasons.map(\.rawValue) }
+        if limited, !access.note.isEmpty { fields["statusNote"] = access.note }
+        if access.status == .restricted, let until = access.until { fields["statusUntil"] = Timestamp(date: until) }
+        try await db.collection("users").document(uid).updateData(fields)
+    }
+
+    /// A live copy of one profile: `onChange` runs every time the document changes, for example
+    /// when an admin restricts the account. Cancel the returned task to stop listening.
+    func watchUser(uid: String, onChange: @escaping (AppUser) -> Void) -> Task<Void, Never> {
+        let ref = db.collection("users").document(uid)
+        return Task {
+            do {
+                for try await snap in ref.snapshots {
+                    if let data = snap.data(), let user = AppUser(id: uid, data: data) { onChange(user) }
+                }
+            } catch {
+                // The stream ends when the person signs out. The profile on screen stays as it is.
+            }
+        }
+    }
+
     // MARK: Hobby log
 
     /// Loads the user's hobby entries, newest first.
