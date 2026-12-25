@@ -129,7 +129,8 @@ struct AudienceEmpty: View {
 // MARK: F2 · Recommended for you
 
 /// Items from the categories the user chose at sign up, best rated first.
-/// With no interests saved, it shows the best rated items instead.
+/// When nothing matches those interests (or none are saved), it shows the best rated items instead,
+/// so the row never just disappears.
 struct RecommendedRow: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(CatalogViewModel.self) private var catalog
@@ -137,25 +138,33 @@ struct RecommendedRow: View {
 
     private var interests: Set<String> { Set(session.user?.interests ?? []) }
 
-    private var items: [Item] {
-        let picks = catalog.items.filter {
-            !$0.hasEnded && $0.adPlacement == nil
-                && (interests.isEmpty ? $0.rating > 0 : interests.contains($0.category.rawValue))
-                && filter.allows($0)
-        }
-        return Array(picks.sorted { $0.rating > $1.rating }.prefix(8))
+    /// Items that are live, not ads and allowed by the audience filter.
+    private var candidates: [Item] {
+        catalog.items.filter { !$0.hasEnded && $0.adPlacement == nil && filter.allows($0) }
+    }
+
+    /// The items that match the person's interests, best rated first (empty when none match).
+    private var matches: [Item] {
+        candidates.filter { interests.contains($0.category.rawValue) }.sorted { $0.rating > $1.rating }
+    }
+
+    /// Fallback: the best rated items, used when there are no interests or no matches.
+    private var topRated: [Item] {
+        candidates.filter { $0.rating > 0 }.sorted { $0.rating > $1.rating }
     }
 
     var body: some View {
-        let items = items
+        let matches = matches
+        let showTopRated = matches.isEmpty
+        let items = Array((showTopRated ? topRated : matches).prefix(8))
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(interests.isEmpty ? L.t("الأعلى تقييماً", "Top rated") : L.t("مقترحة لك", "Recommended for you"),
-                          systemImage: interests.isEmpty ? "star.square" : "heart.text.square")
+                    Label(showTopRated ? L.t("الأعلى تقييماً", "Top rated") : L.t("مقترحة لك", "Recommended for you"),
+                          systemImage: showTopRated ? "star.square" : "heart.text.square")
                         .font(.app(18, .bold)).foregroundStyle(Theme.ink)
-                    Text(interests.isEmpty ? L.t("اللي عجب الناس أكثر", "What people liked most")
-                                           : L.t("من الأشياء اللي تحبها", "Based on what you enjoy"))
+                    Text(showTopRated ? L.t("اللي عجب الناس أكثر", "What people liked most")
+                                      : L.t("من الأشياء اللي تحبها", "Based on what you enjoy"))
                         .font(.app(12)).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal)
@@ -246,4 +255,8 @@ private struct HomeCardRow: View {
             .padding(.horizontal)
         }
     }
+}
+
+#Preview("No results") {
+    AudienceEmpty()
 }
