@@ -162,7 +162,7 @@ struct LoginView: View {
             .frame(maxWidth: .infinity)
         }
         .background { WavesBackground() }
-        .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]) }
+        .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]).appLayoutDirection() }
         .onAppear { session.errorMessage = nil }
     }
 }

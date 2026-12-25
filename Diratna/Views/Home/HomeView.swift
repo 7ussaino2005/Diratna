@@ -91,7 +91,7 @@ struct HomeView: View {
         .onChange(of: audience) { heroIndex = 0 } // The carousel list changed
         .refreshable { await catalog.load() }
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showPlanner) { NavigationStack { PlannerView() } }
+        .sheet(isPresented: $showPlanner) { NavigationStack { PlannerView() }.appLayoutDirection() }
     }
 
     /// Shown while loading, after an error or when Firestore is empty. Only admins can add the demo data.
