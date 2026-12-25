@@ -28,6 +28,7 @@ struct DiratnaApp: App {
 
     @AppStorage("lang") private var lang: String = "ar"
     @AppStorage("appearance") private var appearance: String = "system"
+    @AppStorage("easyRead") private var easyRead = false // Sprint 4: bigger text for seniors
 
     var body: some Scene {
         WindowGroup {
@@ -36,6 +37,11 @@ struct DiratnaApp: App {
                 .environment(catalog)
                 .environment(\.layoutDirection, lang == "ar" ? .rightToLeft : .leftToRight)
                 .environment(\.locale, Locale(identifier: lang))
+                // Easy Read raises the text size to at least xxLarge, but never shrinks a
+                // bigger size the person already chose in iOS Settings.
+                .transformEnvironment(\.dynamicTypeSize) { size in
+                    if easyRead { size = max(size, .xxLarge) }
+                }
                 .preferredColorScheme(appearance == "dark" ? .dark : (appearance == "light" ? .light : nil))
                 .tint(Theme.tealText)
                 .id(lang) // rebuilds the UI when the language changes

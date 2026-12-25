@@ -186,6 +186,8 @@ struct SeniorsCorner: View {
                         Text(L.t("طلعات هادئة وسهلة لأهلنا الكبار", "Calm, easy outings for our elders"))
                             .font(.app(12)).foregroundStyle(Theme.muted)
                     }
+                    Spacer(minLength: 8)
+                    EasyReadToggle()
                 }
                 .padding(.horizontal)
                 HomeCardRow(items: items)
@@ -194,6 +196,36 @@ struct SeniorsCorner: View {
             .background(Theme.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 24))
             .padding(.horizontal, 8)
         }
+    }
+}
+
+// MARK: Sprint 4 · Easy Read
+
+/// One tap makes the text bigger on every screen, for people who find small text hard.
+/// The choice is remembered, and `DiratnaApp` applies it through Dynamic Type.
+struct EasyReadToggle: View {
+    @AppStorage("easyRead") private var easyRead = false
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.25)) { easyRead.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "textformat.size")
+                Text(easyRead ? L.t("خط عادي", "Normal text") : L.t("كبّر الخط", "Bigger text"))
+                    .lineLimit(1)
+                    .fixedSize() // the pill never wraps; the title next to it wraps instead
+            }
+            .font(.app(12, .semibold))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(easyRead ? Theme.gold : Theme.gold.opacity(0.25), in: Capsule())
+            .foregroundStyle(easyRead ? Color.white : Theme.goldText)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L.t("خط أكبر", "Bigger text"))
+        .accessibilityValue(easyRead ? L.t("مفعّل", "On") : L.t("مطفّأ", "Off"))
+        .accessibilityHint(L.t("يكبّر الخط في كل التطبيق", "Makes text bigger across the app"))
     }
 }
 
