@@ -50,7 +50,6 @@ final class FirestoreService {
         try await batch.commit()
     }
 
-    /// Updates only the given profile fields, so points and role are never overwritten.
     /// Makes `entry` the favourite experience and clears the previous favourite, in one batch.
     /// Pass `entry` with `isFavourite` already set (true to choose it, false to remove it).
     func setFavourite(_ entry: HobbyEntry, previousId: String?, uid: String) async throws {
@@ -70,6 +69,7 @@ final class FirestoreService {
         try await db.collection("users").document(uid).updateData(changes)
     }
 
+    /// Updates only the given profile fields, so points and role are never overwritten.
     func updateUser(uid: String, fields: [String: Any]) async throws {
         try await db.collection("users").document(uid).updateData(fields)
     }
