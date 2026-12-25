@@ -33,16 +33,20 @@ struct HobbyLogView: View {
                 if let user = session.user {
                     HobbySummaryCard(viewModel: viewModel, paidToday: HobbyLogViewModel.paidToday(user))
                 }
-                if viewModel.entries.isEmpty {
-                    if viewModel.isLoading {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30)
-                    } else {
-                        emptyCard
-                    }
-                } else {
+                if !viewModel.entries.isEmpty {
                     timeline
+                } else if viewModel.hasLoaded {
+                    emptyCard
+                } else if viewModel.loadFailed {
+                    // The reason is shown above. The log is not called empty before it was read once.
+                    Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 30)
                 }
-                bookingsSection
+                // Only when the log is known, so an activity that is already in it is not offered again.
+                if viewModel.hasLoaded { bookingsSection }
             }
             .padding()
             .padding(.bottom, 20)
@@ -52,6 +56,7 @@ struct HobbyLogView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(L.t("إضافة", "Add"), systemImage: "plus") { adding = .pick }
+                    .disabled(!viewModel.hasLoaded)
             }
         }
         .sheet(item: $adding) { start in AddHobbySheet(viewModel: viewModel, start: start) }
@@ -89,12 +94,20 @@ struct HobbyLogView: View {
         }
     }
 
+    /// No promise of points while they are paused.
+    private var emptyHint: String {
+        if viewModel.pointsPaused {
+            return L.t("أضف نشاط سويته من ديرتنا عشان يبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
+        }
+        return L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
+                   "Add an activity you did from Diratna and earn 5 points for each new one")
+    }
+
     private var emptyCard: some View {
         VStack(spacing: 12) {
             Image(systemName: "book.closed").font(.system(size: 40, weight: .light)).foregroundStyle(Theme.tealText)
             Text(L.t("سجلك فاضي للحين", "Your log is empty")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
-            Text(L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
-                     "Add an activity you did from Diratna and earn 5 points for each new one"))
+            Text(emptyHint)
                 .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             Button(L.t("أضف نشاط", "Add an activity")) { adding = .pick }
                 .buttonStyle(PrimaryButtonStyle())
@@ -181,7 +194,8 @@ struct HobbySummaryCard: View {
         let left = max(0, HobbyEntry.paidEntriesPerDay - paidToday)
         return left == 0
             ? L.t("أخذت نقاط اليوم كلها (3 نشاطات في اليوم)", "Today's points are all earned (3 activities a day)")
-            : L.t("كل نشاط جديد = +5 نقاط · باقي \(left) اليوم", "Each new activity = +5 points · \(left) left today")
+            : L.line(L.t("كل نشاط جديد = \(L.code("+5")) نقاط", "Each new activity = +5 points"),
+                     L.t("باقي \(left) اليوم", "\(left) left today"))
     }
 
     private var divider: some View { Rectangle().fill(Theme.line).frame(width: 1, height: 36) }
@@ -260,7 +274,7 @@ struct HobbyEntryCard: View {
                     Label(entry.category.title, systemImage: entry.category.icon)
                         .font(.app(11, .semibold)).foregroundStyle(entry.category.textColor)
                     if entry.points > 0 {
-                        Text("+\(entry.points)")
+                        Text(L.code("+\(entry.points)"))
                             .font(.app(11, .bold))
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Theme.gold.opacity(0.18), in: Capsule())
@@ -467,7 +481,7 @@ struct AddHobbySheet: View {
         let points = viewModel.pointsForNextEntry(user)
         let number = HobbyLogViewModel.paidToday(user) + 1
         return points > 0
-            ? L.t("هذا النشاط يعطيك +\(points) نقاط (\(number) من 3 اليوم)", "This entry earns +\(points) points (\(number) of 3 today)")
+            ? L.t("هذا النشاط يعطيك \(L.code("+\(points)")) نقاط (\(number) من 3 اليوم)", "This entry earns +\(points) points (\(number) of 3 today)")
             : L.t("أخذت نقاط 3 نشاطات اليوم، هذا ينحفظ بدون نقاط", "You earned points for 3 activities today, so this one is saved without points")
     }
 
