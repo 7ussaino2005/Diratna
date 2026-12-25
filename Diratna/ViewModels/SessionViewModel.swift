@@ -114,7 +114,7 @@ final class SessionViewModel {
         }
     }
 
-    // MARK: Sign in with Apple (Sprint 4)
+    // MARK: Sign in with Apple / Google (Sprint 4)
 
     /// Signs in with an Apple ID. The first time, it also creates the Diratna profile.
     /// - Parameter type: the account type to use when the profile is new
@@ -143,45 +143,70 @@ final class SessionViewModel {
         defer { isBusy = false }
         do {
             let result = try await AppleSignInService.shared.signIn(with: authorization)
-
-            // Returning user: load the profile and continue as usual.
-            if let existing = try await store.fetchUser(uid: result.uid) {
-                user = existing
-                phase = nextPhase(for: existing)
-                await loadBookings()
-                return
-            }
-
-            // New user: Apple gives the name and email only once, so save them now.
-            guard !result.email.isEmpty else {
-                errorMessage = L.t("Apple ما أعطانا بريدك، جرّب التسجيل بالبريد الإلكتروني",
-                                   "Apple did not share an email, please sign up with email instead")
-                return
-            }
-            let username = try await freeUsername(from: result.uid)
-            var newUser = AppUser(id: result.uid,
-                                  firstName: result.firstName.isEmpty ? L.t("مستكشف", "Explorer") : result.firstName,
-                                  lastName: result.lastName,
-                                  username: username,
-                                  email: result.email,
-                                  phone: "")
-            newUser.type = type == .admin ? .explorer : type // nobody becomes admin from sign-up
-            do {
-                try await store.createUser(newUser)
-            } catch {
-                await auth.deleteCurrentUser() // don't leave an account without a profile
-                throw error
-            }
-            user = newUser
-            phase = .onboarding // Apple already verified the email, so go straight to interests
+            try await finishSocialSignIn(provider: "Apple", usernamePrefix: "apple",
+                                         uid: result.uid, email: result.email,
+                                         firstName: result.firstName, lastName: result.lastName, as: type)
         } catch {
             errorMessage = AuthService.message(for: error)
         }
     }
 
-    /// Makes a username like `apple_3f9k2x1a` that follows the username rules and is not taken.
-    private func freeUsername(from uid: String) async throws -> String {
-        let base = "apple_" + uid.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8)
+    /// Signs in with a Google account. The first time, it also creates the Diratna profile.
+    /// - Parameter type: the account type to use when the profile is new (see `signInWithApple`).
+    func signInWithGoogle(as type: UserType = .explorer) async {
+        errorMessage = nil
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let result = try await GoogleSignInService.shared.signIn()
+            try await finishSocialSignIn(provider: "Google", usernamePrefix: "google",
+                                         uid: result.uid, email: result.email,
+                                         firstName: result.firstName, lastName: result.lastName, as: type)
+        } catch let error where GoogleSignInService.isCancellation(error) {
+            return // closing Google's sheet is not a mistake, so show nothing
+        } catch {
+            errorMessage = AuthService.message(for: error)
+        }
+    }
+
+    /// The part Apple and Google share once Firebase knows who the person is:
+    /// a returning user continues as usual, a new user gets a Diratna profile.
+    private func finishSocialSignIn(provider: String, usernamePrefix: String,
+                                    uid: String, email: String,
+                                    firstName: String, lastName: String, as type: UserType) async throws {
+        // Returning user: load the profile and continue as usual.
+        if let existing = try await store.fetchUser(uid: uid) {
+            user = existing
+            phase = nextPhase(for: existing)
+            await loadBookings()
+            return
+        }
+
+        // New user: Apple and Google give the name and email only once, so save them now.
+        // The Firestore rules need the email to match the signed-in account.
+        guard !email.isEmpty else { throw SocialSignInError.noEmail(provider) }
+        let username = try await freeUsername(prefix: usernamePrefix, from: uid)
+        var newUser = AppUser(id: uid,
+                              firstName: firstName.isEmpty ? L.t("مستكشف", "Explorer") : firstName,
+                              lastName: lastName,
+                              username: username,
+                              email: email,
+                              phone: "")
+        newUser.type = type == .admin ? .explorer : type // nobody becomes admin from sign-up
+        do {
+            try await store.createUser(newUser)
+        } catch {
+            await auth.deleteCurrentUser() // don't leave an account without a profile
+            throw error
+        }
+        user = newUser
+        phase = .onboarding // Apple and Google already verified the email, so go straight to interests
+    }
+
+    /// Makes a username like `apple_3f9k2x1a` or `google_7hd2k9qa` that follows the username rules
+    /// (lowercase letters, digits, `_` and `.`, 3–20 characters) and is not taken yet.
+    private func freeUsername(prefix: String, from uid: String) async throws -> String {
+        let base = prefix + "_" + uid.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8)
         var candidate = String(base)
         var attempt = 1
         while try await store.isUsernameTaken(candidate), attempt < 10 {
@@ -345,6 +370,20 @@ final class SessionViewModel {
         } catch {
             errorMessage = error.localizedDescription
             return nil
+        }
+    }
+}
+
+/// Problems that can only happen when a profile is created from Apple or Google.
+enum SocialSignInError: LocalizedError {
+    /// The provider did not share an email, which the Firestore rules require.
+    case noEmail(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noEmail(let provider):
+            L.t("\(provider) ما أعطانا بريدك، جرّب التسجيل بالبريد الإلكتروني",
+                "\(provider) did not share an email, please sign up with email instead")
         }
     }
 }

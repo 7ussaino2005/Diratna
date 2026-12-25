@@ -148,7 +148,7 @@ struct LoginView: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(session.isBusy)
 
-                AppleSignInButton()
+                SocialSignInButtons()
 
                 HStack(spacing: 4) {
                     Text(L.t("ما عندك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
@@ -258,8 +258,8 @@ struct SignupView: View {
                 .buttonStyle(PrimaryButtonStyle(enabled: form.isValid))
                 .disabled(session.isBusy)
 
-                // Apple fills in the name and email; the type chosen above still applies.
-                AppleSignInButton(type: form.type)
+                // Apple and Google fill in the name and email; the type chosen above still applies.
+                SocialSignInButtons(type: form.type)
             }
             .padding(24)
             .frame(maxWidth: 560)

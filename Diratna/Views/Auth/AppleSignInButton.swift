@@ -3,37 +3,25 @@
 import SwiftUI
 import AuthenticationServices
 
-/// An "or" line followed by Apple's own sign-in button.
-///
-/// On the login screen a new person becomes an Explorer. On the sign-up screen
-/// the button receives the account type the person picked at the top.
+/// Apple's own sign-in button, wired to `SessionViewModel.signInWithApple`.
+/// `SocialSignInButtons` decides when to show it and adds the "or" line above it.
 struct AppleSignInButton: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.colorScheme) private var scheme
+    /// The account type for a brand-new profile (Explorer on the login screen).
     var type: UserType = .explorer
 
     var body: some View {
-        if AppleSignInAvailability.isAvailable { content }
-    }
-
-    private var content: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 10) {
-                Rectangle().fill(Theme.line).frame(height: 1)
-                Text(L.t("أو", "or")).font(.app(13)).foregroundStyle(Theme.muted)
-                Rectangle().fill(Theme.line).frame(height: 1)
-            }
-            SignInWithAppleButton(.continue) { request in
-                AppleSignInService.shared.configure(request)
-            } onCompletion: { outcome in
-                Task { await session.signInWithApple(outcome, as: type) }
-            }
-            .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-            .frame(height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .disabled(session.isBusy)
-            .accessibilityLabel(L.t("المتابعة بحساب Apple", "Continue with Apple"))
+        SignInWithAppleButton(.continue) { request in
+            AppleSignInService.shared.configure(request)
+        } onCompletion: { outcome in
+            Task { await session.signInWithApple(outcome, as: type) }
         }
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .frame(height: 52)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .disabled(session.isBusy)
+        .accessibilityLabel(L.t("المتابعة بحساب Apple", "Continue with Apple"))
     }
 }
 

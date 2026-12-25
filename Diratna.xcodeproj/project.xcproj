@@ -18,6 +18,13 @@
         "up-to-next-major-version": "12.19.3",
       },
     },
+    {
+      "kind": "remote",
+      "repository": "https://github.com/google/GoogleSignIn-iOS",
+      "version": {
+        "up-to-next-major-version": "10.1.0",
+      },
+    },
   ],
   "files": [
     { "kind": "folder", "path": "Diratna", "target-membership": [ "Diratna" ] },
@@ -57,6 +64,14 @@
           "package": "firebase-ios-sdk",
           "product-name": "FirebaseFirestore",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "GoogleSignIn-iOS",
+          "product-name": "GoogleSignIn",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "GoogleSignIn-iOS",
+          "product-name": "GoogleSignInSwift",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
@@ -71,6 +86,7 @@
           ".gitkeep",
         ],
         "GENERATE_INFOPLIST_FILE": "YES",
+        "GOOGLE_REVERSED_CLIENT_ID": "com.googleusercontent.apps.not-enabled-yet",
         "INFOPLIST_FILE": "Info.plist",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",

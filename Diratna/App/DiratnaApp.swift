@@ -44,6 +44,7 @@ struct DiratnaApp: App {
                 }
                 .preferredColorScheme(appearance == "dark" ? .dark : (appearance == "light" ? .light : nil))
                 .tint(Theme.tealText)
+                .onOpenURL { url in GoogleSignInService.handle(url) } // Google sends the person back here after signing in
                 .id(lang) // rebuilds the UI when the language changes
         }
     }
