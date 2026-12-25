@@ -342,6 +342,9 @@ struct AddHobbySheet: View {
     @State private var search = ""
     @State private var category: ItemCategory?
     @State private var saving = false
+    /// The points line as it was when Save was tapped. The live profile (F10) counts the entry
+    /// before the save has finished, so without this the line would describe the next entry.
+    @State private var savingLine: String?
 
     var body: some View {
         NavigationStack {
@@ -464,7 +467,7 @@ struct AddHobbySheet: View {
                 if let error = viewModel.errorMessage { Text(error).foregroundStyle(Theme.dangerText) }
             }
             Section {
-                Label(pointsLine, systemImage: "star.circle.fill")
+                Label(savingLine ?? pointsLine, systemImage: "star.circle.fill")
                     .font(.app(13, .semibold)).foregroundStyle(Theme.goldText)
             }
         }
@@ -489,9 +492,10 @@ struct AddHobbySheet: View {
 
     private func save() async {
         guard let item else { return }
+        savingLine = pointsLine
         saving = true
         let saved = await viewModel.add(item: item, date: date, note: note, session: session)
         saving = false
-        if saved != nil { dismiss() }
+        if saved != nil { dismiss() } else { savingLine = nil }
     }
 }

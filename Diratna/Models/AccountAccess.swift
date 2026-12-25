@@ -99,8 +99,13 @@ struct AccountAccess: Hashable {
 
     /// Cuts a note to the length the rules accept, without cutting a letter in half.
     static func clip(_ note: String) -> String {
-        var clean = note
-        while clean.utf16.count > noteLimit { clean.removeLast() }
+        var clean = ""
+        var units = 0
+        for letter in note { // one pass, so a very long pasted text stays fast
+            units += letter.utf16.count
+            if units > noteLimit { break }
+            clean.append(letter)
+        }
         return clean
     }
 
