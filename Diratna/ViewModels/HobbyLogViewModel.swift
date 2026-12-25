@@ -23,9 +23,10 @@ final class HobbyLogViewModel {
     private(set) var hasLoaded = false
     /// True when the last try to load the entries failed.
     private(set) var loadFailed = false
-    /// Activities whose save is still running. The same one is not saved twice at the same time,
-    /// for example when a sheet was closed during a slow save and then opened again.
-    private var savingItems: Set<String> = []
+    /// Saves that are still running, by activity. A second try for the same activity (a sheet that
+    /// was closed during a slow save and then opened again) waits for the first one and gets its
+    /// entry, so the activity is not saved twice by accident.
+    private var runningSaves: [String: Task<HobbyEntry?, Never>] = [:]
 
     private let store = FirestoreService.shared
 
@@ -81,12 +82,16 @@ final class HobbyLogViewModel {
     /// refuses the points, the entry is saved again without points, so the activity is never lost.
     @discardableResult
     func add(item: Item, date: Date, note: String, session: SessionViewModel) async -> HobbyEntry? {
-        if savingItems.contains(item.id) {
-            errorMessage = L.t("هالنشاط قاعد ينحفظ الحين. انتظر شوي.", "This activity is still being saved. Wait a moment.")
-            return nil
-        }
-        savingItems.insert(item.id)
-        defer { savingItems.remove(item.id) }
+        if let running = runningSaves[item.id] { return await running.value }
+        let save = Task { await self.saveEntry(item: item, date: date, note: note, session: session) }
+        runningSaves[item.id] = save
+        let entry = await save.value
+        runningSaves[item.id] = nil
+        return entry
+    }
+
+    /// The save itself. `add` makes sure that only one runs for an activity at a time.
+    private func saveEntry(item: Item, date: Date, note: String, session: SessionViewModel) async -> HobbyEntry? {
         // The daily counter is sent with the points, and the rules refuse an old one. Another phone
         // may have logged an activity today, so read the profile again before counting.
         if !pointsPaused { await session.refreshUser() }
@@ -131,7 +136,6 @@ final class HobbyLogViewModel {
             errorMessage = error.localizedDescription
             return nil
         }
-        errorMessage = nil // it is saved now, so a "still being saved" answer to a second try is over
         entries = (entries + [entry]).sorted { $0.date > $1.date }
         return entry
     }
