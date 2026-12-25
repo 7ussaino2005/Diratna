@@ -296,6 +296,37 @@ final class SessionViewModel {
         }
     }
 
+    // MARK: Profile photo (F7, Sprint 4)
+
+    /// Uploads the photo to Cloudinary and saves its address on the profile. Returns false if it failed.
+    func updatePhoto(_ jpeg: Data) async -> Bool {
+        guard let uid = user?.id else { return false }
+        errorMessage = nil
+        do {
+            let url = try await CloudinaryService.upload(imageData: jpeg, folder: "diratna/profiles")
+            try await store.updateUser(uid: uid, fields: ["photoURL": url])
+            user?.photoURL = url
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Removes the profile photo, so the initials show again.
+    func removePhoto() async -> Bool {
+        guard let uid = user?.id else { return false }
+        errorMessage = nil
+        do {
+            try await store.clearUserFields(uid: uid, ["photoURL"])
+            user?.photoURL = nil
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: Rewards
 
     /// How many of this reward are ready to use.

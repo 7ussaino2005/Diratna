@@ -52,6 +52,30 @@ enum Fmt {
         return f.string(from: date)
     }
 
+    /// "December 2026"
+    static func monthYear(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "MMMM yyyy"
+        return f.string(from: date)
+    }
+
+    /// "11:04 AM": the time of day, for records such as a confirmation.
+    static func time(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "h:mm a"
+        return f.string(from: date)
+    }
+
+    /// "25": the day of the month, for timelines.
+    static func dayNumber(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "d"
+        return f.string(from: date)
+    }
+
     /// "2 hours ago"
     static func relative(_ date: Date) -> String {
         let f = RelativeDateTimeFormatter()

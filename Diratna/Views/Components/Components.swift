@@ -19,6 +19,9 @@ struct ItemThumb: View {
             }
             .overlay { photo }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            // Clipping only hides the part of a photo outside the frame; SwiftUI would still count taps there.
+            // The tap shape keeps taps inside the picture you can see.
+            .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -31,6 +34,78 @@ struct ItemThumb: View {
             }
         } else if let name = item.photoName {
             Image(name).resizable().scaledToFill()
+        }
+    }
+}
+
+/// A photo from the internet that fills its frame, with a grey placeholder while it loads.
+struct RemotePhoto: View {
+    let urlString: String
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let url = URL(string: urlString) {
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFill()
+                        case .failure:
+                            // The photo did not load: show a quiet placeholder instead of spinning forever.
+                            Rectangle().fill(Theme.line)
+                                .overlay { Image(systemName: "photo").font(.system(size: 22)).foregroundStyle(Theme.muted) }
+                        default:
+                            Rectangle().fill(Theme.line).overlay { ProgressView() }
+                        }
+                    }
+                }
+            }
+            .clipped()
+            .contentShape(Rectangle())   // taps count only inside the frame, not on the hidden part of the photo
+            .accessibilityHidden(true)
+    }
+}
+
+/// Listing photos the user can swipe through, with a "2 / 5" counter (F8). The first photo is the cover.
+struct ListingPhotoGallery: View {
+    let urls: [String]
+    var showsCoverTag = true
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(Array(urls.enumerated()), id: \.offset) { index, urlString in
+                RemotePhoto(urlString: urlString).tag(index)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .overlay(alignment: .topLeading) {
+            if showsCoverTag && page == 0 && urls.count > 1 {
+                CategoryTag(text: L.t("الغلاف", "Cover"), color: Theme.tealDark).padding(10)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if urls.count > 1 {
+                Text(L.code("\(page + 1) / \(urls.count)"))
+                    .font(.app(12, .semibold))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(10)
+            }
+        }
+        .accessibilityHidden(true)
+        // For VoiceOver the gallery is one control: its value is "Photo 2 of 5" and a swipe up or down changes the photo.
+        .overlay {
+            Color.clear
+                .allowsHitTesting(false)   // finger swipes still reach the photos underneath
+                .accessibilityElement()
+                .accessibilityLabel(L.t("صور الإعلان", "Listing photos"))
+                .accessibilityValue(L.t("صورة \(page + 1) من \(urls.count)", "Photo \(page + 1) of \(urls.count)"))
+                .accessibilityAdjustableAction { direction in
+                    if direction == .increment { page = min(page + 1, urls.count - 1) }
+                    if direction == .decrement { page = max(page - 1, 0) }
+                }
         }
     }
 }
@@ -320,5 +395,13 @@ struct WrapLayout: Layout {
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+extension View {
+    /// A sheet does not take the app's right-to-left direction from the screen that opens it,
+    /// so each sheet sets the direction again on its own content.
+    func appLayoutDirection() -> some View {
+        environment(\.layoutDirection, L.isArabic ? .rightToLeft : .leftToRight)
     }
 }

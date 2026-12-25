@@ -51,6 +51,25 @@ final class FirestoreService {
     }
 
     /// Updates only the given profile fields, so points and role are never overwritten.
+    /// Makes `entry` the favourite experience and clears the previous favourite, in one batch.
+    /// Pass `entry` with `isFavourite` already set (true to choose it, false to remove it).
+    func setFavourite(_ entry: HobbyEntry, previousId: String?, uid: String) async throws {
+        let hobbies = db.collection("users").document(uid).collection("hobbies")
+        let batch = db.batch()
+        if let previousId, previousId != entry.id {
+            batch.updateData(["isFavourite": false, "favouriteNote": ""], forDocument: hobbies.document(previousId))
+        }
+        batch.setData(entry.data, forDocument: hobbies.document(entry.id))
+        try await batch.commit()
+    }
+
+    /// Removes fields from the profile, for example the profile photo.
+    func clearUserFields(uid: String, _ names: [String]) async throws {
+        var changes: [String: Any] = [:]
+        for name in names { changes[name] = FieldValue.delete() }
+        try await db.collection("users").document(uid).updateData(changes)
+    }
+
     func updateUser(uid: String, fields: [String: Any]) async throws {
         try await db.collection("users").document(uid).updateData(fields)
     }
@@ -94,9 +113,22 @@ final class FirestoreService {
         return snap.documents.compactMap { HobbyEntry(id: $0.documentID, data: $0.data()) }
     }
 
-    /// Adds one hobby entry.
-    func addHobby(_ entry: HobbyEntry, uid: String) async throws {
-        try await db.collection("users").document(uid).collection("hobbies").document(entry.id).setData(entry.data)
+    /// Adds one hobby entry. When the entry earned points, the profile's points and its daily
+    /// counter (`hobbyDay`, `hobbyCount`) change in the same batch; firestore.rules (`earnsFromHobby`)
+    /// accept the points only together with the new entry and only three times a day.
+    func addHobby(_ entry: HobbyEntry, uid: String, countToday: Int) async throws {
+        let userRef = db.collection("users").document(uid)
+        let entryRef = userRef.collection("hobbies").document(entry.id)
+        guard entry.points > 0 else {
+            try await entryRef.setData(entry.data)
+            return
+        }
+        let batch = db.batch()
+        batch.setData(entry.data, forDocument: entryRef)
+        batch.updateData(["points": FieldValue.increment(Int64(entry.points)), "lastHobbyId": entry.id,
+                          "hobbyDay": HobbyEntry.dayKey(entry.createdAt), "hobbyCount": countToday],
+                         forDocument: userRef)
+        try await batch.commit()
     }
 
     /// Deletes one hobby entry.
@@ -219,7 +251,11 @@ final class FirestoreService {
 
     /// Saves a new request, or replaces a rejected one after the shop fixed it.
     func submitRequest(_ request: ListingRequest) async throws {
-        try await db.collection("requests").document(request.id).setData(request.data)
+        var data = request.data
+        // Sprint 4 (F8): the time of the honest listing confirmation is written by the server,
+        // so it cannot be faked (firestore.rules check it against the server clock).
+        if request.confirmedAt != nil { data["confirmedAt"] = FieldValue.serverTimestamp() }
+        try await db.collection("requests").document(request.id).setData(data)
     }
 
     /// Loads requests: one shop's own requests, or all of them for an admin.

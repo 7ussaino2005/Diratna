@@ -14,6 +14,7 @@ service cloud.firestore {
     function bookingPath(id) { return /databases/$(database)/documents/bookings/$(id); }
     function reviewPath(itemId, uid) { return /databases/$(database)/documents/items/$(itemId)/reviews/$(uid); }
     function usernamePath(name) { return /databases/$(database)/documents/usernames/$(name); }
+    function hobbyPath(uid, id) { return /databases/$(database)/documents/users/$(uid)/hobbies/$(id); }
     function myRole() { return get(userPath(request.auth.uid)).data.role; }
     function isAdmin() { return signedIn() && myRole() == 'admin'; }
     // The fields this update changes.
@@ -21,6 +22,10 @@ service cloud.firestore {
     function near(a, b) { return math.abs(a - b) < 0.01; }
     // Firestore rules have no math.min.
     function smaller(a, b) { return a < b ? a : b; }
+    // Sprint 4: photos are uploaded to Cloudinary, so only its https addresses are accepted.
+    function onCloudinary(url) {
+      return url is string && url.size() <= 500 && url.matches('^https://res[.]cloudinary[.]com/.+');
+    }
 
     // ---------- Users: private to their owner ----------
     match /users/{uid} {
@@ -37,10 +42,41 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
 
-      allow update: if isOwner(uid) && (editsProfile() || redeems() || earnsFromBooking(uid) || earnsFromReview(uid));
+      allow update: if isOwner(uid)
+        && (editsProfile() || redeems() || earnsFromBooking(uid) || earnsFromReview(uid) || earnsFromHobby(uid));
 
+      // Sprint 4 (F7): the profile photo is a plain profile field, and only a Cloudinary address is accepted.
       function editsProfile() {
-        return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved']);
+        let photo = request.resource.data.get('photoURL', '');
+        return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved', 'photoURL'])
+          && (photo == '' || onCloudinary(photo));
+      }
+
+      // Today in Bahrain (UTC+3, no daylight saving) as "2026-12-25", from the server clock.
+      // The app builds the same key (HobbyEntry.dayKey), so a client cannot invent a new day
+      // to earn more points.
+      function todayKey() {
+        let now = request.time + duration.value(3, 'h');
+        return string(now.year()) + '-' + pad2(now.month()) + '-' + pad2(now.day());
+      }
+      function pad2(n) { return n < 10 ? '0' + string(n) : string(n); }
+
+      // Sprint 4 (F7): +5 points, only together with a new hobby log entry by this user, and at most
+      // three entries a day. The day and the count live on the profile, so deleting an entry and
+      // adding it again cannot earn the points twice.
+      function earnsFromHobby(uid) {
+        let id = request.resource.data.get('lastHobbyId', 'none');
+        let after = request.resource.data;
+        let today = todayKey();
+        let sameDay = resource.data.get('hobbyDay', '') == today;
+        return changed().hasOnly(['points', 'lastHobbyId', 'hobbyDay', 'hobbyCount'])
+          && after.points == resource.data.points + 5
+          && after.hobbyDay == today
+          && after.hobbyCount == (sameDay ? resource.data.get('hobbyCount', 0) + 1 : 1)
+          && after.hobbyCount <= 3
+          && !exists(hobbyPath(uid, id))
+          && existsAfter(hobbyPath(uid, id))
+          && getAfter(hobbyPath(uid, id)).data.get('points', 0) == 5;
       }
 
       // +50 points, only together with a new booking by this user.
@@ -89,10 +125,25 @@ service cloud.firestore {
 
       match /hobbies/{entryId} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && request.resource.data.title is string
-          && request.resource.data.title.size() > 0
-          && request.resource.data.title.size() <= 200;
+        // A new entry shows points only when the profile earns the same +5 in the same batch.
+        allow create: if isOwner(uid) && validEntry()
+          && (entryPoints() == 0 || (entryPoints() == 5 && earnedNow(entryId)));
+        // Later edits (the favourite mark and opinion) never change the points of an entry.
+        allow update: if isOwner(uid) && validEntry()
+          && entryPoints() == resource.data.get('points', 0);
+
+        function entryPoints() { return request.resource.data.get('points', 0); }
+        function validEntry() {
+          return request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.title.size() <= 200
+            && request.resource.data.get('note', '').size() <= 500
+            && request.resource.data.get('favouriteNote', '').size() <= 300;
+        }
+        function earnedNow(entryId) {
+          return getAfter(userPath(uid)).data.get('lastHobbyId', '') == entryId
+            && get(userPath(uid)).data.get('lastHobbyId', '') != entryId;
+        }
       }
     }
 
@@ -200,7 +251,23 @@ service cloud.firestore {
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.status == 'pending'
           && !('reason' in request.resource.data)
-          && maySend(request.resource.data.kind);
+          && maySend(request.resource.data.kind)
+          && honestListing(request.resource.data);
+      }
+
+      // Sprint 4 (F8): at most five photos, all on Cloudinary, and a confirmation time written by
+      // the server (the app sends FieldValue.serverTimestamp()), so it cannot be faked.
+      // The confirmation is not required here yet: app builds from before Sprint 4 still send requests.
+      function honestListing(data) {
+        let photos = data.get('photoURLs', []);
+        return photos is list && photos.size() <= 5
+          && (photos.size() < 1 || onCloudinary(photos[0]))
+          && (photos.size() < 2 || onCloudinary(photos[1]))
+          && (photos.size() < 3 || onCloudinary(photos[2]))
+          && (photos.size() < 4 || onCloudinary(photos[3]))
+          && (photos.size() < 5 || onCloudinary(photos[4]))
+          && (!('logoURL' in data) || onCloudinary(data.logoURL))
+          && (!('confirmedAt' in data) || data.confirmedAt == request.time);
       }
 
       // Explorers cannot send requests. Keep equal to UserType.requestKinds.

@@ -16,6 +16,10 @@ struct AppUser: Identifiable, Hashable {
     var interests: [String] = []
     var saved: [String] = []  // saved item ids
     var rewards: [String: Int] = [:] // reward id -> how many are ready to use
+    // Sprint 4 (F7)
+    var photoURL: String? = nil          // profile photo on Cloudinary
+    var hobbyDay: String? = nil          // day of the last hobby entry that earned points ("2026-12-25")
+    var hobbyCount: Int = 0              // how many entries earned points on that day
 
     var fullName: String { "\(firstName) \(lastName)" }
     var initials: String { "\(firstName.prefix(1))\(lastName.prefix(1))" }
@@ -41,12 +45,21 @@ struct AppUser: Identifiable, Hashable {
         interests = d["interests"] as? [String] ?? []
         saved = d["saved"] as? [String] ?? []
         rewards = d["rewards"] as? [String: Int] ?? [:]
+        photoURL = d["photoURL"] as? String
+        hobbyDay = d["hobbyDay"] as? String
+        hobbyCount = d["hobbyCount"] as? Int ?? 0
     }
 
     /// The fields saved in Firestore.
+    /// The fields saved in Firestore. The Sprint 4 fields are added only when they have a value,
+    /// because firestore.rules allow exactly the first ten keys when an account is created.
     var data: [String: Any] {
-        ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
-         "phone": phone, "role": type.rawValue, "points": points, "interests": interests, "saved": saved, "rewards": rewards]
+        var d: [String: Any] = ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
+                                "phone": phone, "role": type.rawValue, "points": points, "interests": interests,
+                                "saved": saved, "rewards": rewards]
+        if let photoURL { d["photoURL"] = photoURL }
+        if let hobbyDay { d["hobbyDay"] = hobbyDay; d["hobbyCount"] = hobbyCount }
+        return d
     }
 }
 
@@ -182,7 +195,9 @@ struct ListingRequest: Identifiable, Hashable {
     var price: Double
     var about: String
     var contact: String
-    var logoURL: String? = nil
+    var logoURL: String? = nil        // cover photo (the first of `photoURLs`)
+    var photoURLs: [String] = []      // Sprint 4 (F8): up to 5 photos on Cloudinary, cover first
+    var confirmedAt: Date? = nil      // Sprint 4 (F8): when it was sent with the honest listing box ticked (server time)
     var photoName: String? = nil      // photo inside Assets.xcassets (demo requests)
 
     /// Id of the item that is published when an admin approves this request.
@@ -216,6 +231,8 @@ struct ListingRequest: Identifiable, Hashable {
                   price: (d["price"] as? NSNumber)?.doubleValue ?? 0, about: d["about"] as? String ?? "",
                   contact: d["contact"] as? String ?? "")
         logoURL = d["logoURL"] as? String
+        photoURLs = d["photoURLs"] as? [String] ?? []
+        confirmedAt = (d["confirmedAt"] as? Timestamp)?.dateValue()
         photoName = d["photoName"] as? String
         status = Status(rawValue: d["status"] as? String ?? "") ?? .pending
         reason = d["reason"] as? String
@@ -238,6 +255,8 @@ struct ListingRequest: Identifiable, Hashable {
                                 "capacity": capacity, "meetPoint": meetPoint,
                                 "createdAt": Timestamp(date: createdAt)]
         if let logoURL { d["logoURL"] = logoURL }
+        if !photoURLs.isEmpty { d["photoURLs"] = photoURLs }
+        if let confirmedAt { d["confirmedAt"] = Timestamp(date: confirmedAt) }
         if let photoName { d["photoName"] = photoName }
         if let reason { d["reason"] = reason }
         if let adPlacement { d["adPlacement"] = adPlacement }

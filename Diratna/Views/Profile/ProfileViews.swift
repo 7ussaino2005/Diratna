@@ -1,4 +1,4 @@
-// Diratna – F6, F7 · Profile, bookings, hobby log and rewards
+// Diratna – F6, F7 · Profile, bookings and rewards (the hobby log is in HobbyLogViews.swift)
 
 import SwiftUI
 
@@ -17,6 +17,8 @@ struct ProfileView: View {
     @State private var topInset: CGFloat = 0
     /// All requests, loaded only for admins to show how many are waiting.
     @State private var adminRequests = RequestsViewModel()
+    /// The hobby log, shared with the log page so the favourite card is always current (F7).
+    @State private var log = HobbyLogViewModel()
 
     var body: some View {
         ScrollView {
@@ -26,6 +28,10 @@ struct ProfileView: View {
                     ProfileStats(points: user.points, bookings: session.bookings.count, saved: user.saved.count)
                         .padding(.horizontal)
                         .padding(.top, -12)
+
+                    // Sprint 4 (F7): the activity the user liked most, with their opinion.
+                    FavouriteExperienceCard(viewModel: log)
+                        .padding(.horizontal)
 
                     // Admin only: a clear tab for admin tasks (F1/F11). Everyone else never sees it.
                     if user.isAdmin {
@@ -37,7 +43,7 @@ struct ProfileView: View {
                         link("person", L.t("تعديل البروفايل", "Edit profile"), Theme.teal) { EditProfileView() }
                         link("bookmark", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F)) { SavedView() }
                         link("calendar", L.t("حجوزاتي", "My bookings"), Color(hex: 0x3B7DD8)) { MyBookingsView() }
-                        link("book.closed", L.t("سجل الهوايات", "Hobby log"), Color(hex: 0x8E5BD0)) { HobbyLogView() }
+                        link("book.closed", L.t("سجل الهوايات", "Hobby log"), Color(hex: 0x8E5BD0)) { HobbyLogView(viewModel: log) }
                         link("gift", L.t("النقاط والمكافآت", "Points & rewards"), Color(hex: 0xD9A23A), last: true) { RewardsView() }
                     }
 
@@ -103,10 +109,14 @@ struct ProfileView: View {
         .confirmationDialog(L.t("تحميل البيانات التجريبية لـ Firestore؟", "Upload demo data to Firestore?"), isPresented: $confirmSeed, titleVisibility: .visible) {
             Button(L.t("تحميل", "Upload")) { Task { await catalog.seedDemoData() } }
         }
-        .task { if session.user?.isAdmin == true { await adminRequests.load() } }
+        .task {
+            if session.user?.isAdmin == true { await adminRequests.load() }
+            await log.load(uid: session.user?.id)
+        }
         .refreshable {
             await session.refreshUser()
             await session.loadBookings()
+            await log.load(uid: session.user?.id)
             if session.user?.isAdmin == true { await adminRequests.load() }
         }
     }
@@ -332,12 +342,9 @@ private struct ProfileBanner: View {
         }
     }
 
-    /// White circle with the initials, a gold ring and a small badge with the account type.
+    /// The profile photo (or the initials) in a white circle, a gold ring and a badge with the account type.
     private var avatar: some View {
-        Text(user.initials)
-            .font(.app(30, .bold)).foregroundStyle(Theme.tealDark)
-            .frame(width: 96, height: 96)
-            .background(.white, in: Circle())
+        ProfileAvatar(user: user, size: 96)
             .overlay(Circle().stroke(Theme.goldGradient, lineWidth: 4))
             .padding(5)
             .background(Theme.bg, in: Circle())
@@ -410,7 +417,7 @@ private struct ProfileStats: View {
 
 // MARK: - Edit profile
 
-/// Edit the name and phone number.
+/// Edit the profile photo, the name and the phone number.
 struct EditProfileView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -418,6 +425,7 @@ struct EditProfileView: View {
     @State private var lastName = ""
     @State private var phone = ""
     @State private var saving = false
+    @State private var saveFailed = false
 
     private var isValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -427,12 +435,13 @@ struct EditProfileView: View {
 
     var body: some View {
         Form {
+            ProfilePhotoSection()
             Section {
                 TextField(L.t("الاسم الأول", "First name"), text: $firstName)
                 TextField(L.t("اسم العائلة", "Last name"), text: $lastName)
                 TextField(L.t("رقم الجوال", "Mobile"), text: $phone).keyboardType(.numberPad)
             } footer: {
-                if let error = session.errorMessage {
+                if saveFailed, let error = session.errorMessage {
                     Text(error).foregroundStyle(Theme.dangerText)
                 } else if !isValid {
                     Text(L.t("اكتب الاسم ورقم بحريني من 8 أرقام", "Enter your name and an 8-digit Bahraini number"))
@@ -454,6 +463,7 @@ struct EditProfileView: View {
                                                                lastName: lastName.trimmingCharacters(in: .whitespaces),
                                                                phone: phone.filter(\.isNumber))
                         saving = false
+                        saveFailed = !done
                         if done { dismiss() }
                     }
                 }
@@ -536,111 +546,6 @@ struct MyBookingsView: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - Hobby log (F6)
-
-/// What the user has done: past bookings plus entries they add themselves.
-struct HobbyLogView: View {
-    @Environment(SessionViewModel.self) private var session
-    @State private var viewModel = HobbyLogViewModel()
-    @State private var showAdd = false
-
-    var body: some View {
-        List {
-            if let error = viewModel.errorMessage {
-                Text(error).foregroundStyle(Theme.dangerText)
-            }
-            Section(L.t("هواياتي", "My hobbies")) {
-                if viewModel.entries.isEmpty && !viewModel.isLoading {
-                    Text(L.t("سجّل أول هواية أو تجربة سويتها", "Add the first hobby or experience you did"))
-                        .foregroundStyle(Theme.muted)
-                }
-                ForEach(viewModel.entries) { entry in
-                    logRow(icon: entry.category.icon, title: entry.title, date: entry.date, note: entry.note)
-                        .swipeActions {
-                            Button(L.t("حذف", "Delete"), role: .destructive) {
-                                Task { await viewModel.delete(entry, uid: session.user?.id) }
-                            }
-                        }
-                }
-            }
-            if !session.completedBookings.isEmpty {
-                Section(L.t("من حجوزاتك", "From your bookings")) {
-                    ForEach(session.completedBookings) { booking in
-                        logRow(icon: "checkmark.seal", title: booking.itemTitle, date: booking.date, note: "")
-                    }
-                }
-            }
-        }
-        .font(.app(15))
-        .navigationTitle(L.t("سجل الهوايات", "Hobby log"))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(L.t("إضافة", "Add"), systemImage: "plus") { showAdd = true }
-            }
-        }
-        .sheet(isPresented: $showAdd) { AddHobbySheet(viewModel: viewModel) }
-        .task { await viewModel.load(uid: session.user?.id) }
-    }
-
-    /// One line in the hobby log.
-    private func logRow(icon: String, title: String, date: Date, note: String) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.app(15, .semibold))
-                Text(Fmt.fullDay(date)).font(.app(12)).foregroundStyle(Theme.muted)
-                if !note.isEmpty { Text(note).font(.app(13)) }
-            }
-        } icon: {
-            Image(systemName: icon).foregroundStyle(Theme.tealText)
-        }
-    }
-}
-
-/// Form for one hobby log entry.
-struct AddHobbySheet: View {
-    let viewModel: HobbyLogViewModel
-    @Environment(SessionViewModel.self) private var session
-    @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var category: ItemCategory = .activities
-    @State private var date = Date()
-    @State private var note = ""
-    @State private var saving = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField(L.t("شنو سويت؟", "What did you do?"), text: $title)
-                Picker(L.t("القسم", "Category"), selection: $category) {
-                    ForEach(ItemCategory.allCases) { Text($0.title).tag($0) }
-                }
-                DatePicker(L.t("التاريخ", "Date"), selection: $date, in: ...Date(), displayedComponents: .date)
-                TextField(L.t("ملاحظات", "Notes"), text: $note, axis: .vertical).lineLimit(3...6)
-                if let error = viewModel.errorMessage { Text(error).foregroundStyle(Theme.dangerText) }
-            }
-            .font(.app(15))
-            .navigationTitle(L.t("أضف للسجل", "Add to log"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L.t("حفظ", "Save")) {
-                        Task {
-                            saving = true
-                            let done = await viewModel.add(title: title, category: category, date: date, note: note, uid: session.user?.id)
-                            saving = false
-                            if done { dismiss() }
-                        }
-                    }
-                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || saving)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationBackground(Color(uiColor: .systemGroupedBackground))
     }
 }
 
