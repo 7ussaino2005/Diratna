@@ -431,7 +431,8 @@ struct EditProfileView: View {
     @State private var lastName = ""
     @State private var phone = ""
     @State private var saving = false
-    @State private var saveFailed = false
+    /// Why the name or phone was not saved. A copy, so a photo error is never shown here as well.
+    @State private var saveProblem: String?
 
     private var isValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -447,8 +448,8 @@ struct EditProfileView: View {
                 TextField(L.t("اسم العائلة", "Last name"), text: $lastName)
                 TextField(L.t("رقم الجوال", "Mobile"), text: $phone).keyboardType(.numberPad)
             } footer: {
-                if saveFailed, let error = session.errorMessage {
-                    Text(error).foregroundStyle(Theme.dangerText)
+                if let saveProblem {
+                    Text(saveProblem).foregroundStyle(Theme.dangerText)
                 } else if !isValid {
                     Text(L.t("اكتب الاسم ورقم بحريني من 8 أرقام", "Enter your name and an 8-digit Bahraini number"))
                 }
@@ -469,7 +470,7 @@ struct EditProfileView: View {
                                                                lastName: lastName.trimmingCharacters(in: .whitespaces),
                                                                phone: phone.filter(\.isNumber))
                         saving = false
-                        saveFailed = !done
+                        saveProblem = done ? nil : session.errorMessage
                         if done { dismiss() }
                     }
                 }

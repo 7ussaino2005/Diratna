@@ -14,10 +14,15 @@ final class HobbyLogViewModel {
     var errorMessage: String?
     /// Short confirmation after a save, e.g. "+5 points". Cleared when the log opens or closes.
     var notice: String?
-    /// True after Firestore refused the points although today's limit was not reached (for example
-    /// the updated security rules are not deployed yet). Until the app restarts, entries are saved
-    /// without points and the screens stop promising "+5".
+    /// True after Firestore refused the points although today's limit was not reached and the daily
+    /// counter was right, for example because the updated security rules are not deployed yet.
+    /// From then on entries are saved without points and the screens stop promising "+5". It is
+    /// off again when the profile screen is built again (log in, language switch, app restart).
     var pointsPaused = false
+    /// False until the entries were loaded once. Before that an empty list only means "not known yet".
+    private(set) var hasLoaded = false
+    /// True when the last try to load the entries failed.
+    private(set) var loadFailed = false
 
     private let store = FirestoreService.shared
 
@@ -30,8 +35,11 @@ final class HobbyLogViewModel {
         defer { isLoading = false }
         do {
             entries = try await store.fetchHobbies(uid: uid)
+            hasLoaded = true
+            loadFailed = false
             errorMessage = nil
         } catch {
+            loadFailed = true
             errorMessage = error.localizedDescription
         }
     }
@@ -54,21 +62,28 @@ final class HobbyLogViewModel {
         L.t("انحفظ بدون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
     }
 
+    /// Said when an entry was saved but its points were not.
+    private static var noPointsNotice: String {
+        L.t("انحفظ النشاط، بس ما قدرنا نضيف النقاط الحين", "Saved, but the points couldn't be added right now")
+    }
+
     // MARK: Adding and deleting
 
     /// Saves `item` as a new entry and returns it, or nil if it failed.
     ///
     /// The points are written together with the entry (see `FirestoreService.addHobby`). If Firestore
-    /// refuses the points, because today's three were already used on another device or the rules
-    /// are not deployed yet, the entry is saved again without points, so the activity is never lost.
+    /// refuses the points, the entry is saved again without points, so the activity is never lost.
     @discardableResult
     func add(item: Item, date: Date, note: String, session: SessionViewModel) async -> HobbyEntry? {
+        // The daily counter is sent with the points, and the rules refuse an old one. Another phone
+        // may have logged an activity today, so read the profile again before counting.
+        if !pointsPaused { await session.refreshUser() }
         guard let user = session.user else { return nil }
-        var entry = HobbyEntry(id: UUID().uuidString, title: item.title, category: item.category,
+        var entry = HobbyEntry(id: UUID().uuidString, title: HobbyEntry.clip(item.title, to: 200), category: item.category,
                                date: min(date, Date()), note: HobbyEntry.clip(note, to: 500))
         entry.itemId = item.id
-        entry.points = pointsForNextEntry(user)
         let paidToday = Self.paidToday(user)
+        entry.points = pointsForNextEntry(user)
         errorMessage = nil
         do {
             try await store.addHobby(entry, uid: user.id, countToday: paidToday + 1)
@@ -79,23 +94,28 @@ final class HobbyLogViewModel {
                 notice = L.t("انحفظ، وأخذت \(entry.points) نقاط", "Saved, you earned \(entry.points) points")
             } else if !user.canAct {
                 notice = Self.restrictedNotice
-            } else {
+            } else if paidToday >= HobbyEntry.paidEntriesPerDay {
                 notice = L.t("انحفظ. نقاط اليوم خلصت (3 نشاطات في اليوم)", "Saved. Today's points are used up (3 activities a day)")
+            } else {
+                notice = Self.noPointsNotice // neither a restriction nor the daily limit: the points are paused
             }
-        } catch where entry.points > 0 {
-            // The points were refused: today's three were used on another device, the account was
-            // restricted a moment ago (F10), or the rules are not deployed yet. Reload the profile so
-            // the counters are right, then keep the activity without points.
+        } catch let refusal where entry.points > 0 {
+            // The points were refused. Reload the profile so the counters are right, then keep the
+            // activity without points.
             await session.refreshUser()
+            // F10: the account was restricted a moment ago. That alone explains the refusal.
             let restricted = session.user?.canAct == false
-            if !restricted, let fresh = session.user, Self.paidToday(fresh) < HobbyEntry.paidEntriesPerDay {
-                pointsPaused = true // neither the limit nor a restriction is the reason, so stop promising points
-            }
+            // Stop promising points only when the rules refused them although the account may earn
+            // and the counter that was sent is still the saved one. Then it is not a one-time problem
+            // (another phone logging at the same moment, a lost connection): the updated rules are
+            // not deployed yet.
+            let counterWasRight = session.user.map { Self.paidToday($0) == paidToday } ?? false
+            let rulesRefusePoints = FirestoreService.isPermissionDenied(refusal) && counterWasRight && !restricted
             entry.points = 0
             do {
-                try await store.addHobby(entry, uid: user.id, countToday: paidToday)
-                notice = restricted ? Self.restrictedNotice
-                    : L.t("انحفظ النشاط، بس ما قدرنا نضيف النقاط الحين", "Saved, but the points couldn't be added right now")
+                try await store.addHobby(entry, uid: user.id)
+                if rulesRefusePoints { pointsPaused = true } // only now: the entry itself was accepted
+                notice = restricted ? Self.restrictedNotice : Self.noPointsNotice
             } catch {
                 errorMessage = error.localizedDescription
                 return nil
@@ -165,7 +185,7 @@ final class HobbyLogViewModel {
 
     /// Entries grouped by month, newest month first.
     var months: [(month: Date, entries: [HobbyEntry])] {
-        let calendar = Calendar.current
+        let calendar = Calendar(identifier: .gregorian) // like the month headers, also when the phone uses another calendar
         let groups = Dictionary(grouping: entries) { entry in
             calendar.date(from: calendar.dateComponents([.year, .month], from: entry.date)) ?? entry.date
         }

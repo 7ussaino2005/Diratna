@@ -180,24 +180,41 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         // F10: a banned account cannot change its log. (A restricted one can, without points.)
         allow delete: if isOwner(uid) && !banned(myAccount());
-        // A new entry shows points only when the profile earns the same +5 in the same batch.
+        // A new entry shows points only when the profile earns the same +5 in the same batch,
+        // and only for an activity that is in the catalogue (the app offers no other).
         allow create: if isOwner(uid) && !banned(myAccount()) && validEntry()
-          && (entryPoints() == 0 || (entryPoints() == 5 && earnedNow(entryId)));
+          && (entryPoints() == 0 || (entryPoints() == 5 && earnedNow(entryId) && fromCatalogue()));
         // Later edits (the favourite mark and opinion) never change the points of an entry.
-        allow update: if isOwner(uid) && !banned(myAccount()) && validEntry()
+        allow update: if isOwner(uid) && !banned(myAccount()) && validEdit()
           && entryPoints() == resource.data.get('points', 0);
 
         function entryPoints() { return request.resource.data.get('points', 0); }
         function validEntry() {
-          return request.resource.data.title is string
-            && request.resource.data.title.size() > 0
-            && request.resource.data.title.size() <= 200
-            && request.resource.data.get('note', '').size() <= 500
-            && request.resource.data.get('favouriteNote', '').size() <= 300;
+          return fits('title', 1, 200) && fits('note', 0, 500) && fits('favouriteNote', 0, 300);
+        }
+        // An edit may keep the title and the note as they were saved, also when an older version
+        // of the app saved them longer than today's limits. Only a changed text is measured again.
+        function validEdit() {
+          return (same('title') || fits('title', 1, 200))
+            && (same('note') || fits('note', 0, 500))
+            && fits('favouriteNote', 0, 300);
+        }
+        function fits(field, least, most) {
+          let text = request.resource.data.get(field, '');
+          return text is string && text.size() >= least && text.size() <= most;
+        }
+        function same(field) {
+          return request.resource.data.get(field, '') == resource.data.get(field, '');
         }
         function earnedNow(entryId) {
           return getAfter(userPath(uid)).data.get('lastHobbyId', '') == entryId
             && get(userPath(uid)).data.get('lastHobbyId', '') != entryId;
+        }
+        // The entry names an activity of the catalogue. (No "/" in the id, so the path stays an item.)
+        function fromCatalogue() {
+          let itemId = request.resource.data.get('itemId', '');
+          return itemId is string && itemId.size() > 0 && !itemId.matches('.*/.*')
+            && exists(itemPath(itemId));
         }
       }
     }

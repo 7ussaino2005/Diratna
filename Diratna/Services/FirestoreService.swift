@@ -50,18 +50,6 @@ final class FirestoreService {
         try await batch.commit()
     }
 
-    /// Makes `entry` the favourite experience and clears the previous favourite, in one batch.
-    /// Pass `entry` with `isFavourite` already set (true to choose it, false to remove it).
-    func setFavourite(_ entry: HobbyEntry, previousId: String?, uid: String) async throws {
-        let hobbies = db.collection("users").document(uid).collection("hobbies")
-        let batch = db.batch()
-        if let previousId, previousId != entry.id {
-            batch.updateData(["isFavourite": false, "favouriteNote": ""], forDocument: hobbies.document(previousId))
-        }
-        batch.setData(entry.data, forDocument: hobbies.document(entry.id))
-        try await batch.commit()
-    }
-
     /// Removes fields from the profile, for example the profile photo.
     func clearUserFields(uid: String, _ names: [String]) async throws {
         var changes: [String: Any] = [:]
@@ -105,12 +93,6 @@ final class FirestoreService {
     }
 
     // MARK: Accounts and access (admin, F10)
-
-    /// True when Firestore refused a read or write because of the security rules.
-    nonisolated static func isPermissionDenied(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        return nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.permissionDenied.rawValue
-    }
 
     /// Loads every profile, sorted by name. The rules allow this for admins only.
     func fetchUsers() async throws -> [AppUser] {
@@ -163,10 +145,12 @@ final class FirestoreService {
     /// Adds one hobby entry. When the entry earned points, the profile's points and its daily
     /// counter (`hobbyDay`, `hobbyCount`) change in the same batch; firestore.rules (`earnsFromHobby`)
     /// accept the points only together with the new entry and only three times a day.
-    func addHobby(_ entry: HobbyEntry, uid: String, countToday: Int) async throws {
+    /// `countToday` is how many entries earned points today, this one included. An entry without
+    /// points is written alone and needs no counter.
+    func addHobby(_ entry: HobbyEntry, uid: String, countToday: Int? = nil) async throws {
         let userRef = db.collection("users").document(uid)
         let entryRef = userRef.collection("hobbies").document(entry.id)
-        guard entry.points > 0 else {
+        guard entry.points > 0, let countToday else {
             try await entryRef.setData(entry.data)
             return
         }
@@ -181,6 +165,18 @@ final class FirestoreService {
     /// Deletes one hobby entry.
     func deleteHobby(id: String, uid: String) async throws {
         try await db.collection("users").document(uid).collection("hobbies").document(id).delete()
+    }
+
+    /// Makes `entry` the favourite experience and clears the previous favourite, in one batch.
+    /// Pass `entry` with `isFavourite` already set (true to choose it, false to remove it).
+    func setFavourite(_ entry: HobbyEntry, previousId: String?, uid: String) async throws {
+        let hobbies = db.collection("users").document(uid).collection("hobbies")
+        let batch = db.batch()
+        if let previousId, previousId != entry.id {
+            batch.updateData(["isFavourite": false, "favouriteNote": ""], forDocument: hobbies.document(previousId))
+        }
+        batch.setData(entry.data, forDocument: hobbies.document(entry.id))
+        try await batch.commit()
     }
 
     // MARK: Items
@@ -330,6 +326,12 @@ final class FirestoreService {
     }
 
     // MARK: Helper
+
+    /// True when Firestore refused a read or write because of the security rules.
+    nonisolated static func isPermissionDenied(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.permissionDenied.rawValue
+    }
 
     /// Runs a Firestore transaction and lets us use normal Swift `throw` inside it.
     private nonisolated func transaction(_ work: @escaping @Sendable (Transaction) throws -> Void) async throws {

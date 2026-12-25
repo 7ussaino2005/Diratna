@@ -38,7 +38,9 @@ struct ProfilePhotoSection: View {
     @State private var picked: PhotosPickerItem?
     @State private var showCamera = false
     @State private var uploading = false
-    @State private var failed = false
+    /// What went wrong with the photo, shown under the rows. It is kept here, so an error from
+    /// another part of "Edit profile" (the name or the phone) is never shown as a photo error.
+    @State private var problem: String?
 
     private var canUpload: Bool { CloudinaryService.isConfigured }
     /// The camera row is hidden on a device that has no camera (an older Simulator, for example).
@@ -76,7 +78,7 @@ struct ProfilePhotoSection: View {
             }
             if session.user?.photoURL != nil {
                 Button(role: .destructive) {
-                    Task { failed = !(await session.removePhoto()) }
+                    Task { problem = await session.removePhoto() ? nil : session.errorMessage }
                 } label: { Label(L.t("احذف الصورة", "Remove photo"), systemImage: "trash") }
                     .disabled(uploading)
             }
@@ -86,29 +88,36 @@ struct ProfilePhotoSection: View {
             if !canUpload {
                 // The team adds the Cloudinary cloud name and preset in CloudinaryService.swift.
                 Text(L.t("رفع الصور بيتوفر قريب", "Photo upload is coming soon"))
-            } else if failed, let error = session.errorMessage {
-                Text(error).foregroundStyle(Theme.dangerText)
+            } else if let problem {
+                Text(problem).foregroundStyle(Theme.dangerText)
             } else {
                 Text(L.t("صورتك تطلع في بروفايلك", "Your photo is shown on your profile"))
             }
         }
         .onChange(of: picked) { _, item in
-            guard item != nil else { return }
-            Task { await upload(await PhotoLoader.jpeg(item, maxSide: 600)) }
+            guard let item else { return }
+            Task { await upload { await PhotoLoader.jpeg(item, maxSide: 600) } }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { image in Task { await upload(await PhotoLoader.jpeg(image, maxSide: 600)) } }
+            CameraPicker { image in Task { await upload { await PhotoLoader.jpeg(image, maxSide: 600) } } }
                 .ignoresSafeArea()
         }
     }
 
-    /// Uploads the JPEG and saves it on the profile. The footer shows the error if it fails.
-    private func upload(_ jpeg: Data?) async {
-        guard let jpeg else { return }
+    /// Makes the photo small, uploads it and saves it on the profile. The rows are switched off
+    /// from the first step, and the footer says what went wrong.
+    private func upload(_ makeJPEG: () async -> Data?) async {
         uploading = true
-        failed = !(await session.updatePhoto(jpeg))
-        uploading = false
-        picked = nil
+        problem = nil
+        defer {
+            uploading = false
+            picked = nil // so the same photo can be picked again
+        }
+        guard let jpeg = await makeJPEG() else {
+            problem = L.t("ما قدرنا نفتح هالصورة. جرّب صورة ثانية.", "This photo couldn't be opened. Try another one.")
+            return
+        }
+        if !(await session.updatePhoto(jpeg)) { problem = session.errorMessage }
     }
 }
 
