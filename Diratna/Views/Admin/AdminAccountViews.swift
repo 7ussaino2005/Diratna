@@ -29,7 +29,7 @@ struct AdminAccountsView: View {
             }
         }
         .searchable(text: $viewModel.search, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: L.t("ابحث بالاسم أو اسم المستخدم", "Search by name or username"))
+                    prompt: L.t("ابحث بالاسم أو الإيميل", "Search by name or email"))
         .font(.app(15))
         .navigationTitle(L.t("الحسابات", "Accounts"))
         .task { await viewModel.load() }
@@ -73,7 +73,7 @@ struct AdminAccountsView: View {
     }
 }
 
-/// One account in the list: photo, name, username, type and status.
+/// One account in the list: photo, name, email, type and status.
 private struct AccountRow: View {
     let account: AppUser
     let isMe: Bool
@@ -87,7 +87,7 @@ private struct AccountRow: View {
                 Text(isMe ? L.line(account.fullName, L.t("أنت", "You")) : account.fullName)
                     .font(.app(15, .semibold))
                     .lineLimit(1)
-                Text(L.line(L.code("@" + account.username), account.type.title))
+                Text(L.line(L.code(account.email), account.type.title))
                     .font(.app(12)).foregroundStyle(Theme.muted)
                     .lineLimit(2)
             }
@@ -124,7 +124,7 @@ struct AdminAccountDetailView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(account.fullName).font(.app(19, .bold))
-                            Text(L.code("@" + account.username)).font(.app(13)).foregroundStyle(Theme.muted)
+                            Text(L.code(account.email)).font(.app(13)).foregroundStyle(Theme.muted)
                             AccessPill(status: account.status)
                         }
                     }
@@ -133,14 +133,15 @@ struct AdminAccountDetailView: View {
                 Section(L.t("البيانات", "Details")) {
                     LabeledContent(L.t("نوع الحساب", "Account type"), value: account.type.title)
                     LabeledContent(L.t("الإيميل", "Email"), value: account.email)
-                    if !account.phone.isEmpty { LabeledContent(L.t("الهاتف", "Phone"), value: L.code(account.phone)) }
+                    if !account.details.summary.isEmpty { LabeledContent(L.t("عن الحساب", "About"), value: account.details.summary) }
+                    if !account.details.registration.isEmpty { LabeledContent(L.t("السجل التجاري", "CR number"), value: L.code(account.details.registration)) }
                     LabeledContent(L.t("النقاط", "Points"), value: "\(account.points)")
                 }
                 Section {
                     Label(account.status.detail, systemImage: account.status.icon)
                         .foregroundStyle(account.status.color)
                     if account.status != .active {
-                        AccessFacts(access: account.access, setBy: viewModel.username(ofAdmin: account.access.changedBy))
+                        AccessFacts(access: account.access, setBy: viewModel.name(ofAdmin: account.access.changedBy))
                     } else if account.access.status == .restricted {
                         // The end date passed, so the account is active again without an admin.
                         Text(L.t("انتهت مدة التقييد، والحساب رجع نشط.", "The restriction ended by itself. The account is active again."))
@@ -230,7 +231,7 @@ struct AccessSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(L.line(account.fullName, L.code("@" + account.username))).font(.app(14, .semibold))
+                    Text(L.line(account.fullName, L.code(account.email))).font(.app(14, .semibold))
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L.t("هالحساب ما راح يقدر على:", "This account will lose:"))

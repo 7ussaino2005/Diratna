@@ -36,23 +36,22 @@ final class AccountsViewModel {
     /// How many accounts have this status right now.
     func count(_ status: AccountStatus) -> Int { accounts.filter { $0.status == status }.count }
 
-    /// The accounts that match the filter and the search text (name, username or email).
+    /// The accounts that match the filter and the search text (name, business or community name, or email).
     var shown: [AppUser] {
-        var text = search.trimmingCharacters(in: .whitespaces).lowercased()
-        if text.hasPrefix("@") { text.removeFirst() } // the rows show "@username", so people type it that way
+        let text = search.trimmingCharacters(in: .whitespaces).lowercased()
         return accounts.filter { account in
             if let filter, account.status != filter { return false }
             if text.isEmpty { return true }
             return account.fullName.lowercased().contains(text)
-                || account.username.contains(text)
+                || account.details.name.lowercased().contains(text)
                 || account.email.lowercased().contains(text)
         }
     }
 
     func account(id: String) -> AppUser? { accounts.first { $0.id == id } }
 
-    /// The username of the admin who set a status, for "Set by".
-    func username(ofAdmin uid: String?) -> String? { accounts.first { $0.id == uid }?.username }
+    /// The name of the admin who set a status, for "Set by".
+    func name(ofAdmin uid: String?) -> String? { accounts.first { $0.id == uid }?.fullName }
 
     /// Admin accounts cannot be restricted, and nobody changes their own access.
     /// Keep equal to `setsAccess()` in firestore.rules.

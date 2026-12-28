@@ -182,6 +182,7 @@ struct SubmitRequestView: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(form.confirmedHonest ? L.t("مؤكد", "Checked") : L.t("غير مؤكد", "Not checked"))
+            TermsNote(L.t("إرسال الطلب يخضع لشروط الإعلانات.", "Requests follow the listing terms."), topic: .listings)
         } header: {
             Text(L.t("التعهد", "Confirmation"))
         }

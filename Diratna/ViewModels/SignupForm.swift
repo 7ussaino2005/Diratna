@@ -10,9 +10,9 @@ final class SignupForm {
     var type: UserType = .explorer
     var firstName = ""
     var lastName = ""
-    var username = ""
     var email = ""
-    var phone = ""
+    /// The answers that depend on the account type.
+    var details = AccountDetails()
     var password = ""
     var confirmPassword = ""
     var acceptedTerms = false
@@ -21,7 +21,7 @@ final class SignupForm {
     var touched: Set<Field> = []
 
     /// The fields that are checked.
-    enum Field: Hashable { case firstName, lastName, username, email, phone, password, confirm, terms }
+    enum Field: CaseIterable, Hashable { case firstName, lastName, orgName, focus, area, email, password, confirm, terms }
 
     /// Password rules shown as a live checklist.
     struct Rule: Identifiable {
@@ -53,12 +53,6 @@ final class SignupForm {
         }
     }
 
-    /// A Bahraini mobile number has 8 digits and starts with 3 or 6.
-    static func isBahrainiMobile(_ phone: String) -> Bool {
-        let digits = phone.filter(\.isNumber)
-        return digits.count == 8 && (digits.hasPrefix("3") || digits.hasPrefix("6"))
-    }
-
     /// Returns the problem with a field, or nil when it is valid.
     func error(for field: Field) -> String? {
         switch field {
@@ -66,21 +60,19 @@ final class SignupForm {
             return firstName.trimmingCharacters(in: .whitespaces).count < 2 ? L.t("اكتب اسمك الأول", "Enter your first name") : nil
         case .lastName:
             return lastName.trimmingCharacters(in: .whitespaces).isEmpty ? L.t("اكتب اسم العائلة", "Enter your last name") : nil
-        case .username:
-            let u = username.lowercased()
-            if u.isEmpty { return L.t("اختار اسم مستخدم", "Choose a username") }
-            let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789_.")
-            if u.count < 3 || u.count > 20 || u.unicodeScalars.contains(where: { !allowed.contains($0) }) {
-                return L.t("من 3 إلى 20 حرف إنجليزي أو رقم أو _ أو . بس", "3–20 English letters, numbers, _ or . only")
-            }
-            return nil
+        case .orgName:
+            guard AccountDetails.nameTitle(for: type) != nil else { return nil } // Explorers have no such field
+            if details.name.trimmingCharacters(in: .whitespaces).count >= 2 { return nil }
+            return type == .host ? L.t("اكتب اسم المجموعة", "Enter your community name") : L.t("اكتب اسم المحل أو الجهة", "Enter your business name")
+        case .focus:
+            return AccountDetails.choices(for: type).contains { $0.id == details.focus } ? nil : L.t("اختار واحد", "Choose one")
+        case .area:
+            return Area.find(details.area) == nil ? L.t("اختار المنطقة", "Choose an area") : nil
         case .email:
             let pattern = #"^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$"#
             if email.isEmpty { return L.t("اكتب بريدك الإلكتروني", "Enter your email") }
             return email.range(of: pattern, options: .regularExpression) == nil
                 ? L.t("صيغة البريد غلط، مثال: name@mail.com", "Invalid email, e.g. name@mail.com") : nil
-        case .phone:
-            return Self.isBahrainiMobile(phone) ? nil : L.t("رقم بحريني من 8 أرقام يبدأ بـ 3 أو 6", "An 8-digit Bahraini number starting with 3 or 6")
         case .password:
             if password.isEmpty { return L.t("اكتب كلمة المرور", "Enter a password") }
             return strength < rules.count ? L.t("كلمة المرور ما تطابق الشروط", "Password doesn't meet the rules") : nil
@@ -95,12 +87,18 @@ final class SignupForm {
     /// Error to display under a field (only after the user touched it).
     func visibleError(_ field: Field) -> String? { touched.contains(field) ? error(for: field) : nil }
 
+    /// Providers and Hosts answer their questions before continuing with Apple or Google,
+    /// because those buttons create the account right away. Explorers can add theirs later.
+    var canUseSocial: Bool {
+        type == .explorer || [Field.orgName, .focus, .area].allSatisfy { error(for: $0) == nil }
+    }
+
     var isValid: Bool {
-        [Field.firstName, .lastName, .username, .email, .phone, .password, .confirm, .terms].allSatisfy { error(for: $0) == nil }
+        Field.allCases.allSatisfy { error(for: $0) == nil }
     }
 
     /// Shows every error, used when the user taps "Create account".
     func touchAll() {
-        touched = [.firstName, .lastName, .username, .email, .phone, .password, .confirm, .terms]
+        touched = Set(Field.allCases)
     }
 }

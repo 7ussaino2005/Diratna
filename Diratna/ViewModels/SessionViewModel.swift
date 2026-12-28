@@ -51,12 +51,12 @@ final class SessionViewModel {
 
     // MARK: Login / sign-up
 
-    /// Logs in with a username **or** an email.
+    /// Logs in with an email. Accounts made when the app still had usernames can also use theirs.
     func login(identifier: String, password: String) async {
         errorMessage = nil
         let id = identifier.trimmingCharacters(in: .whitespaces).lowercased()
         guard !id.isEmpty, !password.isEmpty else {
-            errorMessage = L.t("اكتب اسم المستخدم وكلمة المرور", "Enter your username and password")
+            errorMessage = L.t("اكتب البريد وكلمة المرور", "Enter your email and password")
             return
         }
         isBusy = true
@@ -65,8 +65,8 @@ final class SessionViewModel {
             var email = id
             if !id.contains("@") {
                 guard let found = try await store.email(forUsername: id) else {
-                    errorMessage = L.t("ما في حساب بهالاسم. تأكد منه أو سجّل حساب جديد",
-                                       "No account with that username. Check it or sign up")
+                    errorMessage = L.t("اكتب بريدك كامل، مثال: name@mail.com",
+                                       "Enter your full email, e.g. name@mail.com")
                     return
                 }
                 email = found
@@ -90,22 +90,17 @@ final class SessionViewModel {
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
-        let username = form.username.trimmingCharacters(in: .whitespaces).lowercased()
         let email = form.email.trimmingCharacters(in: .whitespaces).lowercased()
         do {
-            if try await store.isUsernameTaken(username) {
-                errorMessage = L.t("اسم المستخدم مأخوذ، جرّب غيره", "Username is taken, try another")
-                return false
-            }
             let uid = try await auth.signUp(email: email, password: form.password)
             var newUser = AppUser(id: uid,
                                   firstName: form.firstName.trimmingCharacters(in: .whitespaces),
                                   lastName: form.lastName.trimmingCharacters(in: .whitespaces),
-                                  username: username,
-                                  email: email,
-                                  phone: form.phone.filter(\.isNumber))
+                                  username: "",
+                                  email: email)
             newUser.type = form.type
             do {
+                newUser.username = try await freeUsername(prefix: "member", from: uid)
                 try await store.createUser(newUser)
             } catch {
                 await auth.deleteCurrentUser() // don't leave an account without a profile
@@ -113,6 +108,7 @@ final class SessionViewModel {
             }
             try? await auth.sendEmailVerification()
             user = newUser
+            await saveFirstDetails(form.details)
             phase = .verifyEmail
             watchAccount()
             return true
@@ -127,7 +123,8 @@ final class SessionViewModel {
     /// Signs in with an Apple ID. The first time, it also creates the Diratna profile.
     /// - Parameter type: the account type to use when the profile is new
     ///   (chosen on the sign-up screen; Explorer when the button is on the login screen).
-    func signInWithApple(_ outcome: Swift.Result<ASAuthorization, Error>, as type: UserType = .explorer) async {
+    func signInWithApple(_ outcome: Swift.Result<ASAuthorization, Error>, as type: UserType = .explorer,
+                         details: AccountDetails? = nil) async {
         errorMessage = nil
         let authorization: ASAuthorization
         switch outcome {
@@ -153,7 +150,7 @@ final class SessionViewModel {
             let result = try await AppleSignInService.shared.signIn(with: authorization)
             try await finishSocialSignIn(provider: "Apple", usernamePrefix: "apple",
                                          uid: result.uid, email: result.email,
-                                         firstName: result.firstName, lastName: result.lastName, as: type)
+                                         firstName: result.firstName, lastName: result.lastName, as: type, details: details)
         } catch {
             errorMessage = AuthService.message(for: error)
         }
@@ -161,7 +158,7 @@ final class SessionViewModel {
 
     /// Signs in with a Google account. The first time, it also creates the Diratna profile.
     /// - Parameter type: the account type to use when the profile is new (see `signInWithApple`).
-    func signInWithGoogle(as type: UserType = .explorer) async {
+    func signInWithGoogle(as type: UserType = .explorer, details: AccountDetails? = nil) async {
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
@@ -169,7 +166,7 @@ final class SessionViewModel {
             let result = try await GoogleSignInService.shared.signIn()
             try await finishSocialSignIn(provider: "Google", usernamePrefix: "google",
                                          uid: result.uid, email: result.email,
-                                         firstName: result.firstName, lastName: result.lastName, as: type)
+                                         firstName: result.firstName, lastName: result.lastName, as: type, details: details)
         } catch let error where GoogleSignInService.isCancellation(error) {
             return // closing Google's sheet is not a mistake, so show nothing
         } catch {
@@ -181,7 +178,8 @@ final class SessionViewModel {
     /// a returning user continues as usual, a new user gets a Diratna profile.
     private func finishSocialSignIn(provider: String, usernamePrefix: String,
                                     uid: String, email: String,
-                                    firstName: String, lastName: String, as type: UserType) async throws {
+                                    firstName: String, lastName: String, as type: UserType,
+                                    details: AccountDetails?) async throws {
         // Returning user: load the profile and continue as usual.
         if let existing = try await store.fetchUser(uid: uid) {
             user = existing
@@ -199,8 +197,7 @@ final class SessionViewModel {
                               firstName: firstName.isEmpty ? L.t("مستكشف", "Explorer") : firstName,
                               lastName: lastName,
                               username: username,
-                              email: email,
-                              phone: "")
+                              email: email)
         newUser.type = type == .admin ? .explorer : type // nobody becomes admin from sign-up
         do {
             try await store.createUser(newUser)
@@ -209,11 +206,27 @@ final class SessionViewModel {
             throw error
         }
         user = newUser
+        if let details { await saveFirstDetails(details) }
         phase = .onboarding // Apple and Google already verified the email, so go straight to interests
         watchAccount()
     }
 
-    /// Makes a username like `apple_3f9k2x1a` or `google_7hd2k9qa` that follows the username rules
+    /// Saves the sign-up answers of a new account. The account already exists, so a failure
+    /// does not undo it: the next screens say it, and "Edit profile" can save them again.
+    private func saveFirstDetails(_ details: AccountDetails) async {
+        guard let current = user else { return }
+        let clean = details.cleaned(for: current.type)
+        guard clean != AccountDetails() else { return }
+        do {
+            try await store.updateUser(uid: current.id, fields: ["details": clean.data])
+            user?.details = clean
+        } catch {
+            errorMessage = L.t("حسابك جاهز، بس ما انحفظت بعض بياناتك. تقدر تضيفها من تعديل البروفايل.",
+                               "Your account is ready, but some details were not saved. You can add them in Edit profile.")
+        }
+    }
+
+    /// Makes the hidden, unique id each account needs in the database, like `member_3f9k2x1a`. It follows the username rules
     /// (lowercase letters, digits, `_` and `.`, 3–20 characters) and is not taken yet.
     private func freeUsername(prefix: String, from uid: String) async throws -> String {
         let base = prefix + "_" + uid.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8)
@@ -318,15 +331,25 @@ final class SessionViewModel {
         }
     }
 
-    /// Saves the edited name and phone. Returns false if it failed.
-    func updateProfile(firstName: String, lastName: String, phone: String) async -> Bool {
+    /// Saves the edited name and account details. Returns false if something was not saved.
+    func updateProfile(firstName: String, lastName: String, details: AccountDetails) async -> Bool {
         guard let uid = user?.id else { return false }
         errorMessage = nil
         do {
-            try await store.updateUser(uid: uid, fields: ["firstName": firstName, "lastName": lastName, "phone": phone])
+            try await store.updateUser(uid: uid, fields: ["firstName": firstName, "lastName": lastName])
             user?.firstName = firstName
             user?.lastName = lastName
-            user?.phone = phone
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+        // Saved on its own, so the name is kept even if the database refuses the details.
+        guard let current = user else { return false }
+        let clean = details.cleaned(for: current.type)
+        guard clean != current.details else { return true }
+        do {
+            try await store.updateUser(uid: uid, fields: ["details": clean.data])
+            user?.details = clean
             return true
         } catch {
             errorMessage = error.localizedDescription

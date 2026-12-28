@@ -101,8 +101,19 @@ service cloud.firestore {
       // Sprint 4 (F7): the profile photo is a plain profile field, and only a Cloudinary address is accepted.
       function editsProfile() {
         let photo = request.resource.data.get('photoURL', '');
-        return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved', 'photoURL'])
-          && (photo == '' || onCloudinary(photo));
+        return changed().hasOnly(['firstName', 'lastName', 'interests', 'saved', 'photoURL', 'details'])
+          && (photo == '' || onCloudinary(photo))
+          && (!changed().hasAny(['details']) || validDetails(request.resource.data.get('details', {})));
+      }
+
+      // The answers each account type gives at sign-up (AccountDetails.swift): four short texts.
+      function validDetails(d) {
+        return d is map
+          && d.keys().hasOnly(['area', 'name', 'focus', 'registration'])
+          && d.get('area', '') is string && d.get('area', '').size() <= 40
+          && d.get('name', '') is string && d.get('name', '').size() <= 120
+          && d.get('focus', '') is string && d.get('focus', '').size() <= 20
+          && d.get('registration', '') is string && d.get('registration', '').matches('^[0-9-]{0,15}$');
       }
 
       // Today in Bahrain (UTC+3, no daylight saving) as "2026-12-25", from the server clock.

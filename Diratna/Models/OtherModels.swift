@@ -10,7 +10,7 @@ struct AppUser: Identifiable, Hashable {
     var lastName: String
     var username: String
     var email: String
-    var phone: String
+    var details = AccountDetails() // what this account type was asked at sign-up
     var type: UserType = .explorer // saved as "role"
     var points: Int = 0
     var interests: [String] = []
@@ -33,9 +33,9 @@ struct AppUser: Identifiable, Hashable {
     var canAct: Bool { status == .active }
 
     /// Creates the value in the app.
-    init(id: String, firstName: String, lastName: String, username: String, email: String, phone: String) {
+    init(id: String, firstName: String, lastName: String, username: String, email: String) {
         self.id = id; self.firstName = firstName; self.lastName = lastName
-        self.username = username; self.email = email; self.phone = phone
+        self.username = username; self.email = email
     }
 
     /// Builds the value from a Firestore document. Returns nil if a required field is missing.
@@ -45,8 +45,8 @@ struct AppUser: Identifiable, Hashable {
                   firstName: d["firstName"] as? String ?? "",
                   lastName: d["lastName"] as? String ?? "",
                   username: username,
-                  email: d["email"] as? String ?? "",
-                  phone: d["phone"] as? String ?? "")
+                  email: d["email"] as? String ?? "")
+        details = AccountDetails(data: d["details"] as? [String: Any])
         type = UserType(rawValue: d["role"] as? String ?? "") ?? .explorer
         points = d["points"] as? Int ?? 0
         interests = d["interests"] as? [String] ?? []
@@ -63,11 +63,12 @@ struct AppUser: Identifiable, Hashable {
         access.changedBy = d["statusBy"] as? String
     }
 
-    /// The fields saved when the account is created: exactly the ten keys firestore.rules allow.
+    /// The fields saved when the account is created: only keys that firestore.rules allow.
+    /// `details` is saved right after, by its own update.
     /// The Sprint 4 fields (photo, hobby counter) are written later, each by its own update.
     var data: [String: Any] {
         ["firstName": firstName, "lastName": lastName, "username": username, "email": email,
-         "phone": phone, "role": type.rawValue, "points": points, "interests": interests,
+         "role": type.rawValue, "points": points, "interests": interests,
          "saved": saved, "rewards": rewards]
     }
 }

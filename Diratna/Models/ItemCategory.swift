@@ -71,11 +71,11 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     /// Cover photo of the category card.
     var photo: String {
         switch self {
-        case .events: "wonder_festival"
-        case .activities: "bahrain_fort_hero"
-        case .courses: "cake_decorating"
+        case .events: "food_festival"
+        case .activities: "horse_riding_detail"
+        case .courses: "kids_pottery"
         case .openings: "fereej_cafe"
-        case .gatherings: "beach_group_meetup"
+        case .gatherings: "elders_meetup"
         }
     }
 

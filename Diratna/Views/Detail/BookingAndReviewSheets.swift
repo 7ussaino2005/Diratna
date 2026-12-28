@@ -40,6 +40,8 @@ struct BookingSheet: View {
                 step(3, L.t("كم شخص؟", "How many people?"), icon: "person.2") { peoplePicker }
                 step(4, L.t("طريقة الدفع", "How you'll pay"), icon: "creditcard") { paymentPicker }
                 receipt
+                TermsNote(L.t("بتأكيد الحجز توافق على الشروط.", "By confirming you accept the terms."),
+                          topic: item.category == .gatherings ? .meetups : .booking)
             }
             .padding(16)
         }
@@ -494,6 +496,7 @@ struct WriteReviewSheet: View {
                 VStack(spacing: 18) {
                     starsCard
                     commentCard
+                    TermsNote(L.t("بنشر رأيك توافق على شروط التعليقات.", "By posting you accept the review terms."), topic: .reviews)
                 }
                 .padding(16)
             }

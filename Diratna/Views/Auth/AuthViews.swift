@@ -105,7 +105,7 @@ struct AuthFlowView: View {
 
 // MARK: - Login
 
-/// Log in with a username or an email (F1).
+/// Log in with an email and a password (F1).
 struct LoginView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var identifier = ""
@@ -113,57 +113,66 @@ struct LoginView: View {
     @State private var showForgot = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                HStack { Spacer(); LanguageSwitch() }
-                Image("Logo")
-                    .resizable().scaledToFit()
-                    .frame(width: 130)
-                    .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
-                    .padding(.top, 10)
-                Text(L.t("أهلاً فيك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
-                Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",
-                         "Log in to explore events, places and experiences in Bahrain"))
-                    .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-
-                AuthField(title: L.t("اسم المستخدم أو البريد الإلكتروني", "Username or email"), icon: "person",
-                          text: $identifier,
-                          keyboard: .emailAddress, contentType: .username, ltr: true)
-                AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $password, secure: true,
-                          error: session.errorMessage, contentType: .password, ltr: true)
-
-                HStack {
-                    Spacer()
-                    Button { showForgot = true } label: {
-                        Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).frame(minHeight: 44)
-                    }
-                    .font(.app(13, .semibold))
-                }
-
-                Button {
-                    Task { await session.login(identifier: identifier, password: password) }
-                } label: {
-                    if session.isBusy { ProgressView().tint(.white) } else { Text(L.t("تسجيل الدخول", "Log in")) }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(session.isBusy)
-
-                SocialSignInButtons()
-
-                HStack(spacing: 4) {
-                    Text(L.t("ما عندك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
-                    NavigationLink(L.t("سجّل الحين", "Sign up"), value: "signup").fontWeight(.semibold)
-                }
-                .font(.app(14))
-                .padding(.top, 8)
-            }
-            .padding(24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+        // No scrolling when the page fits the screen. It scrolls only when it cannot fit
+        // (a small phone, large text, or the keyboard is open).
+        ViewThatFits(in: .vertical) {
+            form
+            ScrollView { form }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { WavesBackground() }
         .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]).appLayoutDirection() }
         .onAppear { session.errorMessage = nil }
+    }
+
+    private var form: some View {
+        VStack(spacing: 10) {
+            HStack { Spacer(); LanguageSwitch() }
+            Image("Logo")
+                .resizable().scaledToFit()
+                .frame(width: 105)
+                .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
+            Text(L.t("أهلاً فيك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
+            Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",
+                     "Log in to explore events, places and experiences in Bahrain"))
+                .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+
+            AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope",
+                      text: $identifier,
+                      keyboard: .emailAddress, contentType: .username, ltr: true)
+            AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $password, secure: true,
+                      error: session.errorMessage, contentType: .password, ltr: true)
+
+            HStack {
+                Spacer()
+                Button { showForgot = true } label: {
+                    Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).frame(minHeight: 44)
+                }
+                .font(.app(13, .semibold))
+            }
+
+            Button {
+                Task { await session.login(identifier: identifier, password: password) }
+            } label: {
+                if session.isBusy { ProgressView().tint(.white) } else { Text(L.t("تسجيل الدخول", "Log in")) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(session.isBusy)
+
+            SocialSignInButtons()
+
+            HStack(spacing: 4) {
+                Text(L.t("ما عندك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
+                NavigationLink(L.t("سجّل الحين", "Sign up"), value: "signup").fontWeight(.semibold)
+            }
+            .font(.app(14))
+            .padding(.top, 8)
+            TermsNote(L.t("باستخدامك ديرتنا توافق على الشروط.", "By using Diratna you accept the terms."), topic: .account)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -200,6 +209,7 @@ struct ForgotPasswordSheet: View {
 struct SignupView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var form = SignupForm()
+    @State private var showTerms = false
 
     var body: some View {
         ScrollView {
@@ -210,6 +220,12 @@ struct SignupView: View {
                     .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
 
                 UserTypePicker(selection: $form.type)
+                    .onChange(of: form.type) {
+                        // The new type has other questions, so start them without old answers or errors.
+                        form.details.focus = ""
+                        form.details.name = ""
+                        form.touched.subtract([.orgName, .focus, .area])
+                    }
 
                 HStack(alignment: .top, spacing: 10) {
                     AuthField(title: L.t("الاسم الأول", "First name"), icon: "person", text: $form.firstName,
@@ -217,15 +233,12 @@ struct SignupView: View {
                     AuthField(title: L.t("اسم العائلة", "Last name"), icon: "person", text: $form.lastName,
                               error: form.visibleError(.lastName), contentType: .familyName) { form.touched.insert(.lastName) }
                 }
-                AuthField(title: L.t("اسم المستخدم", "Username"), icon: "at", text: $form.username,
-                          error: form.visibleError(.username), contentType: .username, ltr: true) { form.touched.insert(.username) }
-                    .onChange(of: form.username) { _, new in form.username = new.lowercased().replacingOccurrences(of: " ", with: "") }
-                Text(L.t("حروف إنجليزية صغيرة وأرقام و _ و . بس، من 3 إلى 20", "Lowercase letters, numbers, _ and . only, 3–20 characters"))
-                    .font(.app(11)).foregroundStyle(Theme.muted)
                 AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $form.email,
                           error: form.visibleError(.email), keyboard: .emailAddress, contentType: .emailAddress, ltr: true) { form.touched.insert(.email) }
-                AuthField(title: L.t("رقم الجوال (+973)", "Mobile (+973)"), icon: "phone", text: $form.phone,
-                          error: form.visibleError(.phone), keyboard: .numberPad, contentType: .telephoneNumber, ltr: true) { form.touched.insert(.phone) }
+                AccountDetailsFields(type: form.type, details: $form.details,
+                                     nameError: form.visibleError(.orgName),
+                                     areaError: form.visibleError(.area),
+                                     focusError: form.visibleError(.focus)) { form.touched.insert(.orgName) }
                 AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $form.password, secure: true,
                           error: form.visibleError(.password), contentType: .newPassword, ltr: true) { form.touched.insert(.password) }
 
@@ -237,9 +250,12 @@ struct SignupView: View {
                 Toggle(isOn: $form.acceptedTerms) {
                     Text(L.t("أوافق على الشروط والأحكام", "I agree to the terms and conditions")).font(.app(13))
                 }
-                NavigationLink(L.t("اقرأ الشروط", "Read the terms")) { InfoPageView(kind: .terms) }
-                    .font(.app(13, .semibold))
-                    .frame(minHeight: 44)
+                Button { showTerms = true } label: {
+                    Label(L.t("اقرأ الشروط", "Read the terms"), systemImage: "doc.text")
+                        .font(.app(13, .semibold))
+                        .frame(minHeight: 44)
+                }
+                .sheet(isPresented: $showTerms) { TermsSheet(focus: form.type == .explorer ? .account : .listings) }
                 if let e = form.visibleError(.terms) {
                     Text(e).font(.app(12)).foregroundStyle(Theme.dangerText)
                 }
@@ -259,7 +275,16 @@ struct SignupView: View {
                 .disabled(session.isBusy)
 
                 // Apple and Google fill in the name and email; the type chosen above still applies.
-                SocialSignInButtons(type: form.type)
+                SocialSignInButtons(type: form.type, details: form.details)
+                    .disabled(!form.canUseSocial)
+                    .opacity(form.canUseSocial ? 1 : 0.4)
+                if !form.canUseSocial {
+                    Text(L.t("عبّي بيانات \(form.type.title) فوق عشان تكمل بـ Apple أو Google.", "Fill in the \(form.type.title) details above to continue with Apple or Google."))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
+                TermsNote(L.t("المتابعة بـ Apple أو Google تعني موافقتك على الشروط.", "Continuing with Apple or Google means you accept the terms."),
+                          topic: .account)
             }
             .padding(24)
             .frame(maxWidth: 560)
@@ -436,56 +461,129 @@ struct VerifyEmailView: View {
 
 // MARK: - Interests (onboarding)
 
-/// The user picks the categories they like.
+/// The user picks the categories they like, on photo cards.
 struct InterestsView: View {
     @Environment(SessionViewModel.self) private var session
-    @State private var selected: Set<String> = [ItemCategory.events.rawValue]
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var selected: Set<ItemCategory> = []
+    @State private var saving = false
+
+    /// Two columns, or one when the text is very large.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: textSize.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 12) {
                 StepIndicator(step: 3)
                 Text(L.t("هلا \(session.user?.firstName ?? "")! شنو تحب؟", "Hi \(session.user?.firstName ?? "")! What do you enjoy?"))
-                    .font(.app(22, .bold)).frame(maxWidth: .infinity)
+                    .font(.app(24, .bold)).multilineTextAlignment(.center)
                 Text(L.t("اختار شي واحد أو أكثر عشان نقترح لك أشياء تناسبك", "Choose one or more so we can suggest things for you"))
-                    .font(.app(14)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                ForEach(ItemCategory.allCases) { category in
-                    let on = selected.contains(category.rawValue)
-                    Button {
-                        if on { selected.remove(category.rawValue) } else { selected.insert(category.rawValue) }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: category.icon)
-                                .foregroundStyle(category.tint)
-                                .frame(width: 50, height: 50)
-                                .background(category.color, in: RoundedRectangle(cornerRadius: 15))
-                            VStack(alignment: .leading) {
-                                Text(category.title).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
-                                Text(category.subtitle).font(.app(12)).foregroundStyle(Theme.muted)
-                            }
-                            Spacer()
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .font(.title2).foregroundStyle(on ? Theme.tealText : Theme.muted)
-                        }
-                        .padding(14)
-                        .background(on ? Theme.tealLight : Theme.card, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? Theme.teal : Theme.line, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .padding(.bottom, 6)
+                card(.events, height: 150)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(ItemCategory.allCases.filter { $0 != .events }) { card($0, height: 170) }
                 }
-                if let error = session.errorMessage { Text(error).font(.app(13)).foregroundStyle(Theme.dangerText) }
-                Button(L.t("يلا نبدأ", "Let's go")) {
-                    Task { await session.saveInterests(Array(selected)) }
-                }
-                .buttonStyle(PrimaryButtonStyle(enabled: !selected.isEmpty))
-                .disabled(selected.isEmpty)
-                .padding(.top, 8)
             }
-            .padding(24)
+            .padding(20)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .background { WavesBackground() }
+        .safeAreaInset(edge: .bottom) { startBar }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private func card(_ category: ItemCategory, height: CGFloat) -> some View {
+        InterestCard(category: category, isOn: selected.contains(category), height: height) {
+            withAnimation(.snappy) {
+                if selected.contains(category) { selected.remove(category) } else { selected.insert(category) }
+            }
+        }
+    }
+
+    /// Stays on screen, so the button is never hidden under the cards.
+    private var startBar: some View {
+        VStack(spacing: 6) {
+            if let error = session.errorMessage {
+                Text(error).font(.app(12)).foregroundStyle(Theme.dangerText).multilineTextAlignment(.center)
+            }
+            Button {
+                Task {
+                    saving = true
+                    await session.saveInterests(ItemCategory.allCases.filter(selected.contains).map(\.rawValue))
+                    saving = false
+                }
+            } label: {
+                if saving {
+                    ProgressView().tint(.white)
+                } else {
+                    Text(selected.isEmpty ? L.t("اختار قسم واحد على الأقل", "Choose at least one")
+                                          : L.t("يلا نبدأ (\(selected.count))", "Let's go (\(selected.count))"))
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle(enabled: !selected.isEmpty))
+            .disabled(selected.isEmpty || saving)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+}
+
+/// A category photo that can be switched on and off.
+struct InterestCard: View {
+    let category: ItemCategory
+    let isOn: Bool
+    let height: CGFloat
+    let action: () -> Void
+
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Image(systemName: category.icon)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(category.tint)
+                        .frame(width: 40, height: 40)
+                        .background(category.color, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    Spacer()
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.white, isOn ? Theme.teal : .white)
+                        .shadow(color: .black.opacity(0.4), radius: 3)
+                }
+                Spacer(minLength: 10)
+                Text(category.title).font(.app(18, .bold)).minimumScaleFactor(0.8)
+                Text(category.subtitle).font(.app(11, .medium)).opacity(0.95).lineLimit(3)
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white)
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay { Image(category.photo).resizable().scaledToFill() }
+                    .overlay {
+                        // Dark enough at the bottom for white text on any photo.
+                        LinearGradient(colors: [.black.opacity(0.05), category.color.opacity(0.45), .black.opacity(0.85)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .clipped()
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(isOn ? Theme.teal : .clear, lineWidth: 4) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(category.title)
+        .accessibilityHint(category.subtitle)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }

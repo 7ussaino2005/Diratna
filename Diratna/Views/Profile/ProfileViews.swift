@@ -89,7 +89,7 @@ struct ProfileView: View {
                     card(L.t("عن ديرتنا", "About Diratna")) {
                         link("info.circle", L.t("عن التطبيق", "About"), Color(hex: 0x6B7B80)) { InfoPageView(kind: .about) }
                         link("lock", L.t("سياسة الخصوصية", "Privacy policy"), Color(hex: 0x6B7B80)) { InfoPageView(kind: .privacy) }
-                        link("doc.plaintext", L.t("شروط الاستخدام", "Terms of use"), Color(hex: 0x6B7B80)) { InfoPageView(kind: .terms) }
+                        link("doc.plaintext", L.t("شروط الاستخدام", "Terms of use"), Color(hex: 0x6B7B80)) { TermsView() }
                         link("envelope", L.t("تواصل معنا", "Contact us"), Color(hex: 0x6B7B80), last: true) { InfoPageView(kind: .contact) }
                     }
 
@@ -335,7 +335,8 @@ private struct ProfileBanner: View {
 
             VStack(spacing: 6) {
                 Text(user.fullName).font(.app(22, .bold)).foregroundStyle(Theme.ink)
-                Text("@\(user.username)").font(.app(13)).foregroundStyle(Theme.muted)
+                Text(user.details.summary.isEmpty ? user.email : user.details.summary)
+                    .font(.app(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 HStack(spacing: 6) {
                     Image(systemName: user.type.icon)
                     Text(user.type.title)
@@ -423,21 +424,27 @@ private struct ProfileStats: View {
 
 // MARK: - Edit profile
 
-/// Edit the profile photo, the name and the phone number.
+/// Edit the profile photo, the name and the details of the account type.
 struct EditProfileView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var firstName = ""
     @State private var lastName = ""
-    @State private var phone = ""
+    @State private var details = AccountDetails()
     @State private var saving = false
-    /// Why the name or phone was not saved. A copy, so a photo error is never shown here as well.
+    /// Why the name or details were not saved. A copy, so a photo error is never shown here as well.
     @State private var saveProblem: String?
+
+    /// A Provider or Host can change the business or community name, but not empty it.
+    private var removesName: Bool {
+        guard let saved = session.user?.details.name, !saved.isEmpty else { return false }
+        return details.name.trimmingCharacters(in: .whitespaces).count < 2
+    }
 
     private var isValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty
             && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
-            && SignupForm.isBahrainiMobile(phone)
+            && !removesName
     }
 
     var body: some View {
@@ -446,16 +453,21 @@ struct EditProfileView: View {
             Section {
                 TextField(L.t("الاسم الأول", "First name"), text: $firstName)
                 TextField(L.t("اسم العائلة", "Last name"), text: $lastName)
-                TextField(L.t("رقم الجوال", "Mobile"), text: $phone).keyboardType(.numberPad)
             } footer: {
                 if let saveProblem {
                     Text(saveProblem).foregroundStyle(Theme.dangerText)
-                } else if !isValid {
-                    Text(L.t("اكتب الاسم ورقم بحريني من 8 أرقام", "Enter your name and an 8-digit Bahraini number"))
+                } else if !isValid && !removesName {
+                    Text(L.t("اكتب الاسم الأول واسم العائلة", "Enter your first and last name"))
+                }
+            }
+            if let type = session.user?.type, type != .admin {
+                Section(type.title) {
+                    AccountDetailsFields(type: type, details: $details,
+                                         nameError: removesName ? L.t("الاسم ما يصير فاضي", "The name can't be empty") : nil).padding(.vertical, 6)
                 }
             }
             Section {
-                LabeledContent(L.t("اسم المستخدم", "Username"), value: "@\(session.user?.username ?? "")")
+                LabeledContent(L.t("نوع الحساب", "Account type"), value: session.user?.type.title ?? "")
                 LabeledContent(L.t("البريد", "Email"), value: session.user?.email ?? "")
             }
         }
@@ -468,7 +480,7 @@ struct EditProfileView: View {
                         saving = true
                         let done = await session.updateProfile(firstName: firstName.trimmingCharacters(in: .whitespaces),
                                                                lastName: lastName.trimmingCharacters(in: .whitespaces),
-                                                               phone: phone.filter(\.isNumber))
+                                                               details: details)
                         saving = false
                         saveProblem = done ? nil : session.errorMessage
                         if done { dismiss() }
@@ -481,7 +493,7 @@ struct EditProfileView: View {
             session.errorMessage = nil
             firstName = session.user?.firstName ?? ""
             lastName = session.user?.lastName ?? ""
-            phone = session.user?.phone ?? ""
+            details = session.user?.details ?? AccountDetails()
         }
     }
 }
@@ -581,6 +593,7 @@ struct RewardsView: View {
                         RestrictedNotice(text: L.t("حسابك مقيّد، فاستبدال المكافآت موقوف", "Your account is restricted, so rewards can't be redeemed"))
                     }
                     ForEach(Reward.all) { coupon($0, points: points) }
+                    TermsNote(L.t("النقاط والمكافآت لها شروط.", "Points and rewards have terms."), topic: .points)
                     if let error = session.errorMessage {
                         Text(error).font(.app(12)).foregroundStyle(Theme.dangerText)
                     }
@@ -859,10 +872,10 @@ extension Reward {
 
 // MARK: - Static info pages
 
-/// About, privacy, terms and contact pages.
+/// About, privacy and contact pages. The terms have their own page, `TermsView`.
 struct InfoPageView: View {
     /// Which page to show.
-    enum Kind { case about, privacy, terms, contact }
+    enum Kind { case about, privacy, contact }
     let kind: Kind
 
     var body: some View {
@@ -880,7 +893,6 @@ struct InfoPageView: View {
         switch kind {
         case .about: L.t("عن التطبيق", "About")
         case .privacy: L.t("سياسة الخصوصية", "Privacy policy")
-        case .terms: L.t("شروط الاستخدام", "Terms of use")
         case .contact: L.t("تواصل معنا", "Contact us")
         }
     }
@@ -906,9 +918,6 @@ struct InfoPageView: View {
         case .privacy:
             L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور اللي ترفعها في Cloudinary. اسمك الأول يطلع مع تعليقاتك. ما نبيع بياناتك، ونستخدمها بس عشان يشتغل التطبيق.",
                 "Your account and bookings are stored in Firebase, and photos you upload are stored in Cloudinary. Your first name appears with your reviews. We don't sell your data and only use it to run the app.")
-        case .terms:
-            L.t("باستخدامك التطبيق توافق على كتابة تعليقات محترمة ومعلومات صحيحة. الحجوزات تخضع لسياسة كل جهة منظمة.",
-                "By using the app you agree to post respectful reviews and accurate information. Bookings follow each organizer's policy.")
         case .contact:
             L.t("فريق ديرتنا – IT8108 Group 03\nبوليتكنك البحرين، مدينة عيسى\n\nللملاحظات: github.com/7ussaino2005/Diratna/issues",
                 "The Diratna team – IT8108 Group 03\nBahrain Polytechnic, Isa Town\n\nFeedback: github.com/7ussaino2005/Diratna/issues")

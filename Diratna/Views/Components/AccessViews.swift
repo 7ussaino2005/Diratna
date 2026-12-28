@@ -29,7 +29,7 @@ struct AccessPill: View {
 /// The reason, the start and the end of a restriction or ban, one under the other.
 struct AccessFacts: View {
     let access: AccountAccess
-    /// Username of the admin who set it. Only the admin panel shows it.
+    /// Name of the admin who set it. Only the admin panel shows it.
     var setBy: String? = nil
 
     var body: some View {
@@ -39,7 +39,7 @@ struct AccessFacts: View {
             if access.status == .restricted {
                 fact(L.t("ينتهي", "Ends"), access.until.map { L.line(Fmt.fullDay($0), Fmt.time($0)) } ?? L.t("لين يرفعه الأدمن", "When an admin lifts it"))
             }
-            if let setBy { fact(L.t("بواسطة", "Set by"), L.code("@" + setBy)) }
+            if let setBy { fact(L.t("بواسطة", "Set by"), setBy) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
