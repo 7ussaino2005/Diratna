@@ -4,6 +4,23 @@ import Foundation
 
 /// Shared helpers for dates and prices.
 enum Fmt {
+    /// Date formatters are slow to make, and lists format many dates while they scroll,
+    /// so each format is made once per language and kept.
+    private static var formatters: [String: DateFormatter] = [:]
+    private static var relativeFormatters: [String: RelativeDateTimeFormatter] = [:]
+
+    private static var language: String { L.isArabic ? "ar" : "en" }
+
+    private static func formatter(_ format: String) -> DateFormatter {
+        let key = language + "|" + format
+        if let made = formatters[key] { return made }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: language)
+        f.dateFormat = format
+        formatters[key] = f
+        return f
+    }
+
     /// "BD 5", "Free" or a note such as "Ticketed".
     static func price(_ value: Double, note: String? = nil) -> String {
         if let note, !note.isEmpty { return note }
@@ -31,10 +48,7 @@ enum Fmt {
     /// "4:00 PM" in the current language.
     static func hour(_ hour: Int) -> String {
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "h:mm a"
-        return f.string(from: date)
+        return formatter("h:mm a").string(from: date)
     }
 
     /// Reads a typed price. Accepts Arabic digits and a decimal comma. Returns nil if it is not a number.
@@ -46,57 +60,45 @@ enum Fmt {
 
     /// "16 December"
     static func day(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "d MMMM"
-        return f.string(from: date)
+        formatter("d MMMM").string(from: date)
     }
 
     /// "Wed"
     static func weekdayShort(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "EEE"
-        return f.string(from: date)
+        formatter("EEE").string(from: date)
     }
 
     /// "Wednesday 16 December"
     static func fullDay(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "EEEE d MMMM"
-        return f.string(from: date)
+        formatter("EEEE d MMMM").string(from: date)
     }
 
     /// "December 2026"
     static func monthYear(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "MMMM yyyy"
-        return f.string(from: date)
+        formatter("MMMM yyyy").string(from: date)
     }
 
     /// "11:04 AM": the time of day, for records such as a confirmation.
     static func time(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "h:mm a"
-        return f.string(from: date)
+        formatter("h:mm a").string(from: date)
     }
 
     /// "25": the day of the month, for timelines.
     static func dayNumber(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.dateFormat = "d"
-        return f.string(from: date)
+        formatter("d").string(from: date)
     }
 
     /// "2 hours ago"
     static func relative(_ date: Date) -> String {
-        let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
-        f.unitsStyle = .full
+        let f: RelativeDateTimeFormatter
+        if let made = relativeFormatters[language] {
+            f = made
+        } else {
+            f = RelativeDateTimeFormatter()
+            f.locale = Locale(identifier: language)
+            f.unitsStyle = .full
+            relativeFormatters[language] = f
+        }
         return f.localizedString(for: date, relativeTo: Date())
     }
 

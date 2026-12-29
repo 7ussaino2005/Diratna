@@ -115,8 +115,9 @@ struct ActivityReport: Identifiable, Hashable {
     static let maxTitle = 200
 
     /// The activity title cut to what the database accepts, so a very long title can still be reported.
+    /// Cut by `cut(toSize:)`, which counts the way firestore.rules `size()` does (an emoji counts as two).
     static func clippedTitle(_ title: String) -> String {
-        String(String.UnicodeScalarView(title.unicodeScalars.prefix(maxTitle)))
+        title.cut(toSize: maxTitle)
     }
 
     var id: String                 // also saved as `reportId`
