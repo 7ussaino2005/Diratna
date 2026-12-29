@@ -71,12 +71,12 @@ final class HobbyLogViewModel {
 
     /// Said after an entry is saved for a restricted account (F10).
     private static var restrictedNotice: String {
-        L.t("انحفظ بدون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
+        L.t("تم الحفظ دون نقاط، لأن حسابك مقيّد", "Saved without points, because your account is restricted")
     }
 
     /// Said when an entry was saved but its points were not.
     private static var noPointsNotice: String {
-        L.t("انحفظ النشاط، بس ما قدرنا نضيف النقاط الحين", "Saved, but the points couldn't be added right now")
+        L.t("تم حفظ النشاط، لكن تعذّرت إضافة النقاط الآن", "Saved, but the points couldn't be added right now")
     }
 
     // MARK: Adding and deleting
@@ -113,11 +113,11 @@ final class HobbyLogViewModel {
                 // Reload the balance instead of adding to it here. The live profile (F10) already
                 // shows the new points, so adding them again would count them twice on screen.
                 await session.refreshUser()
-                notice = L.t("انحفظ، وأخذت \(entry.points) نقاط", "Saved, you earned \(entry.points) points")
+                notice = L.t("تم الحفظ، وحصلت على \(entry.points) نقاط", "Saved, you earned \(entry.points) points")
             } else if !user.canAct {
                 notice = Self.restrictedNotice
             } else if paidToday >= HobbyEntry.paidEntriesPerDay {
-                notice = L.t("انحفظ. نقاط اليوم خلصت (3 نشاطات في اليوم)", "Saved. Today's points are used up (3 activities a day)")
+                notice = L.t("تم الحفظ. نفدت نقاط اليوم (3 أنشطة في اليوم)", "Saved. Today's points are used up (3 activities a day)")
             } else {
                 notice = Self.noPointsNotice // neither a restriction nor the daily limit: the points are paused
             }

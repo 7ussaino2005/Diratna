@@ -16,7 +16,7 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Diratna uses the camera to take your profile photo. ديرتنا تستخدم الكاميرا لتصوير صورة بروفايلك.</string>
+	<string>Diratna uses the camera to take your profile photo and photos for your listings. ديرتنا تستخدم الكاميرا لتصوير صورة بروفايلك وصور إعلاناتك.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

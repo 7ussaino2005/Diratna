@@ -35,6 +35,7 @@ final class BookingViewModel {
     var people = 1
     var payment: Payment = .applePay
     var reward: Reward?
+    var wantsParking = false   // Sprint 4: one private parking spot
     var confirmed: Booking?
     var errorMessage: String?
     var isSaving = false
@@ -74,7 +75,9 @@ final class BookingViewModel {
     var maxPeople: Int { item.hasSeatLimit ? min(10, max(1, item.seatsLeft)) : 10 }
     var subtotal: Double { item.price * Double(people) }
     var discount: Double { reward?.discount(on: subtotal) ?? 0 }
-    var total: Double { subtotal - discount }
+    /// Sprint 4: the parking spot is not part of the points discount.
+    var parking: Double { wantsParking && item.hasPrivateParking ? item.parkingPrice : 0 }
+    var total: Double { subtotal - discount + parking }
     var canBook: Bool { day != nil && !isSaving && !item.isFull }
 
     /// Saves the booking, then refreshes the items so the seats left are correct.
@@ -83,7 +86,7 @@ final class BookingViewModel {
         isSaving = true
         defer { isSaving = false }
         let booking = await session.book(item, date: day, time: time, people: people,
-                                         payment: payment.rawValue, reward: reward)
+                                         payment: payment.rawValue, reward: reward, parking: parking)
         errorMessage = booking == nil ? session.errorMessage : nil
         await catalog.load()
         confirmed = booking

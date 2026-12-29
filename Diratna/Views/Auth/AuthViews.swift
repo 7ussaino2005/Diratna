@@ -68,7 +68,7 @@ struct AuthField: View {
                 .focused($focused)
                 if secure {
                     Button { reveal.toggle() } label: {
-                        Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(reveal ? Theme.tealText : Theme.muted)
+                        Image(systemName: reveal ? "eye" : "eye.slash").foregroundStyle(reveal ? Theme.tealText : Theme.muted)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel(reveal ? L.t("إخفاء كلمة المرور", "Hide password") : L.t("إظهار كلمة المرور", "Show password"))
@@ -132,12 +132,12 @@ struct LoginView: View {
                 .resizable().scaledToFit()
                 .frame(width: 105)
                 .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
-            Text(L.t("أهلاً فيك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
+            Text(L.t("أهلاً بك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
             Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",
                      "Log in to explore events, places and experiences in Bahrain"))
                 .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
 
-            AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope",
+            AuthField(title: L.t("البريد أو اسم المستخدم", "Email or username"), icon: "person.crop.circle",
                       text: $identifier,
                       keyboard: .emailAddress, contentType: .username, ltr: true)
             AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $password, secure: true,
@@ -162,8 +162,8 @@ struct LoginView: View {
             SocialSignInButtons()
 
             HStack(spacing: 4) {
-                Text(L.t("ما عندك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
-                NavigationLink(L.t("سجّل الحين", "Sign up"), value: "signup").fontWeight(.semibold)
+                Text(L.t("ليس لديك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
+                NavigationLink(L.t("إنشاء حساب", "Sign up"), value: "signup").fontWeight(.semibold)
             }
             .font(.app(14))
             .padding(.top, 8)
@@ -176,30 +176,61 @@ struct LoginView: View {
     }
 }
 
-/// Sends a password reset link.
+/// Sends a password reset link. It can be sent again after 60 seconds.
 struct ForgotPasswordSheet: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var email = ""
     @State private var message: String?
+    @State private var sent = false
+    /// When the last link was sent, for the 60-second wait.
+    @State private var sentAt: Date?
+    @State private var sending = false
+
+    private static let resendSeconds = 60
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
             Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).font(.app(20, .bold))
-            Text(L.t("اكتب بريدك ونرسل لك رابط تغيير كلمة المرور", "Enter your email and we'll send you a reset link"))
+            Text(L.t("اكتب بريدك الإلكتروني وسنرسل لك رابط تغيير كلمة المرور", "Enter your email and we'll send you a reset link"))
                 .font(.app(14)).foregroundStyle(Theme.muted)
             AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $email, keyboard: .emailAddress, ltr: true)
-            if let message { Text(message).font(.app(13)).foregroundStyle(Theme.tealText) }
-            Button(L.t("أرسل الرابط", "Send link")) {
-                Task { message = await session.resetPassword(email: email) }
+            if let message {
+                Text(message).font(.app(13)).foregroundStyle(sent ? Theme.tealText : Theme.dangerText)
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: !email.isEmpty))
-            .disabled(email.isEmpty)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let wait = secondsLeft(at: context.date)
+                Button {
+                    Task { await send() }
+                } label: {
+                    if sending { ProgressView().tint(.white) }
+                    else if wait > 0 { Text(L.t("يمكنك إعادة الإرسال بعد \(wait) ثانية", "You can resend in \(wait) s")).monospacedDigit() }
+                    else { Text(sentAt == nil ? L.t("أرسل الرابط", "Send link") : L.t("أعد إرسال الرابط", "Send the link again")) }
+                }
+                .buttonStyle(PrimaryButtonStyle(enabled: !email.isEmpty && wait == 0 && !sending))
+                .disabled(email.isEmpty || wait > 0 || sending)
+            }
             }
             .padding(24)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background(Theme.bg)
+    }
+
+    private func secondsLeft(at now: Date) -> Int {
+        guard let sentAt else { return 0 }
+        return max(0, Self.resendSeconds - Int(now.timeIntervalSince(sentAt)))
+    }
+
+    private func send() async {
+        sending = true
+        let result = await session.resetPassword(email: email)
+        sending = false
+        sent = result.sent
+        message = result.message
+        if result.sent { sentAt = Date() }
     }
 }
 
@@ -210,21 +241,29 @@ struct SignupView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var form = SignupForm()
     @State private var showTerms = false
+    @State private var showPrivacy = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 StepIndicator(step: 1)
                 Text(L.t("أنشئ حسابك", "Create your account")).font(.app(24, .bold)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                Text(L.t("انضم لديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
+                Text(L.t("انضم إلى ديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
                     .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
 
                 UserTypePicker(selection: $form.type)
-                    .onChange(of: form.type) {
+                    .onChange(of: form.type) { old, new in
                         // The new type has other questions, so start them without old answers or errors.
-                        form.details.focus = ""
-                        form.details.name = ""
-                        form.touched.subtract([.orgName, .focus, .area])
+                        // The area stays, and between Activity Provider and Community Host so do the
+                        // mobile and Instagram.
+                        var fresh = AccountDetails()
+                        fresh.area = form.details.area
+                        if old.isOrganizer && new.isOrganizer {
+                            fresh.mobile = form.details.mobile
+                            fresh.instagram = form.details.instagram
+                        }
+                        form.details = fresh
+                        form.touched.subtract(SignupForm.organizerFields)
                     }
 
                 HStack(alignment: .top, spacing: 10) {
@@ -238,7 +277,11 @@ struct SignupView: View {
                 AccountDetailsFields(type: form.type, details: $form.details,
                                      nameError: form.visibleError(.orgName),
                                      areaError: form.visibleError(.area),
-                                     focusError: form.visibleError(.focus)) { form.touched.insert(.orgName) }
+                                     focusError: form.visibleError(.focus),
+                                     mobileError: form.visibleError(.mobile),
+                                     instagramError: form.visibleError(.instagram),
+                                     registrationError: form.visibleError(.registration),
+                                     bioError: form.visibleError(.bio)) { form.touched.insert(.orgName) }
                 AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $form.password, secure: true,
                           error: form.visibleError(.password), contentType: .newPassword, ltr: true) { form.touched.insert(.password) }
 
@@ -248,14 +291,23 @@ struct SignupView: View {
                           error: form.visibleError(.confirm), contentType: .newPassword, ltr: true) { form.touched.insert(.confirm) }
 
                 Toggle(isOn: $form.acceptedTerms) {
-                    Text(L.t("أوافق على الشروط والأحكام", "I agree to the terms and conditions")).font(.app(13))
+                    Text(L.t("أوافق على شروط الاستخدام وسياسة الخصوصية", "I agree to the terms of use and the privacy policy")).font(.app(13))
                 }
-                Button { showTerms = true } label: {
-                    Label(L.t("اقرأ الشروط", "Read the terms"), systemImage: "doc.text")
-                        .font(.app(13, .semibold))
-                        .frame(minHeight: 44)
+                .onChange(of: form.acceptedTerms) { form.touched.insert(.terms) }
+                HStack(spacing: 16) {
+                    Button { showTerms = true } label: {
+                        Label(L.t("اقرأ الشروط", "Read the terms"), systemImage: "doc.text")
+                            .font(.app(13, .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .sheet(isPresented: $showTerms) { TermsSheet(focus: form.type.isOrganizer ? .listings : .account) }
+                    Button { showPrivacy = true } label: {
+                        Label(L.t("اقرأ سياسة الخصوصية", "Read the privacy policy"), systemImage: "lock.shield")
+                            .font(.app(13, .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .sheet(isPresented: $showPrivacy) { PrivacySheet() }
                 }
-                .sheet(isPresented: $showTerms) { TermsSheet(focus: form.type == .explorer ? .account : .listings) }
                 if let e = form.visibleError(.terms) {
                     Text(e).font(.app(12)).foregroundStyle(Theme.dangerText)
                 }
@@ -279,7 +331,9 @@ struct SignupView: View {
                     .disabled(!form.canUseSocial)
                     .opacity(form.canUseSocial ? 1 : 0.4)
                 if !form.canUseSocial {
-                    Text(L.t("عبّي بيانات \(form.type.title) فوق عشان تكمل بـ Apple أو Google.", "Fill in the \(form.type.title) details above to continue with Apple or Google."))
+                    Text(form.acceptedTerms
+                         ? L.t("املأ بيانات نشاطك أعلاه للمتابعة بـ Apple أو Google.", "Fill in your activity details above to continue with Apple or Google.")
+                         : L.t("وافق على الشروط وسياسة الخصوصية أعلاه للمتابعة بـ Apple أو Google.", "Accept the terms and the privacy policy above to continue with Apple or Google."))
                         .font(.app(12)).foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
@@ -290,6 +344,8 @@ struct SignupView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.errorMessage = nil }
@@ -423,10 +479,10 @@ struct VerifyEmailView: View {
                 .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 26))
                 .padding(.top, 30)
             Text(L.t("تأكيد البريد الإلكتروني", "Verify your email")).font(.app(24, .bold))
-            Text(L.t("أرسلنا رابط تأكيد على", "We sent a verification link to"))
+            Text(L.t("أرسلنا رابط تأكيد إلى", "We sent a verification link to"))
                 .font(.app(14)).foregroundStyle(Theme.muted)
             Text(session.user?.email ?? "").font(.app(15, .semibold))
-            Text(L.t("افتح الإيميل واضغط الرابط، بعدين ارجع هني.", "Open the email, tap the link, then come back here."))
+            Text(L.t("افتح البريد الإلكتروني واضغط على الرابط، ثم عد إلى هنا.", "Open the email, tap the link, then come back here."))
                 .font(.app(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             if let message { Text(message).font(.app(13)).foregroundStyle(Theme.goldText).multilineTextAlignment(.center) }
             Button {
@@ -434,7 +490,7 @@ struct VerifyEmailView: View {
                     checking = true
                     let verified = await session.checkEmailVerified()
                     if !verified {
-                        message = L.t("للحين ما تأكد البريد", "Email not verified yet")
+                        message = L.t("لم يتم تأكيد البريد الإلكتروني بعد", "Email not verified yet")
                     }
                     checking = false
                 }
@@ -445,7 +501,7 @@ struct VerifyEmailView: View {
             Button(L.t("إعادة إرسال الرابط", "Resend link")) { Task { message = await session.resendVerification() } }
                 .font(.app(14, .semibold))
                 .frame(minHeight: 44)
-            Button(L.t("بعدين", "Later")) { session.skipVerification() }
+            Button(L.t("لاحقاً", "Later")) { session.skipVerification() }
                 .font(.app(13)).foregroundStyle(Theme.muted)
                 .frame(minHeight: 44)
             Button(L.t("تسجيل الخروج", "Log out")) { session.logout() }
@@ -455,6 +511,8 @@ struct VerifyEmailView: View {
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
     }
 }
@@ -477,9 +535,9 @@ struct InterestsView: View {
         ScrollView {
             VStack(spacing: 12) {
                 StepIndicator(step: 3)
-                Text(L.t("هلا \(session.user?.firstName ?? "")! شنو تحب؟", "Hi \(session.user?.firstName ?? "")! What do you enjoy?"))
+                Text(L.t("مرحباً \(session.user?.firstName ?? "")! ماذا تحب؟", "Hi \(session.user?.firstName ?? "")! What do you enjoy?"))
                     .font(.app(24, .bold)).multilineTextAlignment(.center)
-                Text(L.t("اختار شي واحد أو أكثر عشان نقترح لك أشياء تناسبك", "Choose one or more so we can suggest things for you"))
+                Text(L.t("اختر شيئاً واحداً أو أكثر لنقترح عليك أشياء تناسبك", "Choose one or more so we can suggest things for you"))
                     .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     .padding(.bottom, 6)
                 card(.events, height: 150)
@@ -491,6 +549,8 @@ struct InterestsView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
         .safeAreaInset(edge: .bottom) { startBar }
         .sensoryFeedback(.selection, trigger: selected)
@@ -520,8 +580,8 @@ struct InterestsView: View {
                 if saving {
                     ProgressView().tint(.white)
                 } else {
-                    Text(selected.isEmpty ? L.t("اختار قسم واحد على الأقل", "Choose at least one")
-                                          : L.t("يلا نبدأ (\(selected.count))", "Let's go (\(selected.count))"))
+                    Text(selected.isEmpty ? L.t("اختر قسماً واحداً على الأقل", "Choose at least one")
+                                          : L.t("لنبدأ (\(selected.count))", "Let's go (\(selected.count))"))
                 }
             }
             .buttonStyle(PrimaryButtonStyle(enabled: !selected.isEmpty))

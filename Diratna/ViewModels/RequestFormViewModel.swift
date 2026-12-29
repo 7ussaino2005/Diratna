@@ -32,7 +32,12 @@ final class RequestFormViewModel {
     var adDays = 7
     var capacity = 20
     var group: MeetupGroup = .youth
+    var subType = ""                  // Sprint 4: activities and courses – their type; `otherType` = none of the list
+    /// Sprint 4: show the Instagram account from the organizer's account details on the listing page.
+    /// Account details are private (privacy policy), so it stays off until the organizer turns it on.
+    var showInstagram = false
     var meetPoint = ""
+    var parkingPrice = ""             // Sprint 4: empty = no private parking
     var photos: [ListingPhoto] = []   // cover first
     var confirmedHonest = false       // Sprint 4 (F8): the honest listing policy checkbox
 
@@ -63,7 +68,10 @@ final class RequestFormViewModel {
         adDays = max(1, old.adDays)
         capacity = max(1, old.capacity)
         group = MeetupGroup(rawValue: old.group ?? "") ?? .youth
+        subType = old.subType ?? ""
+        showInstagram = !old.instagram.isEmpty
         meetPoint = old.meetPoint
+        parkingPrice = old.parkingPrice == 0 ? "" : String(old.parkingPrice)
         let oldURLs = old.photoURLs.isEmpty ? [old.logoURL].compactMap { $0 } : old.photoURLs
         photos = oldURLs.prefix(Self.maxPhotos).map { ListingPhoto(url: $0) }
     }
@@ -108,45 +116,91 @@ final class RequestFormViewModel {
     }
 
     var needsEndDate: Bool { kind == .event || kind == .course }
-    var needsCapacity: Bool { kind == .event || kind == .course || kind == .gathering }
+    var needsCapacity: Bool { kind == .event || kind == .activity || kind == .course || kind == .gathering }
     var adCost: Double { placement.pricePerDay * Double(adDays) }
 
-    /// The first problem in the form, or nil when it can be sent.
-    var problem: String? {
+    /// Sprint 4: the "something else" choice of the type field. It saves no type.
+    static let otherType = "other"
+    /// The types inside this kind's section (Activities and Courses have them).
+    var subTypes: [SubType] { kind.category.subTypes }
+    /// Is a type of this kind chosen, or "something else"? A type left from another kind doesn't count.
+    var hasValidSubType: Bool { subType == Self.otherType || subTypes.contains { $0.id == subType } }
+
+    /// Sprint 4: an Instagram account name without "@" and spaces, or "" when it is not a valid one.
+    nonisolated static func cleanInstagram(_ text: String) -> String {
+        let handle = String(text.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "@" })
+        return handle.range(of: #"^[A-Za-z0-9._]{1,30}$"#, options: .regularExpression) == nil ? "" : handle
+    }
+
+    // MARK: Checks (Sprint 4: one group for each step of the step-by-step form)
+
+    /// The first problem on the "basics" step, in the order of its fields: the names, the price,
+    /// the private parking, the description and the contact number.
+    var basicsProblem: String? {
         if isBlank(businessName) { return L.t("اكتب اسم المحل أو الجهة", "Enter the shop or organizer name") }
-        if isBlank(title) { return L.t("اكتب الاسم اللي يطلع في التطبيق", "Enter the name shown in the app") }
-        if isBlank(hours) { return L.t("اكتب الوقت أو ساعات العمل", "Enter the time or opening hours") }
-        // Sprint 3: a new event, course or meetup can't start in the past. (A shop may already be open.)
-        if editing == nil, kind != .shop, Calendar.current.startOfDay(for: start) < Calendar.current.startOfDay(for: Date()) {
-            return L.t("أول يوم ما يكون في الماضي", "The first day can't be in the past")
+        if isBlank(title) { return L.t("اكتب الاسم الذي يظهر في التطبيق", "Enter the name shown in the app") }
+        if !subTypes.isEmpty, !hasValidSubType {
+            return kind == .course ? L.t("اختر نوع الدورة", "Choose the course type") : L.t("اختر نوع النشاط", "Choose the activity type")
         }
-        if needsEndDate, Calendar.current.startOfDay(for: end) < Calendar.current.startOfDay(for: start) {
-            return L.t("آخر يوم لازم يكون بعد أول يوم", "The last day must be after the first day")
+        // A shop or an ad has no price, and a meetup's price is its bus fee, checked on the meetup step.
+        if kind != .ad, kind != .shop, kind != .gathering, !isValidPrice(price) {
+            return L.t("يجب أن يكون السعر رقماً", "The price must be a number")
         }
-        if kind == .gathering, isBlank(meetPoint) { return L.t("اكتب نقطة التجمع", "Enter the meeting point") }
-        if kind != .ad, !isBlank(price), (Fmt.number(from: price) ?? -1) < 0 {
-            return L.t("السعر لازم يكون رقم", "The price must be a number")
+        if kind.offersParking, !isValidPrice(parkingPrice) {
+            return L.t("يجب أن يكون سعر الموقف الخاص رقماً", "The private parking price must be a number")
         }
         if about.trimmingCharacters(in: .whitespacesAndNewlines).count < 10 {
-            return L.t("اكتب وصف من 10 حروف على الأقل", "Write a description of at least 10 characters")
+            return L.t("اكتب وصفاً من 10 أحرف على الأقل", "Write a description of at least 10 characters")
         }
         if !Self.isBahrainiPhone(contact) {
-            return L.t("رقم تواصل بحريني من 8 أرقام (يبدأ بـ 1 أو 3 أو 6 أو 7)", "An 8-digit Bahraini number (starts with 1, 3, 6 or 7)")
+            return L.t("أدخل رقم تواصل بحرينياً من 8 أرقام (يبدأ بـ 1 أو 3 أو 6 أو 7)", "An 8-digit Bahraini number (starts with 1, 3, 6 or 7)")
         }
-        // Sprint 4 (F8): the button stays off until the owner confirms the information is true.
-        if !confirmedHonest { return L.t("أكّد إن المعلومات صحيحة قبل الإرسال", "Confirm that the information is true before sending") }
         return nil
+    }
+
+    /// The first problem on the meetup step: the meeting point and the bus fee. Only meetups have this step.
+    var meetupProblem: String? {
+        guard kind == .gathering else { return nil }
+        if isBlank(meetPoint) { return L.t("اكتب نقطة التجمع", "Enter the meeting point") }
+        if !isValidPrice(price) { return L.t("يجب أن تكون رسوم الحافلة رقماً", "The bus fee must be a number") }
+        return nil
+    }
+
+    /// The first problem on the date step: the dates, then the time.
+    var whenProblem: String? {
+        // Sprint 3: a new event, course or meetup can't start in the past. (A shop may already be open.)
+        if editing == nil, kind != .shop, Calendar.current.startOfDay(for: start) < Calendar.current.startOfDay(for: Date()) {
+            return L.t("لا يمكن أن يكون اليوم الأول في الماضي", "The first day can't be in the past")
+        }
+        if needsEndDate, Calendar.current.startOfDay(for: end) < Calendar.current.startOfDay(for: start) {
+            return L.t("يجب ألّا يسبق اليوم الأخير اليوم الأول", "The last day can't be before the first day")
+        }
+        if isBlank(hours) { return L.t("اكتب الوقت أو ساعات العمل", "Enter the time or opening hours") }
+        return nil
+    }
+
+    /// The first problem in the whole form, or nil when it can be sent.
+    var problem: String? {
+        if let problem = basicsProblem ?? meetupProblem ?? whenProblem { return problem }
+        // Sprint 4 (F8): the button stays off until the owner confirms the information is true.
+        if !confirmedHonest { return L.t("أكّد أن المعلومات صحيحة قبل الإرسال", "Confirm that the information is true before sending") }
+        return nil
+    }
+
+    /// Empty (free, or no private parking) or a number of 0 or more.
+    private func isValidPrice(_ text: String) -> Bool {
+        isBlank(text) || (Fmt.number(from: text) ?? -1) >= 0
     }
 
     /// Is the text empty or only spaces?
     private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// Builds the request. A fixed request keeps its id, so it replaces the rejected one.
-    func makeRequest(ownerId: String) -> ListingRequest {
+    func makeRequest(ownerId: String, instagram: String = "") -> ListingRequest {
         var request = ListingRequest(id: editing?.id ?? UUID().uuidString, ownerId: ownerId, ownerName: businessName,
                                      kind: kind, title: title, area: area,
                                      place: isBlank(place) ? Area.title(for: area) : place, dates: hours,
-                                     price: kind == .ad ? 0 : (Fmt.number(from: price) ?? 0),
+                                     price: kind == .ad || kind == .shop ? 0 : (Fmt.number(from: price) ?? 0),
                                      about: about, contact: contact)
         // Only uploaded photos are saved, so call `uploadPhotos()` before this. The first one is the cover.
         request.photoURLs = Array(photos.compactMap(\.url).prefix(Self.maxPhotos))
@@ -157,6 +211,12 @@ final class RequestFormViewModel {
         request.start = Calendar.current.startOfDay(for: start)
         if needsEndDate { request.end = Calendar.current.startOfDay(for: end) }
         if needsCapacity { request.capacity = capacity }
+        if kind.offersParking { request.parkingPrice = max(0, Fmt.number(from: parkingPrice) ?? 0) }
+        // Sprint 4: the type it shows under once approved ("other" is kept, so a fixed request remembers it,
+        // and approval files it under the section only), and the organizer's Instagram from their
+        // account details, only when they chose to show it on the listing page.
+        if !subTypes.isEmpty, hasValidSubType { request.subType = subType }
+        request.instagram = showInstagram ? Self.cleanInstagram(instagram) : ""
         if kind == .gathering {
             request.group = group.rawValue
             request.meetPoint = meetPoint

@@ -12,22 +12,30 @@ struct ProfileView: View {
     @AppStorage("lang") private var lang = "ar"
     @AppStorage("appearance") private var appearance = "system"
     @State private var confirmLogout = false
-    @State private var confirmSeed = false
     /// Height of the status bar, so the photo can reach the top of the screen.
     @State private var topInset: CGFloat = 0
-    /// All requests, loaded only for admins to show how many are waiting.
+    /// Admins only: what waits for them, shown on the admin panel card (listings, organizers, complaints).
     @State private var adminRequests = RequestsViewModel()
+    @State private var adminAccounts = AccountsViewModel()
+    @State private var newComplaints: Int?
+    /// When the admin numbers were last loaded. Nil while they load the first time.
+    @State private var adminUpdatedAt: Date?
     /// The hobby log, shared with the log page so the favourite card is always current (F7).
     @State private var log = HobbyLogViewModel()
 
     var body: some View {
         ScrollView {
             if let user = session.user {
+                // Sprint 4: an organizer has no bookings, points or saved items. Visitors and the admin
+                // (who explores and books like a visitor) see everything.
+                let mode = session.appMode
                 VStack(spacing: 22) {
                     ProfileBanner(user: user, topInset: topInset)
-                    ProfileStats(points: user.points, bookings: session.bookings.count, saved: user.saved.count)
-                        .padding(.horizontal)
-                        .padding(.top, -12)
+                    if mode == .visitor {
+                        ProfileStats(points: user.points, bookings: session.bookings.count, saved: user.saved.count)
+                            .padding(.horizontal)
+                            .padding(.top, -12)
+                    }
 
                     // F10: a restricted account is told what is switched off, why and until when.
                     if user.status == .restricted {
@@ -35,32 +43,51 @@ struct ProfileView: View {
                             .padding(.horizontal)
                     }
 
+                    // Sprint 4: an organizer sees whether the admin has verified their details.
+                    if mode == .organizer {
+                        OrganizerStatusCard(review: user.organizerReview)
+                            .padding(.horizontal)
+                    }
+
                     // Sprint 4 (F7): the activity the user liked most, with their opinion.
-                    FavouriteExperienceCard(viewModel: log)
-                        .padding(.horizontal)
+                    if mode == .visitor {
+                        FavouriteExperienceCard(viewModel: log)
+                            .padding(.horizontal)
+                    }
 
                     // Admin only: a clear tab for admin tasks (F1/F11). Everyone else never sees it.
                     if user.isAdmin {
-                        AdminProfileCard(newRequests: adminRequests.count(.pending)) { confirmSeed = true }
+                        AdminProfileCard(listings: adminCount(adminRequests.errorMessage) { adminRequests.count(.pending) },
+                                         organizers: adminCount(adminAccounts.errorMessage) {
+                                             adminAccounts.accounts.filter { $0.type.isOrganizer && $0.organizerReview.status == .pending }.count
+                                         },
+                                         complaints: adminUpdatedAt == nil ? nil : newComplaints,
+                                         updatedAt: adminUpdatedAt)
                             .padding(.horizontal)
                     }
 
                     card(nil) {
-                        link("person", L.t("تعديل البروفايل", "Edit profile"), Theme.teal) { EditProfileView() }
-                        link("bookmark", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F)) { SavedView() }
-                        link("calendar", L.t("حجوزاتي", "My bookings"), Color(hex: 0x3B7DD8)) { MyBookingsView() }
-                        link("book.closed", L.t("سجل الهوايات", "Hobby log"), Color(hex: 0x8E5BD0)) { HobbyLogView(viewModel: log) }
-                        link("gift", L.t("النقاط والمكافآت", "Points & rewards"), Color(hex: 0xD9A23A), last: true) { RewardsView() }
+                        link("person", L.t("تعديل الملف الشخصي", "Edit profile"), Theme.teal, last: mode == .organizer) { EditProfileView() }
+                        if mode == .visitor {
+                            link("bookmark", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F)) { SavedView() }
+                            link("calendar", L.t("حجوزاتي", "My bookings"), Color(hex: 0x3B7DD8)) { MyBookingsView() }
+                            link("book.closed", L.t("سجل الهوايات", "Hobby log"), Color(hex: 0x8E5BD0)) { HobbyLogView(viewModel: log) }
+                            link("gift", L.t("النقاط والمكافآت", "Points & rewards"), Color(hex: 0xD9A23A), last: true) { RewardsView() }
+                        }
                     }
 
-                    // Providers, hosts and admins can send listings. Explorers only browse, so they never see this card.
-                    if !user.type.requestKinds.isEmpty {
-                        card(listingCardTitle(user.type)) {
-                            link("chart.bar", L.t("نشاطاتي ولوحة التحكم", "My listings & dashboard"), Theme.teal) { ProviderDashboardView() }
-                            link("plus", user.type == .host ? L.t("أضف تجمع أو فعالية", "Add a meetup or event")
-                                                            : L.t("أضف محلك أو فعاليتك أو إعلانك", "Add your shop, event or ad"),
-                                 Theme.success) { SubmitRequestView(type: user.type) }
-                            link("doc.text", L.t("طلباتي", "My requests"), Color(hex: 0xD9A23A), last: true) { MyRequestsView() }
+                    // The admin can also send listings, like before. Organizers do this from their own tabs.
+                    // Sprint 4: one card with their listings by status, a clear "add" button and the dashboard.
+                    if user.isAdmin {
+                        MyListingsCard(type: user.type, ownerId: user.id)
+                            .padding(.horizontal)
+                    }
+
+                    // Sprint 4: password and deleting the account. The admin account can't be deleted here.
+                    card(L.t("الحساب والأمان", "Account & security")) {
+                        link("key", L.t("تغيير كلمة المرور", "Change password"), Color(hex: 0x17703A), last: user.isAdmin) { ChangePasswordView() }
+                        if !user.isAdmin {
+                            link("trash", L.t("حذف الحساب", "Delete account"), Theme.danger, last: true) { DeleteAccountView() }
                         }
                     }
 
@@ -88,9 +115,13 @@ struct ProfileView: View {
 
                     card(L.t("عن ديرتنا", "About Diratna")) {
                         link("info.circle", L.t("عن التطبيق", "About"), Color(hex: 0x6B7B80)) { InfoPageView(kind: .about) }
-                        link("lock", L.t("سياسة الخصوصية", "Privacy policy"), Color(hex: 0x6B7B80)) { InfoPageView(kind: .privacy) }
-                        link("doc.plaintext", L.t("شروط الاستخدام", "Terms of use"), Color(hex: 0x6B7B80)) { TermsView() }
-                        link("envelope", L.t("تواصل معنا", "Contact us"), Color(hex: 0x6B7B80), last: true) { InfoPageView(kind: .contact) }
+                        // Sprint 4: a fuller privacy page, terms the admin can edit, complaints & suggestions and support.
+                        link("lock", L.t("سياسة الخصوصية", "Privacy policy"), Color(hex: 0x6B7B80)) { PrivacyPolicyView() }
+                        link("doc.plaintext", L.t("شروط الاستخدام", "Terms of use"), Color(hex: 0x6B7B80)) { TermsPageView() }
+                        if !user.isAdmin {
+                            link("bubble.left.and.text.bubble.right", L.t("الشكاوى والمقترحات", "Complaints & suggestions"), Color(hex: 0x3B7DD8)) { FeedbackView() }
+                        }
+                        link("envelope", L.t("تواصل معنا والدعم الفني", "Contact us & support"), Color(hex: 0x6B7B80), last: true) { ContactSupportView() }
                     }
 
                     Button(role: .destructive) { confirmLogout = true } label: {
@@ -109,30 +140,34 @@ struct ProfileView: View {
         .background(Theme.bg)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .toolbar(.hidden, for: .navigationBar)
-        .confirmationDialog(L.t("تبي تطلع من حسابك؟", "Log out of your account?"), isPresented: $confirmLogout, titleVisibility: .visible) {
+        .confirmationDialog(L.t("هل تريد تسجيل الخروج من حسابك؟", "Log out of your account?"), isPresented: $confirmLogout, titleVisibility: .visible) {
             Button(L.t("تسجيل الخروج", "Log out"), role: .destructive) { session.logout() }
         }
-        .confirmationDialog(L.t("تحميل البيانات التجريبية لـ Firestore؟", "Upload demo data to Firestore?"), isPresented: $confirmSeed, titleVisibility: .visible) {
-            Button(L.t("تحميل", "Upload")) { Task { await catalog.seedDemoData() } }
-        }
         .task {
-            if session.user?.isAdmin == true { await adminRequests.load() }
             await log.load(uid: session.user?.id)
         }
+        // Also runs when the admin comes back from the panel, so the numbers are current.
+        .onAppear { Task { await loadAdminCounts() } }
         .refreshable {
             await session.refreshUser()
             await session.loadBookings()
             await log.load(uid: session.user?.id)
-            if session.user?.isAdmin == true { await adminRequests.load() }
+            await loadAdminCounts()
         }
     }
 
-    private func listingCardTitle(_ type: UserType) -> String {
-        switch type {
-        case .host: L.t("لمنظمي التجمعات", "For community hosts")
-        case .admin: L.t("النشاطات والإعلانات", "Listings & ads")
-        default: L.t("للمحلات والمنظمين", "For shops & organizers")
-        }
+    /// Admins only: loads what waits for them. A number that could not be loaded stays empty ("–").
+    private func loadAdminCounts() async {
+        guard session.user?.isAdmin == true else { return }
+        await adminRequests.load()
+        await adminAccounts.load()
+        newComplaints = (try? await ExtrasService.shared.allMessages())?.filter { $0.status == .new }.count
+        adminUpdatedAt = Date()
+    }
+
+    /// A number for the admin card, or nil while it loads or when loading failed.
+    private func adminCount(_ error: String?, _ value: () -> Int) -> Int? {
+        adminUpdatedAt == nil || error != nil ? nil : value()
     }
 
     private var appearanceTitle: String {
@@ -168,49 +203,73 @@ struct ProfileView: View {
 
 // MARK: - Profile parts (F6, Sprint 3)
 
-/// The admin tab on Profile: opens the admin panel and shows how many requests are waiting.
+/// The admin's entry on Profile: what waits for them right now, each part opening its own page,
+/// and when the numbers were updated. A number that could not be loaded shows "–".
 private struct AdminProfileCard: View {
-    let newRequests: Int
-    let loadDemo: () -> Void
+    let listings: Int?
+    let organizers: Int?
+    let complaints: Int?
+    let updatedAt: Date?
+
+    private var waiting: Int { (listings ?? 0) + (organizers ?? 0) + (complaints ?? 0) }
+
+    private var subtitle: String {
+        guard updatedAt != nil else { return L.t("جارٍ التحميل…", "Loading…") }
+        if listings == nil || organizers == nil || complaints == nil {
+            return L.t("تعذّر تحميل بعض الأرقام، اسحب للتحديث", "Some numbers didn't load. Pull to refresh.")
+        }
+        return waiting == 0 ? L.t("تمت مراجعة كل شيء، ولا يوجد ما ينتظرك", "All reviewed, nothing is waiting")
+                            : L.t("بانتظار مراجعتك: \(waiting)", "\(L.plural(waiting, "item", "items")) waiting for your review")
+    }
+
+    private var updatedText: String? {
+        guard let updatedAt else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: L.isArabic ? "ar" : "en")
+        f.dateFormat = "h:mm a"
+        return L.t("آخر تحديث \(f.string(from: updatedAt))", "Updated \(f.string(from: updatedAt))")
+    }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             NavigationLink { AdminDashboardView() } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.title2).foregroundStyle(Theme.gold)
                         .frame(width: 50, height: 50)
                         .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 15))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(L.t("لوحة الأدمن", "Admin panel")).font(.app(18, .bold))
-                        Text(newRequests > 0
-                             ? L.t("\(newRequests) طلب جديد ينتظر مراجعتك", "\(newRequests) new \(newRequests == 1 ? "request" : "requests") waiting for you")
-                             : L.t("ما في طلبات جديدة، كل شي تمام", "No new requests, all clear"))
-                            .font(.app(13)).opacity(0.9)
+                        Text(L.t("لوحة الإشراف", "Admin panel")).font(.app(18, .bold))
+                        Text(subtitle).font(.app(13)).opacity(0.9)
                     }
                     Spacer(minLength: 6)
-                    if newRequests > 0 {
-                        Text("\(newRequests)")
-                            .font(.app(14, .bold)).foregroundStyle(Theme.tealDark)
-                            .frame(minWidth: 30, minHeight: 30)
-                            .background(Theme.gold, in: Circle())
-                    }
                     Image(systemName: "chevron.forward").font(.footnote.weight(.bold)).opacity(0.7)
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(.white)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
-            Button(action: loadDemo) {
-                Label(L.t("تحميل البيانات التجريبية", "Load demo data"), systemImage: "square.and.arrow.down")
-                    .font(.app(13, .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(.white.opacity(0.14), in: Capsule())
-                    .foregroundStyle(.white)
+            HStack(spacing: 10) {
+                NavigationLink { AdminDashboardView() } label: {
+                    tile(listings, L.t("إعلانات", "Listings"), icon: "doc.text.fill")
+                }
+                NavigationLink { AdminOrganizersView() } label: {
+                    tile(organizers, L.t("منظّمون", "Organizers"), icon: "person.badge.shield.checkmark.fill")
+                }
+                NavigationLink { AdminFeedbackView() } label: {
+                    tile(complaints, L.t("شكاوى", "Complaints"), icon: "bubble.left.and.exclamationmark.bubble.right.fill")
+                }
             }
             .buttonStyle(.plain)
+
+            if let updatedText {
+                Label(updatedText, systemImage: "arrow.clockwise")
+                    .font(.app(11)).opacity(0.75)
+            }
         }
+        .foregroundStyle(.white)
         .padding(16)
         .background {
             ZStack(alignment: .bottom) {
@@ -220,6 +279,131 @@ private struct AdminProfileCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 22))
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// One number that waits for the admin. Gold when something waits, so it stands out.
+    private func tile(_ value: Int?, _ title: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).opacity(0.85)
+                .accessibilityHidden(true)
+            Text(value.map { "\($0)" } ?? "–")
+                .font(.app(22, .bold))
+                .foregroundStyle((value ?? 0) > 0 ? Theme.gold : .white)
+            Text(title).font(.app(12)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.line(value.map { "\($0)" } ?? "–", L.t("\(title) بانتظار المراجعة", "\(title) waiting")))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Sprint 4: the admin's own listings on Profile, like a real app: how many are in each state
+/// (each number opens "My listings" on that state), a clear button to add one, and the dashboard.
+private struct MyListingsCard: View {
+    let type: UserType
+    let ownerId: String
+    @State private var requests = RequestsViewModel()
+    /// False until the first load ends, so the numbers show "–" instead of a wrong 0.
+    @State private var loaded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            NavigationLink { MyRequestsView() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.text.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.tealText)
+                        .frame(width: 44, height: 44)
+                        .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.t("إعلاناتي", "My listings")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
+                        Text(subtitle).font(.app(12)).foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 6)
+                    Text(L.t("عرض الكل", "See all")).font(.app(13, .semibold)).foregroundStyle(Theme.tealText)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.bold)).foregroundStyle(Theme.muted)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 8) {
+                ForEach([ListingRequest.Status.pending, .priced, .approved, .rejected], id: \.self) { tile($0) }
+            }
+
+            NavigationLink { SubmitRequestView(type: type) } label: {
+                Label(L.t("أضف إعلاناً جديداً", "Add a new listing"), systemImage: "plus.circle.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+
+            Divider()
+
+            NavigationLink { ProviderDashboardView() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .foregroundStyle(Theme.tealText)
+                        .accessibilityHidden(true)
+                    Text(L.t("لوحة التحكم والإحصاءات", "Dashboard and stats"))
+                        .font(.app(14, .semibold)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.bold)).foregroundStyle(Theme.muted)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line, lineWidth: 1))
+        .onAppear {
+            Task {
+                await requests.load(ownerId: ownerId)
+                loaded = true
+            }
+        }
+    }
+
+    private var failed: Bool { loaded && requests.errorMessage != nil }
+
+    private var subtitle: String {
+        if !loaded { return L.t("جارٍ التحميل…", "Loading…") }
+        if failed { return L.t("تعذّر تحميل الأرقام", "Couldn't load the numbers") }
+        let count = requests.requests.count
+        if count == 0 { return L.t("لم ترسل أي إعلان بعد", "No listings yet") }
+        return L.t(L.arabicCount(count, one: "إعلان واحد", two: "إعلانان", few: "إعلانات", many: "إعلاناً", hundreds: "إعلان"),
+                   L.plural(count, "listing", "listings"))
+    }
+
+    /// One status with its number. It opens "My listings" on that status.
+    private func tile(_ status: ListingRequest.Status) -> some View {
+        let value = loaded && !failed ? String(requests.count(status)) : "–"
+        return NavigationLink { MyRequestsView(filter: status) } label: {
+            VStack(spacing: 4) {
+                Text(value)
+                    .font(.app(20, .bold)).foregroundStyle(status.color)
+                    .monospacedDigit()
+                Text(status.shortTitle)
+                    .font(.app(10, .semibold)).foregroundStyle(Theme.muted)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.line(status.shortTitle, value))
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -274,25 +458,25 @@ private struct ProfileBanner: View {
     private var lines: [(String, String)] {
         switch user.type {
         case .explorer: [
-            ("كل ويكند في البحرين له حكاية، وأنت بطلها", "Every Bahraini weekend has a story, and you're in it"),
-            ("من سوق المنامة لقلعة البحرين، الديرة كلها تنتظرك", "From Manama souq to Bahrain Fort, the island is waiting"),
-            ("جرّب شي جديد هالأسبوع، وخل النقاط تشتغل لك", "Try something new this week and let the points add up"),
-            ("ديرتك أحلى لما تكتشفها بنفسك", "Home feels better when you explore it yourself")]
+            ("لكل عطلة نهاية أسبوع في البحرين حكاية، وأنت بطلها", "Every Bahraini weekend has a story, and you're in it"),
+            ("من سوق المنامة إلى قلعة البحرين، البلاد كلها تنتظرك", "From Manama souq to Bahrain Fort, the island is waiting"),
+            ("جرّب شيئاً جديداً هذا الأسبوع، ودع النقاط تتراكم لك", "Try something new this week and let the points add up"),
+            ("وطنك أجمل عندما تكتشفه بنفسك", "Home feels better when you explore it yourself")]
         case .provider: [
-            ("نشاطك يستاهل يوصل لكل بيت في البحرين", "Your activity deserves to reach every home in Bahrain"),
-            ("كل مقعد ينحجز هو ابتسامة جديدة", "Every seat booked is a new smile"),
-            ("اعرض فكرتك، واحنا نوصلك بالناس", "Share your idea, we'll bring the people"),
-            ("من محلك الصغير لأكبر فعالية، المكان لك", "From a small shop to a big event, there's room for you")]
+            ("نشاطك يستحق أن يصل إلى كل بيت في البحرين", "Your activity deserves to reach every home in Bahrain"),
+            ("كل مقعد يُحجز هو ابتسامة جديدة", "Every seat booked is a new smile"),
+            ("اعرض فكرتك، ونحن نوصلك بالناس", "Share your idea, we'll bring the people"),
+            ("من محلك الصغير إلى أكبر فعالية، المكان لك", "From a small shop to a big event, there's room for you")]
         case .host: [
-            ("أحلى الذكريات تبدأ بتجمع بسيط", "The best memories start with a simple meetup"),
-            ("اجمع الناس على هواية وحدة، والباقي يصير", "Bring people together around a hobby; the rest follows"),
-            ("كل تجمع تنظمه يقرّب أهل الديرة من بعض", "Every meetup you host brings neighbours closer"),
-            ("صحبة حلوة تبدأ بدعوة منك", "Good company starts with your invite")]
+            ("أجمل الذكريات تبدأ بتجمّع بسيط", "The best memories start with a simple meetup"),
+            ("اجمع الناس على هواية واحدة، وسيأتي الباقي", "Bring people together around a hobby; the rest follows"),
+            ("كل تجمّع تنظّمه يقرّب أهل البلاد بعضهم من بعض", "Every meetup you host brings neighbours closer"),
+            ("الصحبة الجميلة تبدأ بدعوة منك", "Good company starts with your invite")]
         case .admin: [
-            ("أنت عين ديرتنا اللي تحرسها", "You're the eye that looks after Diratna"),
-            ("كل طلب تراجعه يخلي التجربة أصدق للناس", "Every request you review keeps Diratna honest"),
-            ("محتوى نظيف، وناس مرتاحين، هذي مهمتك", "Clean listings and happy people, that's your job"),
-            ("وراء كل نشاط موثوق، أدمن صاحي", "Behind every trusted listing is a wide-awake admin")]
+            ("أنت عين ديرتنا التي تحرسها", "You're the eye that looks after Diratna"),
+            ("كل طلب تراجعه يجعل التجربة أصدق للناس", "Every request you review keeps Diratna honest"),
+            ("محتوى نظيف، وأناس مرتاحون، هذه مهمتك", "Clean listings and happy people, that's your job"),
+            ("وراء كل نشاط موثوق، مشرف يقظ", "Behind every trusted listing is a wide-awake admin")]
         }
     }
 
@@ -397,11 +581,11 @@ private struct ProfileStats: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            stat("star.circle.fill", "\(points)", L.t("نقطة", "Points"), Theme.goldText)
+            stat("star.circle.fill", "\(points)", L.t("النقاط", "Points"), Theme.goldText)
             divider
-            stat("calendar.circle.fill", "\(bookings)", L.t("حجوزات", "Bookings"), Theme.tealText)
+            stat("calendar.circle.fill", "\(bookings)", L.t("الحجوزات", "Bookings"), Theme.tealText)
             divider
-            stat("bookmark.circle.fill", "\(saved)", L.t("محفوظة", "Saved"), Color(hex: 0xD9534F))
+            stat("bookmark.circle.fill", "\(saved)", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F))
         }
         .padding(.vertical, 14)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
@@ -445,6 +629,16 @@ struct EditProfileView: View {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty
             && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
             && !removesName
+            && SignupForm.organizerFields.allSatisfy { detailError($0) == nil }
+    }
+
+    /// An organizer's answers follow the same checks as sign-up (mobile, Instagram, CR or note).
+    private func detailError(_ field: SignupForm.Field) -> String? {
+        guard let type = session.user?.type, type.isOrganizer, field != .orgName else { return nil }
+        let check = SignupForm()
+        check.type = type
+        check.details = details
+        return check.error(for: field)
     }
 
     var body: some View {
@@ -461,18 +655,30 @@ struct EditProfileView: View {
                 }
             }
             if let type = session.user?.type, type != .admin {
-                Section(type.title) {
+                Section {
                     AccountDetailsFields(type: type, details: $details,
-                                         nameError: removesName ? L.t("الاسم ما يصير فاضي", "The name can't be empty") : nil).padding(.vertical, 6)
+                                         nameError: removesName ? L.t("لا يمكن أن يكون الاسم فارغاً", "The name can't be empty") : nil,
+                                         focusError: detailError(.focus),
+                                         mobileError: detailError(.mobile),
+                                         instagramError: detailError(.instagram),
+                                         registrationError: detailError(.registration),
+                                         bioError: detailError(.bio)).padding(.vertical, 6)
+                } header: {
+                    Text(type.title)
+                } footer: {
+                    if type.isOrganizer {
+                        Text(L.t("إذا غيّرت نوع النشاط أو الاسم أو السجل أو النبذة، يعود حسابك إلى مراجعة المشرف.",
+                                 "If you change the activity type, name, CR or note, your account goes back to the admin for review."))
+                    }
                 }
             }
             Section {
                 LabeledContent(L.t("نوع الحساب", "Account type"), value: session.user?.type.title ?? "")
-                LabeledContent(L.t("البريد", "Email"), value: session.user?.email ?? "")
+                LabeledContent(L.t("البريد الإلكتروني", "Email"), value: session.user?.email ?? "")
             }
         }
         .font(.app(15))
-        .navigationTitle(L.t("تعديل البروفايل", "Edit profile"))
+        .navigationTitle(L.t("تعديل الملف الشخصي", "Edit profile"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(L.t("حفظ", "Save")) {
@@ -513,7 +719,7 @@ struct SavedView: View {
         }
         .listStyle(.plain)
         .overlay {
-            if saved.isEmpty { EmptyStateView(icon: "bookmark", title: L.t("ما حفظت شي للحين", "Nothing saved yet"), illustration: "illustration_heritage_houses") }
+            if saved.isEmpty { EmptyStateView(icon: "bookmark", title: L.t("لم تحفظ شيئاً بعد", "Nothing saved yet"), illustration: "illustration_heritage_houses") }
         }
         .navigationTitle(L.t("المحفوظات", "Saved"))
     }
@@ -521,29 +727,99 @@ struct SavedView: View {
 
 // MARK: - Bookings
 
-/// The user's bookings, newest first.
+/// The user's bookings in two tabs (Sprint 4): upcoming (soonest first) and past (newest first).
+/// Past bookings show "Visited" and a short summary, and open the item page where it can be reviewed.
 struct MyBookingsView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(CatalogViewModel.self) private var catalog
+    /// Which tab is shown.
+    enum Tab: Hashable { case upcoming, past }
+    @State private var tab: Tab = .upcoming
+    /// Sprint 4: the past booking being reviewed from this list.
+    @State private var reviewing: Item?
+
+    private var today: Date { Calendar.current.startOfDay(for: Date()) }
+    private var upcoming: [Booking] { session.bookings.filter { $0.date >= today }.sorted { $0.date < $1.date } }
+    private var past: [Booking] { session.bookings.filter { $0.date < today }.sorted { $0.date > $1.date } }
+    private var shown: [Booking] { tab == .upcoming ? upcoming : past }
 
     var body: some View {
-        List(session.bookings) { booking in
-            if let item = catalog.item(id: booking.itemId) {
-                NavigationLink(value: item) { bookingRow(booking, item: item) }
+        List {
+            Section {
+                Picker(L.t("الحجوزات", "Bookings"), selection: $tab) {
+                    Text(L.t("القادمة \(upcoming.count)", "Upcoming \(upcoming.count)")).tag(Tab.upcoming)
+                    Text(L.t("السابقة \(past.count)", "Past \(past.count)")).tag(Tab.past)
+                }
+                .pickerStyle(.segmented)
+            }
+            .listRowBackground(Color.clear)
+
+            if tab == .past && !past.isEmpty {
+                Section {
+                    HStack {
+                        summaryTile("\(past.count)", L.t("الحجوزات السابقة", "Past bookings"))
+                        summaryTile(Fmt.price(past.reduce(0) { $0 + $1.total }), L.t("دفعت", "Spent"))
+                        summaryTile("\(past.count * 50)", L.t("نقاط الحجوزات", "Points from bookings"))
+                    }
+                }
+            }
+
+            if tab == .upcoming {
+                Section {
+                    ForEach(upcoming) { booking in linkRow(booking) }
+                }
             } else {
-                bookingRow(booking, item: nil)
+                // Sprint 4: each past booking has its own "write your review" button (+20 points).
+                ForEach(past) { booking in
+                    Section {
+                        linkRow(booking)
+                        if let item = catalog.item(id: booking.itemId), session.user?.type.isOrganizer == false {
+                            Button { reviewing = item } label: {
+                                Label(L.t("اكتب رأيك (+\(Reward.reviewPoints) نقطة)", "Write your review (+\(Reward.reviewPoints) points)"),
+                                      systemImage: "square.and.pencil")
+                                    .font(.app(14, .semibold))
+                                    .foregroundStyle(Theme.tealText)
+                            }
+                        }
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
+        .sheet(item: $reviewing) { item in BookingReviewSheet(item: item) }
         .overlay {
-            if session.bookings.isEmpty {
-                EmptyStateView(icon: "calendar", title: L.t("ما عندك حجوزات للحين", "No bookings yet"),
-                               message: L.t("احجز نشاط أو سجّل في دورة وبتطلع هني", "Book an activity or join a course and it will show here"),
-                               illustration: "illustration_kayak")
+            if shown.isEmpty {
+                if tab == .upcoming {
+                    EmptyStateView(icon: "calendar", title: L.t("لا توجد حجوزات قادمة", "No upcoming bookings"),
+                                   message: L.t("احجز نشاطاً أو سجّل في دورة، وسيظهر هنا", "Book an activity or join a course and it will show here"),
+                                   illustration: "illustration_kayak")
+                } else {
+                    EmptyStateView(icon: "clock.arrow.circlepath", title: L.t("لا توجد حجوزات سابقة", "No past bookings"),
+                                   message: L.t("بعد أن تحضر حجزك، سيظهر هنا", "After you go to a booking, it shows here"))
+                }
             }
         }
         .navigationTitle(L.t("حجوزاتي", "My bookings"))
         .refreshable { await session.loadBookings() }
+    }
+
+    /// A booking that opens its item's page when the item is still in the app.
+    @ViewBuilder private func linkRow(_ booking: Booking) -> some View {
+        if let item = catalog.item(id: booking.itemId) {
+            NavigationLink(value: item) { bookingRow(booking, item: item) }
+        } else {
+            bookingRow(booking, item: nil)
+        }
+    }
+
+    /// One number with its label, for the past-bookings summary.
+    private func summaryTile(_ value: String, _ title: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.app(16, .bold)).foregroundStyle(Theme.tealText)
+                .minimumScaleFactor(0.7).lineLimit(1)
+            Text(title).font(.app(11)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// One booking with its date, people, ID and price.
@@ -553,6 +829,10 @@ struct MyBookingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(booking.itemTitle).font(.app(15, .semibold))
                 Label(Fmt.fullDay(booking.date), systemImage: "calendar").font(.app(12)).foregroundStyle(Theme.muted)
+                if booking.date < today {
+                    Label(L.t("تمت الزيارة", "Visited"), systemImage: "checkmark.circle.fill")
+                        .font(.app(11, .semibold)).foregroundStyle(Theme.successText)
+                }
                 HStack {
                     Label(booking.time, systemImage: "clock")
                     Label("\(booking.people)", systemImage: "person.2")
@@ -564,6 +844,46 @@ struct MyBookingsView: View {
                     Text(Fmt.price(booking.total)).font(.app(14, .bold)).foregroundStyle(Theme.tealText)
                 }
             }
+        }
+    }
+}
+
+/// Sprint 4: writing a review from "My bookings". Says so if this item already has the user's review.
+private struct BookingReviewSheet: View {
+    let item: Item
+
+    @Environment(SessionViewModel.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewModel = ReviewsViewModel()
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if !loaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if viewModel.hasReview(by: session.user?.id) || session.user?.canAct == false {
+                NavigationStack {
+                    ContentUnavailableView {
+                        Label(session.user?.canAct == false ? L.t("حسابك مقيّد", "Your account is restricted")
+                                                             : L.t("قيّمته من قبل", "You already reviewed this"),
+                              systemImage: session.user?.canAct == false ? "lock" : "star.bubble")
+                    } description: {
+                        Text(session.user?.canAct == false
+                             ? L.t("كتابة التقييم موقوفة حتى تعود صلاحياتك.", "Writing reviews is off until your access is back.")
+                             : L.t("يمكنك رؤية رأيك في صفحة \(item.title).", "You can see your review on the \(item.title) page."))
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button(L.t("تم", "Done")) { dismiss() } }
+                    }
+                }
+                .presentationDetents([.medium])
+            } else {
+                WriteReviewSheet(item: item, viewModel: viewModel)
+            }
+        }
+        .task {
+            await viewModel.load(item)
+            loaded = true
         }
     }
 }
@@ -585,10 +905,12 @@ struct RewardsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 balanceCard(points)
+                historyLink // Sprint 4: where the points came from and where they went
                 if !owned.isEmpty { wallet }
+                badges(points)
                 earnSection
                 VStack(alignment: .leading, spacing: 10) {
-                    sectionTitle(L.t("استبدل نقاطك", "Spend your XP"), icon: "gift.fill")
+                    sectionTitle(L.t("استبدل نقاطك", "Spend your points"), icon: "gift.fill")
                     if session.user?.canAct == false { // F10
                         RestrictedNotice(text: L.t("حسابك مقيّد، فاستبدال المكافآت موقوف", "Your account is restricted, so rewards can't be redeemed"))
                     }
@@ -613,7 +935,7 @@ struct RewardsView: View {
         }
         .onChange(of: points) { withAnimation(.snappy) { shownPoints = points } }
         .refreshable { await session.refreshUser() }
-        .alert(L.t("تستبدل نقاطك؟", "Redeem your points?"), isPresented: isPresented($confirming), presenting: confirming) { reward in
+        .alert(L.t("هل تريد استبدال نقاطك؟", "Redeem your points?"), isPresented: isPresented($confirming), presenting: confirming) { reward in
             Button(L.t("استبدل", "Redeem")) {
                 Task {
                     working = true
@@ -634,6 +956,30 @@ struct RewardsView: View {
 
     /// Rewards the user has and has not used yet.
     private var owned: [Reward] { Reward.all.filter { session.owned($0) > 0 } }
+
+    /// Sprint 4: opens the points history.
+    private var historyLink: some View {
+        NavigationLink { PointsHistoryView() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "list.bullet.rectangle.portrait.fill")
+                    .font(.app(16, .semibold)).foregroundStyle(Theme.tealText)
+                    .frame(width: 38, height: 38)
+                    .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("سجل النقاط", "Points history")).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
+                    Text(L.t("من أين جاءت نقاطك وأين صرفتها", "Where your points came from and where they went"))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward")
+                    .font(.app(13, .semibold)).foregroundStyle(Theme.muted)
+                    .accessibilityHidden(true)
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
+    }
 
     // MARK: Balance
 
@@ -661,7 +1007,8 @@ struct RewardsView: View {
                         Text("\(shownPoints)")
                             .font(.app(38, .heavy))
                             .contentTransition(.numericText(value: Double(shownPoints)))
-                        Text(L.t("نقطة", "XP")).font(.app(15, .bold)).foregroundStyle(Theme.gold)
+                        Text(L.t(L.arabicNoun(shownPoints, singular: "نقطة", plural: "نقاط"), shownPoints == 1 ? "point" : "points"))
+                            .font(.app(15, .bold)).foregroundStyle(Theme.gold)
                     }
                     Label(level.title, systemImage: "rosette")
                         .font(.app(12, .bold))
@@ -674,8 +1021,8 @@ struct RewardsView: View {
             HStack(spacing: 8) {
                 Image(systemName: next == nil ? "checkmark.seal.fill" : "lock.open.fill").foregroundStyle(Theme.gold)
                 if let next {
-                    Text(L.t("باقي \(next.cost - points) نقطة وتفتح: \(next.title)",
-                             "\(next.cost - points) XP to unlock \(next.title)"))
+                    Text(L.t("النقاط المتبقية: \(next.cost - points) لفتح \(next.title)",
+                             "\(next.cost - points) points to unlock \(next.title)"))
                 } else {
                     Text(L.t("كل المكافآت مفتوحة لك!", "Every reward is unlocked for you!"))
                 }
@@ -713,7 +1060,7 @@ struct RewardsView: View {
                                     .background(.white.opacity(0.25), in: Capsule())
                             }
                             Text(reward.title).font(.app(13, .semibold)).lineLimit(2)
-                            Text(L.t("اختارها في صفحة الحجز", "Pick it on the booking form")).font(.app(11)).opacity(0.85)
+                            Text(L.t("اخترها في صفحة الحجز", "Pick it on the booking form")).font(.app(11)).opacity(0.85)
                         }
                         .foregroundStyle(.white)
                         .padding(14)
@@ -725,29 +1072,90 @@ struct RewardsView: View {
         }
     }
 
-    // MARK: How to earn
+    // MARK: Badges
 
-    private var earnSection: some View {
+    /// Every level as a badge. The ones reached are gold; the others show the points still needed.
+    private func badges(_ points: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(L.t("كيف تجمع النقاط؟", "How to earn XP"), icon: "bolt.fill")
-            HStack(spacing: 10) {
-                earnTile("calendar.badge.checkmark", L.t("احجز تجربة", "Book an outing"), Reward.bookingPoints, Theme.teal)
-                earnTile("star.bubble.fill", L.t("اكتب تقييم", "Write a review"), Reward.reviewPoints, Theme.gold)
+            sectionTitle(L.t("شاراتك", "Your badges"), icon: "rosette")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(RewardLevel.steps.indices, id: \.self) { index in
+                    badge(index, points: points)
+                }
             }
         }
     }
 
-    private func earnTile(_ icon: String, _ title: String, _ points: Int, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 40, height: 40)
-                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(title).font(.app(14, .semibold))
-            Text(L.code("+\(points) XP")).font(.app(18, .heavy)).foregroundStyle(Theme.tealText)
+    private func badge(_ index: Int, points: Int) -> some View {
+        let needed = RewardLevel.steps[index]
+        let earned = points >= needed
+        return VStack(spacing: 8) {
+            Image(systemName: RewardLevel.icons[index])
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(earned ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.muted))
+                .frame(width: 58, height: 58)
+                .background(earned ? Theme.gold.opacity(0.16) : Theme.line.opacity(0.6), in: Circle())
+                .overlay(Circle().stroke(earned ? Theme.gold : Theme.line, lineWidth: 2))
+            Text(RewardLevel.titles[index]).font(.app(14, .bold)).foregroundStyle(earned ? Theme.ink : Theme.muted)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            // How many points this badge needs, so everyone knows the goal.
+            Label(needed == 0 ? L.t("من البداية", "From the start") : L.t("تحتاج \(needed) نقطة", "Needs \(needed) points"),
+                  systemImage: "target")
+                .font(.app(12, .semibold))
+                .foregroundStyle(earned ? Theme.goldText : Theme.ink.opacity(0.75))
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background((earned ? Theme.gold : Theme.muted).opacity(0.14), in: Capsule())
+            if earned {
+                Label(L.t("حصلت عليها", "Earned"), systemImage: "checkmark.seal.fill")
+                    .font(.app(11, .semibold)).foregroundStyle(Theme.successText)
+            } else {
+                Label(L.t("النقاط المتبقية: \(needed - points)", "\(needed - points) points to go"), systemImage: "lock.fill")
+                    .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .card()
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: How to earn
+
+    /// The three ways to earn points: booking, a review, and the hobby log.
+    private var earnSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(L.t("كيف تجمع النقاط؟", "How to earn points"), icon: "bolt.fill")
+            VStack(spacing: 0) {
+                earnRow("calendar.badge.checkmark", L.t("احجز تجربة", "Book an outing"), nil,
+                        Reward.bookingPoints, Theme.teal)
+                Divider().padding(.leading, 54)
+                earnRow("star.bubble.fill", L.t("اكتب تقييماً", "Write a review"), L.t("مرة واحدة لكل مكان", "Once for each place"),
+                        Reward.reviewPoints, Theme.gold)
+                Divider().padding(.leading, 54)
+                earnRow("book.pages.fill", L.t("أضف نشاطاً إلى سجل الهوايات", "Add to your hobby log"),
+                        L.t("\(HobbyEntry.paidEntriesPerDay) مرات في اليوم كحد أقصى", "Up to \(HobbyEntry.paidEntriesPerDay) times a day"),
+                        HobbyEntry.pointsPerEntry, Theme.success)
+            }
+            .card()
+        }
+    }
+
+    private func earnRow(_ icon: String, _ title: String, _ note: String?, _ points: Int, _ color: Color) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 42, height: 42)
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.app(14, .semibold)).foregroundStyle(Theme.ink)
+                if let note { Text(note).font(.app(12)).foregroundStyle(Theme.muted) }
+            }
+            Spacer(minLength: 8)
+            Text(L.t("\(L.code("+\(points)")) \(L.arabicNoun(points, singular: "نقطة", plural: "نقاط"))", "+\(points) points"))
+                .font(.app(16, .heavy)).foregroundStyle(Theme.tealText)
+                .lineLimit(1).fixedSize()
+        }
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 
@@ -779,7 +1187,7 @@ struct RewardsView: View {
                 }
                 if unlocked {
                     Button { confirming = reward } label: {
-                        Label(L.t("استبدل بـ \(reward.cost)", "Redeem for \(reward.cost) XP"), systemImage: "sparkles")
+                        Label(L.t("استبدل مقابل \(reward.cost) نقطة", "Redeem for \(reward.cost) points"), systemImage: "sparkles")
                             .font(.app(13, .bold))
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(Theme.goldGradient, in: Capsule())
@@ -791,7 +1199,7 @@ struct RewardsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(max(points, 0)), total: Double(reward.cost)).tint(Theme.gold)
-                        Label(L.t("\(points)/\(reward.cost) نقطة", "\(points)/\(reward.cost) XP"), systemImage: "lock.fill")
+                        Label(L.t("\(points)/\(reward.cost) نقطة", "\(points)/\(reward.cost) points"), systemImage: "lock.fill")
                             .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
                     }
                 }
@@ -831,32 +1239,37 @@ private struct RedeemedSheet: View {
                 .background(reward.color.gradient, in: Circle())
                 .scaleEffect(appear ? 1 : 0.4)
                 .rotationEffect(.degrees(appear ? 0 : -20))
-            Text(L.t("مبروك! المكافأة صارت لك", "It's yours!")).font(.app(22, .bold))
+            Text(L.t("تهانينا! أصبحت المكافأة لك", "It's yours!")).font(.app(22, .bold))
             Text(reward.title).font(.app(16, .semibold)).foregroundStyle(reward.color)
-            Text(L.t("اختارها في صفحة الحجز الجاي وبينزل الخصم على طول.",
+            Text(L.t("اخترها في صفحة حجزك القادم، وسيُطبَّق الخصم مباشرةً.",
                      "Pick it on your next booking form and the discount comes off straight away."))
                 .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            Button(L.t("تمام", "Great")) { dismiss() }.buttonStyle(PrimaryButtonStyle())
+            Button(L.t("رائع", "Great")) { dismiss() }.buttonStyle(PrimaryButtonStyle())
         }
         .padding(24)
         .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true } }
     }
 }
 
-/// A level that grows with the points balance.
+/// A level that grows with the points balance. Each level is also a badge on the points page.
 private struct RewardLevel {
     let points: Int
 
-    private var steps: [Int] { [0, 200, 500, 1000] }
-    private var index: Int { steps.lastIndex { points >= $0 } ?? 0 }
-
-    var title: String {
-        [L.t("مستكشف", "Explorer"), L.t("مغامر", "Adventurer"), L.t("ابن الديرة", "Local Hero"), L.t("أسطورة الديرة", "Diratna Legend")][index]
+    /// The points each level starts at, with its name and icon.
+    static let steps = [0, 200, 500, 1000]
+    static var titles: [String] {
+        [L.t("مستكشف", "Explorer"), L.t("مغامر", "Adventurer"), L.t("ابن الوطن", "Local Hero"), L.t("أسطورة ديرتنا", "Diratna Legend")]
     }
-    var icon: String { ["figure.walk", "map.fill", "star.fill", "crown.fill"][index] }
+    static let icons = ["figure.walk", "map.fill", "star.fill", "crown.fill"]
+
+    private var index: Int { Self.steps.lastIndex { points >= $0 } ?? 0 }
+
+    var title: String { Self.titles[index] }
+    var icon: String { Self.icons[index] }
 
     /// How far the shown points are between this level and the next (0...1).
     func progress(points shown: Int) -> CGFloat {
+        let steps = Self.steps
         guard index < steps.count - 1 else { return 1 }
         let low = steps[index], high = steps[index + 1]
         return CGFloat(min(max(shown - low, 0), high - low)) / CGFloat(high - low)
@@ -913,10 +1326,10 @@ struct InfoPageView: View {
     private var text: String {
         switch kind {
         case .about:
-            L.t("ديرتنا يجمع كل اللي يصير في البحرين في مكان واحد: الفعاليات، الأنشطة، الدورات، التجمعات والافتتاحات الجديدة.\n\nمشروع IT8108 – Group 03.\n\n\(photoCredits)",
-                "Diratna brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nIT8108 project – Group 03.\n\n\(photoCredits)")
+            L.t("ديرتنا تطبيق بحريني يجمع لك كل ما يجري في البحرين في مكان واحد: الفعاليات، والأنشطة، والدورات، والتجمّعات، والافتتاحات الجديدة.\n\nالبحرين جزيرة صغيرة، لكنها مليئة بالحياة: بحر، وتراث، وأسواق قديمة، وفعاليات طوال العام. يساعدك ديرتنا على إيجاد ما يناسبك أنت وأطفالك وعائلتك، وحجزه بسهولة.\n\nصُنع في البحرين 🇧🇭\n\n\(photoCredits)",
+                "Diratna is a Bahraini app that brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nBahrain is a small island full of life: the sea, heritage, old souqs and events all year round. Diratna helps you find what suits you and your family, and book it easily.\n\nMade in Bahrain 🇧🇭\n\n\(photoCredits)")
         case .privacy:
-            L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور اللي ترفعها في Cloudinary. اسمك الأول يطلع مع تعليقاتك. ما نبيع بياناتك، ونستخدمها بس عشان يشتغل التطبيق.",
+            L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور التي ترفعها في Cloudinary. يظهر اسمك الأول مع تعليقاتك. لا نبيع بياناتك، ونستخدمها فقط لتشغيل التطبيق.",
                 "Your account and bookings are stored in Firebase, and photos you upload are stored in Cloudinary. Your first name appears with your reviews. We don't sell your data and only use it to run the app.")
         case .contact:
             L.t("فريق ديرتنا – IT8108 Group 03\nبوليتكنك البحرين، مدينة عيسى\n\nللملاحظات: github.com/7ussaino2005/Diratna/issues",

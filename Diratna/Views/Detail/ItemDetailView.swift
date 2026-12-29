@@ -19,11 +19,16 @@ struct ItemDetailView: View {
 
     private var item: Item? { catalog.item(id: itemID) }
 
+    /// Sprint 4: Activity Providers and Community Hosts only look. Saving, booking and reviews are for Explorers.
+    private var isOrganizer: Bool { session.user?.type.isOrganizer == true }
+    /// Sprint 4: organizers read the reviews but don't write them.
+    private var mayReview: Bool { !isOrganizer }
+
     var body: some View {
         if let item {
             content(item)
         } else {
-            EmptyStateView(icon: "exclamationmark.triangle", title: L.t("ما لقينا هالصفحة", "Item not found"))
+            EmptyStateView(icon: "exclamationmark.triangle", title: L.t("لم يتم العثور على هذه الصفحة", "Item not found"))
         }
     }
 
@@ -63,6 +68,21 @@ struct ItemDetailView: View {
 
                     infoGrid(item)
 
+                    // Sprint 4: where to park, for the places that have it written down.
+                    if let parking = item.parkingNote {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L.t("المواقف", "Parking")).font(.app(15, .bold))
+                                Text(parking).font(.app(13)).foregroundStyle(Theme.ink.opacity(0.85))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } icon: {
+                            Image(systemName: "car.fill").foregroundStyle(item.category.textColor)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
+                    }
+
                     if let offer = item.offer {
                         Label(offer, systemImage: "gift").font(.app(13)).padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,6 +98,7 @@ struct ItemDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card()
 
+                    if let organizer = item.organizer { OrganizerCard(item: item, name: organizer) }
                     mapCard(item)
                     aiCard
                     reviewsCard(item)
@@ -90,13 +111,15 @@ struct ItemDetailView: View {
         .ignoresSafeArea(edges: .top)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await session.toggleSaved(item) }
-                } label: {
-                    Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
+            if !isOrganizer {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await session.toggleSaved(item) }
+                    } label: {
+                        Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
+                    }
+                    .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
                 }
-                .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
             }
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: "\(item.title) – \(item.place)") { Label(L.t("مشاركة", "Share"), systemImage: "square.and.arrow.up") }
@@ -116,9 +139,9 @@ struct ItemDetailView: View {
     private func infoGrid(_ item: Item) -> some View {
         let dateText: String = {
             if item.category == .gatherings, let next = item.nextMeetupDate {
-                return L.t("الجاية \(Fmt.day(next))", "Next: \(Fmt.day(next))")
+                return L.t("الموعد القادم: \(Fmt.day(next))", "Next: \(Fmt.day(next))")
             }
-            if item.category == .openings, let start = item.start { return L.t("افتتح \(Fmt.day(start))", "Opened \(Fmt.day(start))") }
+            if item.category == .openings, let start = item.start { return L.t("افتُتح في \(Fmt.day(start))", "Opened \(Fmt.day(start))") }
             return Fmt.range(item.start, item.end)
         }()
         // Two columns, or one column when the user chose a very large text size.
@@ -126,10 +149,16 @@ struct ItemDetailView: View {
         return LazyVGrid(columns: columns, spacing: 10) {
             InfoTile(icon: "calendar", title: item.category == .openings ? L.t("الافتتاح", "Opening") : L.t("التاريخ", "Date"), value: dateText, color: item.category.textColor)
             InfoTile(icon: "clock", title: item.category == .openings ? L.t("ساعات العمل", "Hours") : L.t("الوقت", "Time"), value: item.time, color: item.category.textColor)
-            InfoTile(icon: "banknote", title: item.category == .gatherings ? L.t("رسوم الباص", "Bus fee") : L.t("السعر", "Price"), value: item.priceText, color: item.category.textColor)
+            InfoTile(icon: "banknote", title: item.category == .gatherings ? L.t("رسوم الحافلة", "Bus fee") : L.t("السعر", "Price"), value: item.priceText, color: item.category.textColor)
             InfoTile(icon: "person.2", title: L.t("الأعمار", "Ages"), value: L.line(item.ages, item.audience.title), color: item.category.textColor)
+            if item.hasPrivateParking {
+                // Sprint 4: private parking, added while booking.
+                InfoTile(icon: "parkingsign.circle", title: L.t("موقف خاص", "Private parking"),
+                         value: L.t("\(Fmt.price(item.parkingPrice)) · يمكنك إضافته عند الحجز", "\(Fmt.price(item.parkingPrice)) · add it while booking"),
+                         color: item.category.textColor)
+            }
             if let meet = item.meetPoint {
-                InfoTile(icon: "bus", title: L.t("نقطة التجمع والباص", "Meeting point & bus"), value: meet, color: item.category.textColor)
+                InfoTile(icon: "bus", title: L.t("نقطة التجمع والحافلة", "Meeting point & bus"), value: meet, color: item.category.textColor)
             }
             InfoTile(icon: "pencil.and.list.clipboard", title: L.t("التسجيل", "Registration"),
                      value: item.bookable ? L.t("احجز من التطبيق", "Book in the app") : L.t("دخول مباشر", "Walk in"), color: item.category.textColor)
@@ -139,7 +168,7 @@ struct ItemDetailView: View {
     /// Seats taken and seats left.
     private func seats(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L.t("\(item.joined) مسجّل من \(item.capacity) · باقي \(item.seatsLeft) مقعد",
+            Text(L.t("\(item.joined) مسجّل من \(item.capacity) · المقاعد المتبقية: \(item.seatsLeft)",
                      "\(item.joined) of \(item.capacity) registered · \(L.plural(item.seatsLeft, "seat", "seats")) left"))
                 .font(.app(14, .semibold))
             ProgressView(value: Double(item.joined), total: Double(max(item.capacity, 1)))
@@ -165,12 +194,15 @@ struct ItemDetailView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(item.place).font(.app(14, .semibold))
-                    Text(item.area).font(.app(12)).foregroundStyle(Theme.muted)
+                    // Sprint 4: the place falls back to the area, so the area is not written twice.
+                    if item.area != item.place {
+                        Text(item.area).font(.app(12)).foregroundStyle(Theme.muted)
+                    }
                 }
                 Spacer()
                 Button {
-                    let name = item.title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-                    if let url = URL(string: "https://maps.apple.com/?daddr=\(item.latitude),\(item.longitude)&q=\(name)") { openURL(url) }
+                    // Sprint 4: directions open in Google Maps (the organizer's own map link when there is one).
+                    if let url = item.googleMapsURL(directions: true) { openURL(url) }
                 } label: {
                     Label(L.t("الاتجاهات", "Directions"), systemImage: "arrow.triangle.turn.up.right.diamond")
                         .font(.app(13, .semibold))
@@ -218,8 +250,8 @@ struct ItemDetailView: View {
             if viewModel.reviews.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "star.bubble").font(.system(size: 30)).foregroundStyle(Theme.gold)
-                    Text(L.t("ما في تقييمات للحين", "No reviews yet")).font(.app(14, .semibold))
-                    Text(L.t("كون أول واحد يشارك تجربته!", "Be the first to share your experience!"))
+                    Text(L.t("لا توجد تقييمات بعد", "No reviews yet")).font(.app(14, .semibold))
+                    Text(L.t("كن أول من يشارك تجربته!", "Be the first to share your experience!"))
                         .font(.app(12)).foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity)
@@ -227,7 +259,9 @@ struct ItemDetailView: View {
             } else {
                 ratingSummary
             }
-            if !viewModel.hasReview(by: session.user?.id), session.user?.canAct == false { // F10
+            if !mayReview {
+                EmptyView()
+            } else if !viewModel.hasReview(by: session.user?.id), session.user?.canAct == false { // F10
                 RestrictedNotice(text: L.t("حسابك مقيّد، فكتابة التقييم موقوفة", "Your account is restricted, so you can't write a review"))
             } else if !viewModel.hasReview(by: session.user?.id) {
                 Button { showReview = true } label: {
@@ -316,17 +350,21 @@ struct ItemDetailView: View {
             if item.bookable, session.user?.canAct == false { // F10
                 RestrictedNotice(text: L.t("حسابك مقيّد، فالحجز موقوف", "Your account is restricted, so booking is switched off"))
             }
+            if item.bookable, isOrganizer {
+                Text(L.t("الحجز متاح لحسابات المستكشفين فقط. حسابك يعرض إعلاناتك.", "Booking is for Explorer accounts only. Your account shows your listings."))
+                    .font(.app(12)).foregroundStyle(Theme.muted)
+            }
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.category == .gatherings ? L.t("رسوم الباص", "Bus fee") : L.t("السعر", "Price"))
+                    Text(item.category == .gatherings ? L.t("رسوم الحافلة", "Bus fee") : L.t("السعر", "Price"))
                         .font(.app(11)).foregroundStyle(Theme.muted)
                     Text(item.priceText).font(.app(19, .bold)).foregroundStyle(item.category.textColor)
                 }
                 Button {
                     if item.bookable {
                         showBooking = true
-                    } else if let url = URL(string: "https://maps.apple.com/?daddr=\(item.latitude),\(item.longitude)") {
-                        openURL(url)
+                    } else if let url = item.googleMapsURL(directions: false) {
+                        openURL(url) // Sprint 4: the place in Google Maps
                     }
                 } label: {
                     Text(ctaTitle(item))
@@ -341,17 +379,19 @@ struct ItemDetailView: View {
     }
 
     /// Full or finished items cannot be booked, and a restricted account cannot book at all (F10).
+    /// Sprint 4: organizers don't book.
     private func canOpen(_ item: Item) -> Bool {
-        !item.bookable || !(item.isFull || item.hasEnded || session.user?.canAct == false)
+        !item.bookable || !(item.isFull || item.hasEnded || session.user?.canAct == false || isOrganizer)
     }
 
     /// Text of the main button.
     private func ctaTitle(_ item: Item) -> String {
-        if item.bookable && item.hasEnded { return L.t("انتهى", "Ended") }
+        if item.bookable && isOrganizer { return L.t("للمستكشفين فقط", "Explorers only") }
+        if item.bookable && item.hasEnded { return L.t("غير متاح للحجز", "Not open for booking") }
         if item.bookable && item.isFull { return L.t("مكتمل", "Full") }
-        if item.category == .gatherings { return L.t("سجّل في اليمعة", "Join the meetup") }
-        if item.bookable { return item.category == .courses ? L.t("سجّل الحين", "Register now") : L.t("احجز الحين", "Book now") }
-        return L.t("افتح في الخريطة", "Open in Maps")
+        if item.category == .gatherings { return L.t("سجّل في التجمّع", "Join the meetup") }
+        if item.bookable { return item.category == .courses ? L.t("سجّل الآن", "Register now") : L.t("احجز الآن", "Book now") }
+        return L.t("افتح في خرائط Google", "Open in Google Maps")
     }
 }
 
@@ -380,5 +420,131 @@ struct InfoTile: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Sprint 4: who runs the listing (activity provider or community host), and a link to their
+/// Instagram account when they have one.
+private struct OrganizerCard: View {
+    let item: Item
+    let name: String
+
+    private var isHost: Bool { item.category == .gatherings }
+    /// The organizer tile and the Instagram logo share one column, so both texts start on the same line.
+    private let iconColumn: CGFloat = 44
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: isHost ? "person.2.fill" : "building.2.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: iconColumn, height: iconColumn)
+                    .background(item.category.color, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isHost ? L.t("المستضيف", "Hosted by") : L.t("الجهة المنظِّمة", "Organized by"))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                    Text(name).font(.app(16, .bold)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+
+            if let handle = item.instagramHandle {
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(height: 1)
+                    .padding(.leading, iconColumn + 12)
+                    .padding(.vertical, 12)
+                if let url = item.instagramURL {
+                    Link(destination: url) { instagramRow(handle, opens: true) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L.t("حساب إنستغرام: \(handle)", "Instagram account: \(handle)"))
+                        .accessibilityHint(L.t("يفتح الحساب في إنستغرام", "Opens it in Instagram"))
+                } else { // a made-up demo account: shown, never opened
+                    instagramRow(handle, opens: false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(L.t("حساب إنستغرام: \(handle)", "Instagram account: \(handle)"))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func instagramRow(_ handle: String, opens: Bool) -> some View {
+        HStack(spacing: 12) {
+            InstagramLogo(size: 34)
+                .frame(width: iconColumn)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: "\u{2066}@\(handle)\u{2069}") // stays left to right inside Arabic text
+                    .font(.app(15, .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(L.t("إنستغرام", "Instagram"))
+                    .font(.app(12)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 8)
+            if opens {
+                Image(systemName: "arrow.up.forward")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Theme.ink.opacity(0.7))
+                    .frame(width: 30, height: 30)
+                    .background(Theme.bg, in: Circle())
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// The Instagram logo: the white glyph on Instagram's gradient, drawn with shapes in the proportions
+/// of the official icon, so it stays sharp at every size. Used only to link to an Instagram account.
+struct InstagramLogo: View {
+    let size: CGFloat
+
+    var body: some View {
+        let tile = RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous)
+        let line = size * 0.0655
+        tile
+            // Yellow from the bottom left, through orange and pink, to magenta at the top right…
+            .fill(RadialGradient(stops: [
+                .init(color: Color(hex: 0xFFDD55), location: 0),
+                .init(color: Color(hex: 0xFFDD55), location: 0.1),
+                .init(color: Color(hex: 0xFF543E), location: 0.5),
+                .init(color: Color(hex: 0xC837AB), location: 1)
+            ], center: UnitPoint(x: 0.26, y: 1.06), startRadius: 0, endRadius: size * 0.94))
+            // …with the blue-purple glow along the top left.
+            .overlay {
+                EllipticalGradient(stops: [
+                    .init(color: Color(hex: 0x3771C8), location: 0),
+                    .init(color: Color(hex: 0x3771C8), location: 0.128),
+                    .init(color: Color(hex: 0x4F39E4).opacity(0.5), location: 0.564),
+                    .init(color: Color(hex: 0x6600FF).opacity(0), location: 1)
+                ], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+                .frame(width: size * 3.6, height: size * 0.87)
+                .rotationEffect(.degrees(-11.3))
+                .offset(x: size * -0.665, y: size * -0.429)
+            }
+            .overlay { // the camera body
+                RoundedRectangle(cornerRadius: size * 0.212, style: .circular)
+                    .strokeBorder(.white, lineWidth: line)
+                    .frame(width: size * 0.727, height: size * 0.727)
+            }
+            .overlay { // the lens
+                Circle()
+                    .strokeBorder(.white, lineWidth: line)
+                    .frame(width: size * 0.3735, height: size * 0.3735)
+            }
+            .overlay { // the flash
+                Circle()
+                    .fill(.white)
+                    .frame(width: size * 0.0873, height: size * 0.0873)
+                    .offset(x: size * 0.194, y: size * -0.194)
+            }
+            .clipShape(tile)
+            .frame(width: size, height: size)
+            .environment(\.layoutDirection, .leftToRight) // a logo is never mirrored
+            .accessibilityHidden(true)
     }
 }

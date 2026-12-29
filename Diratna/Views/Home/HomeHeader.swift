@@ -21,9 +21,9 @@ enum DayPart {
 
     var question: String {
         switch self {
-        case .morning: L.t("يوم جديد.. وين نبدأ؟", "A new day. Where shall we start?")
-        case .afternoon: L.t("وين بتروح اليوم؟", "Where to today?")
-        case .evening: L.t("وين السهرة الليلة؟", "Where to tonight?")
+        case .morning: L.t("يوم جديد.. من أين نبدأ؟", "A new day. Where shall we start?")
+        case .afternoon: L.t("إلى أين اليوم؟", "Where to today?")
+        case .evening: L.t("إلى أين الليلة؟", "Where to tonight?")
         }
     }
 
@@ -118,7 +118,7 @@ struct HomeHeader: View {
     private var liveLabel: some View {
         HStack(spacing: 8) {
             Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(Theme.gold)
-            Text(L.t("\(liveCount) شغّالة الحين في البحرين", "\(liveCount) happening now in Bahrain"))
+            Text(L.t("يُقام الآن في البحرين: \(liveCount)", "\(liveCount) happening now in Bahrain"))
         }
         .font(.app(13, .semibold))
         .accessibilityElement(children: .combine)
@@ -188,8 +188,15 @@ struct PointsCard: View {
     }
 
     private var message: String {
-        guard let next else { return L.t("تقدر تستبدل أي مكافأة!", "You can redeem any reward!") }
-        return L.t("باقي \(next.cost - points) نقطة على: \(next.title)", "\(next.cost - points) points to go: \(next.title)")
+        guard let next else { return L.t("يمكنك استبدال أي مكافأة!", "You can redeem any reward!") }
+        let left = next.cost - points
+        let leftText = L.arabicCount(left, one: "نقطة واحدة", two: "نقطتان", few: "نقاط", many: "نقطة")
+        return L.t("يتبقى \(leftText) للحصول على: \(next.title)", "\(L.plural(left, "point", "points")) to go: \(next.title)")
+    }
+
+    /// The word after the big number: «نقاط» for 3 to 10 points, «نقطة» otherwise ("point" or "points").
+    private var pointsWord: String {
+        L.t(L.arabicNoun(points, singular: "نقطة", plural: "نقاط"), points == 1 ? "point" : "points")
     }
 
     var body: some View {
@@ -199,7 +206,7 @@ struct PointsCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("\(points)").font(.app(26, .heavy)).foregroundStyle(Theme.ink)
-                        Text(L.t("نقطة", "points")).font(.app(13, .semibold)).foregroundStyle(Theme.goldText)
+                        Text(pointsWord).font(.app(13, .semibold)).foregroundStyle(Theme.goldText)
                     }
                     Text(message).font(.app(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                 }

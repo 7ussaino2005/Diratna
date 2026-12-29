@@ -12,6 +12,20 @@ enum Fmt {
         return L.t("\(number) د.ب", "BD \(number)")
     }
 
+    /// Sprint 4: an amount of money for income and payments, such as "BD 12", "BD 2.50" or "BD 3.125".
+    /// Unlike `price`, 0 reads "BD 0", and fils (3 decimals) are kept so an audit sees the exact amount.
+    static func money(_ value: Double) -> String {
+        let number: String
+        if value.truncatingRemainder(dividingBy: 1) == 0 {
+            number = String(format: "%.0f", value)
+        } else if abs(value * 100 - (value * 100).rounded()) < 0.0001 {
+            number = String(format: "%.2f", value)
+        } else {
+            number = String(format: "%.3f", value)
+        }
+        return L.t("\(number) د.ب", "BD \(number)")
+    }
+
     /// "4:00 PM" in the current language.
     static func hour(_ hour: Int) -> String {
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
@@ -86,7 +100,7 @@ enum Fmt {
 
     /// "From 1 December to 30 December", or a single day.
     static func range(_ start: Date?, _ end: Date?) -> String {
-        guard let start else { return L.t("متوفر طول السنة", "Available all year") }
+        guard let start else { return L.t("متوفر طوال العام", "Available all year") }
         guard let end, !Calendar.current.isDate(start, inSameDayAs: end) else { return day(start) }
         return L.t("من \(day(start)) إلى \(day(end))", "\(day(start)) – \(day(end))")
     }

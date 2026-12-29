@@ -20,7 +20,7 @@ final class ReviewsViewModel {
             reviews = try await store.fetchReviews(itemId: item.id)
             summary = await AISummaryService.summarize(reviews: reviews, itemTitle: item.title)
         } catch {
-            summary = L.t("ما قدرنا نحمّل التعليقات", "Couldn't load the reviews")
+            summary = L.t("تعذّر تحميل التعليقات", "Couldn't load the reviews")
         }
     }
 

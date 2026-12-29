@@ -37,7 +37,7 @@ struct AccessFacts: View {
             if !access.reasonText.isEmpty { fact(L.t("السبب", "Reason"), access.reasonText) }
             if let date = access.changedAt { fact(L.t("من", "Since"), Fmt.fullDay(date)) }
             if access.status == .restricted {
-                fact(L.t("ينتهي", "Ends"), access.until.map { L.line(Fmt.fullDay($0), Fmt.time($0)) } ?? L.t("لين يرفعه الأدمن", "When an admin lifts it"))
+                fact(L.t("ينتهي", "Ends"), access.until.map { L.line(Fmt.fullDay($0), Fmt.time($0)) } ?? L.t("حتى يرفعه المشرف", "When an admin lifts it"))
             }
             if let setBy { fact(L.t("بواسطة", "Set by"), setBy) }
         }
@@ -73,7 +73,7 @@ struct RestrictedCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(L.t("حسابك مقيّد", "Your account is restricted"), systemImage: AccountStatus.restricted.icon)
                 .font(.app(16, .bold)).foregroundStyle(Theme.goldText)
-            Text(L.t("تقدر تتصفح وتحفظ، بس هالأشياء موقوفة:", "You can still browse and save, but these are switched off:"))
+            Text(L.t("يمكنك التصفح والحفظ، لكن ما يلي موقوف:", "You can still browse and save, but these are switched off:"))
                 .font(.app(13)).foregroundStyle(Theme.muted)
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(AccountStatus.restricted.blocked, id: \.self) { line in
@@ -104,7 +104,7 @@ struct BannedView: View {
                     .background(Theme.danger.opacity(0.12), in: Circle())
                     .accessibilityHidden(true)
                 Text(L.t("حسابك محظور", "Your account is banned")).font(.app(24, .bold))
-                Text(L.t("ما تقدر تستخدم ديرتنا بهالحساب حالياً. إذا تشوف إن هذا غلط، تواصل معنا.",
+                Text(L.t("لا يمكنك استخدام ديرتنا بهذا الحساب حالياً. إذا كنت ترى أن هذا خطأ، فتواصل معنا.",
                          "You can't use Diratna with this account right now. If you think this is a mistake, contact us."))
                     .font(.app(15)).foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)

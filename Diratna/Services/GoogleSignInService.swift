@@ -95,9 +95,9 @@ enum GoogleSignInError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: L.t("الدخول بحساب Google مو مفعّل بعد في Firebase", "Google sign-in isn't set up in Firebase yet")
-        case .noScreen: L.t("ما قدرنا نفتح صفحة Google، حاول مرة ثانية", "Could not open Google's page, please try again")
-        case .badResponse: L.t("ما قدرنا نقرأ رد Google، حاول مرة ثانية", "Could not read Google's response, please try again")
+        case .notConfigured: L.t("تسجيل الدخول بحساب Google غير مفعّل بعد في Firebase", "Google sign-in isn't set up in Firebase yet")
+        case .noScreen: L.t("تعذّر فتح صفحة Google، حاول مرة أخرى", "Could not open Google's page, please try again")
+        case .badResponse: L.t("تعذّرت قراءة رد Google، حاول مرة أخرى", "Could not read Google's response, please try again")
         }
     }
 }

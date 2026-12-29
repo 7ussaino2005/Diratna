@@ -2,9 +2,25 @@
 
 import SwiftUI
 
-/// The five tabs of the app. iPad can also show them as a sidebar.
+/// The tabs of the app. Sprint 4: organizers have their own tabs. Visitors and the admin share the
+/// visitor's tabs; the admin panel is on the admin's Profile. iPad can also show the tabs as a sidebar.
 struct MainTabView: View {
-    /// Identifies each tab.
+    @Environment(SessionViewModel.self) private var session
+
+    var body: some View {
+        Group {
+            switch session.appMode {
+            case .visitor: VisitorTabs()
+            case .organizer: OrganizerTabs()
+            }
+        }
+        // Another account type starts on its first tab.
+        .id(session.appMode)
+    }
+}
+
+/// Visitors and the admin: browse, pick, book and keep points.
+private struct VisitorTabs: View {
     enum TabID: Hashable { case home, categories, pick, bookings, profile }
     @State private var selection: TabID = .home
 
@@ -16,11 +32,35 @@ struct MainTabView: View {
             Tab(L.t("الأقسام", "Categories"), systemImage: "square.grid.2x2", value: TabID.categories) {
                 NavigationStack { CategoriesView().appDestinations() }
             }
-            Tab(L.t("اختار لي", "Pick for me"), systemImage: "dice", value: TabID.pick) {
+            Tab(L.t("اختر لي", "Pick for me"), systemImage: "dice", value: TabID.pick) {
                 NavigationStack { LuckyPickView().appDestinations() }
             }
             Tab(L.t("حجوزاتي", "Bookings"), systemImage: "calendar", value: TabID.bookings) {
                 NavigationStack { MyBookingsView().appDestinations() }
+            }
+            Tab(L.t("حسابي", "Profile"), systemImage: "person", value: TabID.profile) {
+                NavigationStack { ProfileView().appDestinations() }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+    }
+}
+
+/// Organizers: their dashboard, a new listing, their listings and their account.
+private struct OrganizerTabs: View {
+    enum TabID: Hashable { case dashboard, add, listings, profile }
+    @State private var selection: TabID = .dashboard
+
+    var body: some View {
+        TabView(selection: $selection) {
+            Tab(L.t("لوحتي", "Dashboard"), systemImage: "chart.bar", value: TabID.dashboard) {
+                NavigationStack { ProviderDashboardView().appDestinations() }
+            }
+            Tab(L.t("أضف إعلاناً", "Add listing"), systemImage: "plus.circle", value: TabID.add) {
+                NavigationStack { AddListingTab { selection = .listings }.appDestinations() }
+            }
+            Tab(L.t("إعلاناتي", "My listings"), systemImage: "doc.text", value: TabID.listings) {
+                NavigationStack { MyRequestsView().appDestinations() }
             }
             Tab(L.t("حسابي", "Profile"), systemImage: "person", value: TabID.profile) {
                 NavigationStack { ProfileView().appDestinations() }

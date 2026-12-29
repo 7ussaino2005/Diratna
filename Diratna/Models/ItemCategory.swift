@@ -21,10 +21,10 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .events: L.t("مهرجانات وحفلات ومعارض", "Festivals, concerts and exhibitions")
-        case .activities: L.t("كورة، تنس، خيل، بحر وصحراء", "Football, tennis, horses, sea and desert")
+        case .activities: L.t("كرة القدم، تنس، خيل، بحر وصحراء", "Football, tennis, horses, sea and desert")
         case .courses: L.t("طبخ، مهارات البيت، إسعافات", "Cooking, home skills, first aid")
-        case .openings: L.t("محلات، مطاعم وكافيهات", "Shops, restaurants and cafés")
-        case .gatherings: L.t("يمعات دورية، الرسوم حق الباص بس", "Regular meetups, fee covers the bus only")
+        case .openings: L.t("محلات، مطاعم ومقاهٍ", "Shops, restaurants and cafés")
+        case .gatherings: L.t("تجمعات دورية، والرسوم للحافلة فقط", "Regular meetups, fee covers the bus only")
         }
     }
 
@@ -102,11 +102,11 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     var subTypes: [SubType] {
         switch self {
         case .activities:
-            [.init(id: "football", ar: "كورة", en: "Football", icon: "soccerball"),
+            [.init(id: "football", ar: "كرة القدم", en: "Football", icon: "soccerball"),
              .init(id: "tennis", ar: "تنس", en: "Tennis", icon: "tennisball"),
              .init(id: "horse", ar: "ركوب الخيل", en: "Horse riding", icon: "figure.equestrian.sports"),
-             .init(id: "bike", ar: "سياكل", en: "Cycling", icon: "bicycle"),
-             .init(id: "adventure", ar: "مغامرات وطلعات", en: "Adventures", icon: "tent"),
+             .init(id: "bike", ar: "ركوب الدراجات", en: "Cycling", icon: "bicycle"),
+             .init(id: "adventure", ar: "مغامرات ورحلات", en: "Adventures", icon: "tent"),
              .init(id: "heritage", ar: "تراث", en: "Heritage", icon: "building.columns")]
         case .courses:
             [.init(id: "cooking", ar: "طبخ وحلويات", en: "Cooking & sweets", icon: "frying.pan"),
@@ -132,7 +132,7 @@ enum Audience: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: L.t("للكل", "Everyone")
+        case .all: L.t("للجميع", "Everyone")
         case .kids: L.t("للأطفال", "Kids")
         case .adults: L.t("للكبار", "Adults")
         }

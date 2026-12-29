@@ -103,8 +103,8 @@ struct SearchResultsView: View {
         .background(Theme.bg)
         .overlay {
             if results.isEmpty {
-                EmptyStateView(icon: "magnifyingglass", title: L.t("ما لقينا \"\(query)\"", "No results for \"\(query)\""),
-                               message: L.t("جرّب كلمة ثانية", "Try another word"))
+                EmptyStateView(icon: "magnifyingglass", title: L.t("لا توجد نتائج لـ «\(query)»", "No results for \"\(query)\""),
+                               message: L.t("جرّب كلمة أخرى", "Try another word"))
             }
         }
     }
@@ -148,8 +148,8 @@ struct ExploreView: View {
                     .padding(.horizontal)
 
                 if results.isEmpty {
-                    EmptyStateView(icon: "line.3.horizontal.decrease.circle", title: L.t("ما في شي بهالفلتر", "Nothing matches these filters"),
-                                   message: L.t("جرّب يوم ثاني أو امسح الفلاتر", "Try another day or clear the filters"),
+                    EmptyStateView(icon: "line.3.horizontal.decrease.circle", title: L.t("لا يوجد ما يطابق خيارات التصفية", "Nothing matches these filters"),
+                                   message: L.t("جرّب يوماً آخر أو امسح خيارات التصفية", "Try another day or clear the filters"),
                                    illustration: "illustration_pottery")
                 } else if gridMode {
                     LazyVGrid(columns: columns, spacing: 12) {
@@ -231,7 +231,7 @@ struct ExploreView: View {
                 Button {
                     pickedItem = results.randomElement()
                 } label: {
-                    Label(L.t("اختار لي", "Pick for me"), systemImage: "dice")
+                    Label(L.t("اختر لي", "Pick for me"), systemImage: "dice")
                         .font(.app(12, .semibold))
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .padding(.horizontal, 12).frame(height: 44)
@@ -306,7 +306,7 @@ struct FilterSheet: View {
             ScrollView {
                 VStack(spacing: 14) {
                     if category == .activities || category == .courses || category == nil {
-                        section(L.t("لمنو؟", "Who is it for?"), icon: "person.2") {
+                        section(L.t("لمن؟", "Who is it for?"), icon: "person.2") {
                             ForEach(Audience.allCases) { a in
                                 chip(a == .all ? L.t("الكل", "All") : a.title, selected: filter.audience == a) { $0.audience = a }
                             }
@@ -347,7 +347,7 @@ struct FilterSheet: View {
             .safeAreaInset(edge: .bottom) {
                 let total = count { _ in }
                 Button { dismiss() } label: {
-                    Text(total == 0 ? L.t("ما في نتائج", "No results") : L.t("عرض \(total) نتيجة", "Show \(L.plural(total, "result", "results"))"))
+                    Text(total == 0 ? L.t("لا توجد نتائج", "No results") : L.t("عرض \(total) نتيجة", "Show \(L.plural(total, "result", "results"))"))
                         .contentTransition(.numericText())
                 }
                 .buttonStyle(PrimaryButtonStyle(color: tint, enabled: total > 0))

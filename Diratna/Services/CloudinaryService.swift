@@ -18,7 +18,7 @@ enum CloudinaryService {
     /// What can go wrong with an upload.
     enum UploadError: LocalizedError {
         case notConfigured, badResponse
-        var errorDescription: String? { L.t("ما قدرنا نرفع الصورة", "The photo couldn't be uploaded") }
+        var errorDescription: String? { L.t("تعذّر رفع الصورة", "The photo couldn't be uploaded") }
     }
 
     /// Uploads one JPEG image and returns its https address.

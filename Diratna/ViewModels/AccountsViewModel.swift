@@ -27,7 +27,7 @@ final class AccountsViewModel {
         } catch {
             // The usual reason for a refusal here: the database still has the rules from before F10.
             errorMessage = FirestoreService.isPermissionDenied(error)
-                ? L.t("قاعدة البيانات رفضت الطلب. يمكن قواعدها مو محدّثة للحين.",
+                ? L.t("رفضت قاعدة البيانات الطلب. ربما لم تُحدَّث قواعدها بعد.",
                       "The database refused this request. Its rules may not be updated yet.")
                 : error.localizedDescription
         }
