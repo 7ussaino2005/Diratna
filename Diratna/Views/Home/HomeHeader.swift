@@ -2,25 +2,48 @@
 
 import SwiftUI
 
-/// The picture and greeting change with the time of day.
+/// The picture and greeting change with the time of day, on Bahrain time:
+/// - 12:00 AM – 5:30 AM: night. "Good morning" with a night photo, because the sun is not up yet.
+/// - 5:31 AM – 11:59 AM: morning. "Good morning" with a sunrise photo.
+/// - 12:00 PM – Asr: afternoon. "Good afternoon" (مساء النور) with a midday photo.
+/// - Asr – 11:59 PM: evening. "Good evening" with a sunset photo.
+/// Asr is worked out for Manama each day (`PrayerTime`).
 enum DayPart {
-    case morning, afternoon, evening
+    case night, morning, afternoon, evening
 
     /// The part of the day right now.
-    static var now: DayPart {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: .morning
-        case 12..<17: .afternoon
-        default: .evening
-        }
+    static var now: DayPart { at(Date()) }
+
+    /// The part of the day at a given moment.
+    static func at(_ date: Date) -> DayPart {
+        let time = PrayerTime.calendar.dateComponents([.hour, .minute], from: date)
+        let minutes = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        if minutes <= 5 * 60 + 30 { return .night }
+        if minutes < 12 * 60 { return .morning }
+        return date < PrayerTime.asr(on: date) ? .afternoon : .evening
+    }
+
+    /// The next moment the part of the day changes: 5:31 AM, 12:00 PM, Asr or midnight.
+    static func nextChange(after date: Date) -> Date {
+        let calendar = PrayerTime.calendar
+        let day = calendar.startOfDay(for: date)
+        let midnight = calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(24 * 3600)
+        let changes = [day.addingTimeInterval((5 * 60 + 31) * 60), day.addingTimeInterval(12 * 3600),
+                       PrayerTime.asr(on: date), midnight]
+        return changes.first { $0 > date } ?? midnight
     }
 
     var greeting: String {
-        self == .morning ? L.t("صباح الخير", "Good morning") : L.t("مساء الخير", "Good evening")
+        switch self {
+        case .night, .morning: L.t("صباح الخير", "Good morning")
+        case .afternoon: L.t("مساء النور", "Good afternoon")
+        case .evening: L.t("مساء الخير", "Good evening")
+        }
     }
 
     var question: String {
         switch self {
+        case .night: L.t("تخطّط ليومك؟", "Planning your day?")
         case .morning: L.t("يوم جديد.. من أين نبدأ؟", "A new day. Where shall we start?")
         case .afternoon: L.t("إلى أين اليوم؟", "Where to today?")
         case .evening: L.t("إلى أين الليلة؟", "Where to tonight?")
@@ -29,17 +52,33 @@ enum DayPart {
 
     var icon: String {
         switch self {
-        case .morning: "sun.horizon.fill"
+        case .night: "moon.stars.fill"
+        case .morning: "sunrise.fill"
         case .afternoon: "sun.max.fill"
-        case .evening: "moon.stars.fill"
+        case .evening: "sunset.fill"
         }
     }
 
+    /// A real photo of Bahrain for each part of the day.
     var photo: String {
         switch self {
-        case .morning: "home_morning"
-        case .afternoon: "bahrain_fort_hero"
-        case .evening: "home_evening"
+        case .night: "home_evening"         // Manama skyline at night
+        case .morning: "home_morning"       // Bahrain in the morning
+        case .afternoon: "bahrain_fort_hero" // Bahrain Fort at midday
+        case .evening: "home_sunset"        // late light over Muharraq
+        }
+    }
+}
+
+/// Wakes the Home header only when the part of the day changes (5:31 AM, 12:00 PM, Asr and midnight),
+/// so the greeting stays right when the app is left open, without a timer running every second.
+struct DayPartSchedule: TimelineSchedule {
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next: Date? = startDate
+        return AnyIterator {
+            guard let current = next else { return nil }
+            next = DayPart.nextChange(after: current)
+            return current
         }
     }
 }
@@ -53,26 +92,28 @@ struct HomeHeader: View {
     /// Height of the status bar, so the photo can reach the top of the screen.
     let topInset: CGFloat
 
-    private let part = DayPart.now
-
     var body: some View {
-        VStack(spacing: 0) {
-            banner
-            PointsCard(points: points)
-                .padding(.horizontal)
-                .padding(.top, -44) // floats over the waves
+        // F2: the greeting and photo follow the time of day, and change by themselves when the app stays open.
+        TimelineView(DayPartSchedule()) { context in
+            let part = DayPart.at(context.date)
+            VStack(spacing: 0) {
+                banner(part, date: context.date)
+                PointsCard(points: points)
+                    .padding(.horizontal)
+                    .padding(.top, -44) // floats over the waves
+            }
         }
     }
 
     // MARK: Banner
 
-    private var banner: some View {
+    private func banner(_ part: DayPart, date: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image("LogoWhite").resizable().scaledToFit().frame(height: 58)
                     .accessibilityLabel("Diratna")
                 Spacer()
-                Label(Fmt.fullDay(Date()), systemImage: part.icon)
+                Label(Fmt.fullDay(date), systemImage: part.icon)
                     .font(.app(12, .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 9)
                     .background(.black.opacity(0.3), in: Capsule())
@@ -92,7 +133,7 @@ struct HomeHeader: View {
         .padding(.top, 10)
         .padding(.bottom, 118)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { photo }
+        .background { photo(part) }
     }
 
     /// Looks like a text field and opens the search screen.
@@ -125,11 +166,12 @@ struct HomeHeader: View {
     }
 
     /// The Bahrain photo. It reaches behind the status bar and stretches when the page is pulled down.
-    private var photo: some View {
+    /// A dark gradient keeps the white text readable on bright morning and midday photos, in light and dark mode.
+    private func photo(_ part: DayPart) -> some View {
         Color.clear
             .overlay { Image(part.photo).resizable().scaledToFill() }
             .overlay {
-                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.25), Theme.tealDark.opacity(0.6)],
+                LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.35), Theme.tealDark.opacity(0.65)],
                                startPoint: .top, endPoint: .bottom)
             }
             .clipped()
