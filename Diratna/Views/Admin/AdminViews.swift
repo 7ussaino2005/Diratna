@@ -50,6 +50,10 @@ struct AdminDashboardView: View {
                 NavigationLink { AdminAccountsView() } label: {
                     Label(L.t("الحسابات والصلاحيات", "Accounts & access"), systemImage: "person.2.fill")
                 }
+                // Final polish: confidential reports about activities, with the penalty decision.
+                NavigationLink { AdminReportsView() } label: {
+                    Label(L.t("البلاغات", "Reports"), systemImage: "flag.fill")
+                }
                 // Sprint 4: complaints & suggestions from visitors and organizers, with replies.
                 NavigationLink { AdminFeedbackView() } label: {
                     Label(L.t("الشكاوى والمقترحات", "Complaints & suggestions"), systemImage: "bubble.left.and.text.bubble.right.fill")

@@ -16,6 +16,8 @@ struct ItemDetailView: View {
     @State private var viewModel = ReviewsViewModel()
     @State private var showBooking = false
     @State private var showReview = false
+    @State private var showReport = false
+    @State private var alreadyReported = false
 
     private var item: Item? { catalog.item(id: itemID) }
 
@@ -23,6 +25,13 @@ struct ItemDetailView: View {
     private var isOrganizer: Bool { session.user?.type.isOrganizer == true }
     /// Sprint 4: organizers read the reviews but don't write them.
     private var mayReview: Bool { !isOrganizer }
+
+    /// Final polish: anyone signed in can report an activity, except its own organizer and admins
+    /// (admins act on listings directly).
+    private func mayReport(_ item: Item) -> Bool {
+        guard let user = session.user else { return false }
+        return !user.isAdmin && item.ownerId != user.id
+    }
 
     var body: some View {
         if let item {
@@ -124,6 +133,24 @@ struct ItemDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: "\(item.title) – \(item.place)") { Label(L.t("مشاركة", "Share"), systemImage: "square.and.arrow.up") }
             }
+            if mayReport(item) {
+                ToolbarItem(placement: .primaryAction) {
+                    let reported = ReportActivityViewModel.hasReported(item.id, uid: session.user?.id)
+                    Button {
+                        if reported { alreadyReported = true } else { showReport = true }
+                    } label: {
+                        Image(systemName: reported ? "flag.fill" : "flag")
+                    }
+                    .accessibilityLabel(reported ? L.t("أبلغت عن هذا النشاط", "You reported this activity")
+                                                 : L.t("الإبلاغ عن النشاط", "Report activity"))
+                }
+            }
+        }
+        .sheet(isPresented: $showReport) { ReportActivitySheet(item: item) }
+        .alert(L.t("أبلغت عن هذا النشاط من قبل", "You already reported this activity"), isPresented: $alreadyReported) {
+            Button(L.t("حسناً", "OK")) {}
+        } message: {
+            Text(L.t("بلاغك لدى فريق ديرتنا وهو قيد المراجعة. شكراً لك.", "The Diratna team has your report and is reviewing it. Thank you."))
         }
         .safeAreaInset(edge: .bottom) { bottomBar(item) }
         .sheet(isPresented: $showBooking) { BookingSheet(item: item) }

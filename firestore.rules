@@ -381,6 +381,8 @@ service cloud.firestore {
         return before.bookable == true
           && before.get('hidden', false) == false
           && before.get('awaitingPayment', false) == false
+          // Final polish: nor one suspended after a report, until its suspension ends.
+          && !(before.get('suspendedUntil', request.time) > request.time)
           && (before.capacity == 0 || after.joined == before.joined + booking.people)
           && (parking == 0 || (before.get('parkingPrice', 0) > 0 && near(parking, before.get('parkingPrice', 0))))
           && near(booking.total + booking.discount, subtotal + parking)
@@ -495,6 +497,67 @@ service cloud.firestore {
         && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 1000
         && request.resource.data.repliedBy == request.auth.uid
         && request.resource.data.repliedAt == request.time;
+    }
+
+    // ---------- Final polish: confidential reports about an activity ----------
+    // Only admins read reports, so the organizer and other users never see who reported what.
+    // The id is "<activityId>_<reporter uid>" and people cannot change a report, so each person
+    // reports an activity once. Keep equal to Models/Report.swift.
+    match /reports/{id} {
+      allow read: if isAdmin();
+      allow create: if (isAdmin() && sampleReport(id))
+        || (signedIn() && !banned(myAccount()) && ownReport(id));
+      allow update: if isAdmin()
+        && changed().hasOnly(['status', 'penalty', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['pending', 'reviewed', 'actionTaken', 'dismissed']
+        && request.resource.data.penalty in ['none', 'warning', 'suspension', 'removal']
+        && (request.resource.data.penalty == 'none' || request.resource.data.status == 'actionTaken')
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+
+      // The fields every report has, with their types and sizes.
+      function reportShape(id) {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['reportId', 'activityId', 'activityTitle', 'providerId', 'reporterUserId',
+                                 'reason', 'details', 'status', 'penalty', 'createdAt', 'isSample',
+                                 'reviewedBy', 'reviewedAt'])
+          && d.keys().hasAll(['reportId', 'activityId', 'activityTitle', 'providerId', 'reporterUserId',
+                              'reason', 'details', 'status', 'createdAt'])
+          && d.reportId == id
+          && d.activityId is string && d.activityId.size() > 0
+          && d.activityTitle is string && d.activityTitle.size() > 0 && d.activityTitle.size() <= 200
+          && d.providerId is string
+          && d.reporterUserId is string && d.reporterUserId.size() > 0
+          && d.reason in ['misleading', 'unsafe', 'inappropriate', 'scam', 'wrongInfo', 'other']
+          && d.details is string && d.details.size() <= 1000
+          && (d.reason != 'other' || d.details.size() >= 10)
+          && d.createdAt is timestamp;
+      }
+
+      // A person's own report: new, about a listing that exists, with the listing's organizer as saved
+      // on it. Nobody reports their own listing.
+      function ownReport(id) {
+        let d = request.resource.data;
+        return reportShape(id)
+          && d.keys().hasOnly(['reportId', 'activityId', 'activityTitle', 'providerId', 'reporterUserId',
+                               'reason', 'details', 'status', 'createdAt'])
+          && id == d.activityId + '_' + request.auth.uid
+          && d.reporterUserId == request.auth.uid
+          && d.status == 'pending'
+          && d.providerId == get(itemPath(d.activityId)).data.get('ownerId', '')
+          && d.providerId != request.auth.uid
+          && d.createdAt == request.time;
+      }
+
+      // "Load demo data" (admins): sample reports with past dates and decisions.
+      function sampleReport(id) {
+        let d = request.resource.data;
+        return reportShape(id)
+          && d.get('isSample', false) == true
+          && d.status in ['pending', 'reviewed', 'actionTaken', 'dismissed']
+          && d.get('penalty', 'none') in ['none', 'warning', 'suspension', 'removal'];
+      }
     }
 
     // ---------- Sprint 4: terms of use that the admin can edit ----------
