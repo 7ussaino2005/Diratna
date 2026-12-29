@@ -65,7 +65,12 @@ struct ExploreFilter: Equatable {
 @MainActor
 @Observable
 final class CatalogViewModel {
-    var items: [Item] = []
+    var items: [Item] = [] {
+        didSet { searchTexts.removeAll() } // new or edited listings: their search text is made again
+    }
+    /// Each item's text in the form search compares, made once per item and kept, so typing stays
+    /// smooth: a screen reads its results several times per redraw.
+    @ObservationIgnored private var searchTexts: [String: String] = [:]
     var isLoading = false
     var errorMessage: String?
     /// Sprint 4: when the items were last loaded. Listings are renewed as they load, so a new day needs a new load.
@@ -155,6 +160,15 @@ final class CatalogViewModel {
 
     // MARK: Filtering
 
+    /// The item's titles, area and place in the form search compares (see `SmartSuggestions.normalize`).
+    private func searchText(for item: Item) -> String {
+        if let made = searchTexts[item.id] { return made }
+        let made = SmartSuggestions.normalize([item.titleAR, item.titleEN, item.areaAR, item.areaEN,
+                                               item.placeAR, item.placeEN].joined(separator: " "))
+        searchTexts[item.id] = made
+        return made
+    }
+
     /// Applies the search text, the filters and the sort order.
     func filtered(category: ItemCategory?, filter: ExploreFilter) -> [Item] {
         let cal = Calendar.current
@@ -190,8 +204,7 @@ final class CatalogViewModel {
             case .over15: if item.price <= 15 { return false }
             }
             if !words.isEmpty {
-                let haystack = SmartSuggestions.normalize([item.titleAR, item.titleEN, item.areaAR, item.areaEN,
-                                                           item.placeAR, item.placeEN].joined(separator: " "))
+                let haystack = searchText(for: item)
                 if !words.allSatisfy({ haystack.contains($0) }) { return false }
             }
             return true

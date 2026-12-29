@@ -908,6 +908,7 @@ private struct BookingReviewSheet: View {
 struct RewardsView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var redeemed: Reward?
     @State private var confirming: Reward?
     @State private var working = false
@@ -999,8 +1000,11 @@ struct RewardsView: View {
     private func balanceCard(_ points: Int) -> some View {
         let level = RewardLevel(points: points)
         let next = Reward.all.sorted { $0.cost < $1.cost }.first { $0.cost > points }
+        // With very large text the ring goes above the balance, so the number keeps its width.
+        let top = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                               : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
         return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 16) {
+            top {
                 ZStack {
                     Circle().stroke(.white.opacity(0.18), lineWidth: 9)
                     Circle()
@@ -1023,12 +1027,14 @@ struct RewardsView: View {
                         Text(L.t(L.arabicNoun(shownPoints, singular: "نقطة", plural: "نقاط"), shownPoints == 1 ? "point" : "points"))
                             .font(.app(15, .bold)).foregroundStyle(Theme.gold)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5) // shrinks a little before a number or word would break in two
                     Label(level.title, systemImage: "rosette")
                         .font(.app(12, .bold))
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(.white.opacity(0.16), in: Capsule())
                 }
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
 
             VStack(alignment: .leading, spacing: 8) {
