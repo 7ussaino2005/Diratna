@@ -1194,9 +1194,13 @@ private struct ListingPreviewCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // No photo yet: the category's real photo, the same one the published listing shows.
-            kind.color
-                .overlay { Image(kind.category.photo).resizable().scaledToFill() }
+            LinearGradient(colors: [kind.color.opacity(0.85), kind.color], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay { Image(kind.category.illustration).resizable().scaledToFill().opacity(0.35) }
+                .overlay {
+                    Image(systemName: kind.icon)
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundStyle(kind.category.tint)
+                }
                 .overlay {
                     if let url = cover?.url {
                         RemotePhoto(urlString: url)
@@ -1556,10 +1560,16 @@ private struct MyListingCard: View {
         .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
     }
 
-    /// The cover photo, or the category's real photo (the one the published listing shows) when there is none.
+    /// The cover photo, or the type's colour and drawing when there is no photo.
     private var cover: some View {
-        request.kind.color
-            .overlay { Image(request.kind.category.photo).resizable().scaledToFill() }
+        LinearGradient(colors: [request.kind.color.opacity(0.85), request.kind.color],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay { Image(request.kind.category.illustration).resizable().scaledToFill().opacity(0.35) }
+            .overlay {
+                Image(systemName: request.kind.icon)
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(request.kind.category.tint)
+            }
             .overlay {
                 if let url = request.photoURLs.first ?? request.logoURL {
                     RemotePhoto(urlString: url)

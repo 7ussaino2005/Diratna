@@ -2,16 +2,23 @@
 
 import SwiftUI
 
-/// Item picture: the Cloudinary photo, or a real photo from the app. It is never empty: an item without
-/// a photo of its own shows a real photo of its category. Every screen (Home, Search, Details, Bookings,
-/// Saved) uses this view, so an item always shows the same photo everywhere.
+/// Item picture: the Cloudinary photo, a photo from the app, or a drawing with the item's symbol.
+/// Every screen (Home, Search, Details, Bookings, Saved) uses this view, so an item always shows the
+/// same picture everywhere. A photo added to the app as "item_<id>" is picked up by itself.
 /// The photo is an overlay, so a wide photo is cropped and never stretches the card.
 struct ItemThumb: View {
     let item: Item
     var corner: CGFloat = 14
 
     var body: some View {
-        item.category.color.opacity(0.25) // seen only for a moment while a photo from the internet loads
+        LinearGradient(colors: [item.category.color.opacity(0.85), item.category.color],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay { Image(item.category.illustration).resizable().scaledToFill().opacity(0.35) }
+            .overlay {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 30, weight: .light))
+                    .foregroundStyle(item.category.tint)
+            }
             .overlay { photo }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             // Clipping only hides the part of a photo outside the frame; SwiftUI would still count taps there.
@@ -27,7 +34,7 @@ struct ItemThumb: View {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let image): image.resizable().scaledToFill()
-                case .failure: appPhoto // the photo did not load: the app's photo instead of an empty box
+                case .failure: appPhoto // the photo did not load: the app's picture instead of an empty box
                 default: ProgressView().tint(item.category.tint)
                 }
             }
@@ -36,17 +43,22 @@ struct ItemThumb: View {
         }
     }
 
+    /// The item's picture inside the app; with none, the drawing underneath shows.
+    @ViewBuilder
     private var appPhoto: some View {
-        Image(Self.appPhotoName(for: item)).resizable().scaledToFill()
+        if let name = Self.appPhotoName(for: item) {
+            Image(name).resizable().scaledToFill()
+        }
     }
 
-    /// The item's photo inside the app: the one saved on the item, a photo added for it as "item_<id>",
-    /// or a real photo of its category. Drawings ("illustration_…") are never used as an item's photo.
-    static func appPhotoName(for item: Item) -> String {
+    /// The item's picture inside the app: its own photo, a photo added for it as "item_<id>" (which
+    /// replaces a drawing such as "illustration_kayak"), then its drawing. Nil when there is none.
+    static func appPhotoName(for item: Item) -> String? {
         if let name = item.photoName, !name.hasPrefix("illustration_"), AppAsset.exists(name) { return name }
         let own = "item_" + item.id
         if AppAsset.exists(own) { return own }
-        return item.category.photo
+        if let name = item.photoName, AppAsset.exists(name) { return name }
+        return nil
     }
 }
 
