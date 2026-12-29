@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The sections of the terms. Each action in the app points to its own section.
 enum TermsTopic: String, CaseIterable, Identifiable {
-    case account, booking, meetups, reviews, listings, points, photos, privacy
+    case account, booking, meetups, reviews, listings, points, reports, photos, privacy
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .reviews: "star.bubble"
         case .listings: "storefront"
         case .points: "gift"
+        case .reports: "flag"
         case .photos: "photo"
         case .privacy: "lock"
         }
@@ -29,6 +30,7 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .reviews: L.t("التعليقات", "Reviews")
         case .listings: L.t("المحلات والفعاليات والإعلانات", "Listings and ads")
         case .points: L.t("النقاط والمكافآت", "Points and rewards")
+        case .reports: L.t("البلاغات والعقوبات", "Reports and penalties")
         case .photos: L.t("الصور", "Photos")
         case .privacy: L.t("بياناتك", "Your data")
         }
@@ -78,10 +80,21 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .points:
             [L.t("يحصل المستخدم على **50 نقطة** عن كل حجز، و**20 نقطة** عن أول تقييم لكل تجربة، و**5 نقاط** عن إضافة نشاط إلى سجل الهوايات، بحد أقصى ثلاث مرات في اليوم.",
                  "Users earn **50 points** for each booking, **20 points** for the first review of each experience, and **5 points** for adding an activity to their hobby log, up to three times a day."),
+             L.t("**تُستخدم النقاط في قسم المكافآت** للحصول على خصومات، وتُستخدم المكافأة مرة واحدة في حجز واحد.",
+                 "**Points are used in the Rewards section** for discounts. A reward is used once, in one booking."),
              L.t("لا يجوز استخدام أكثر من خصم واحد في الحجز الواحد.",
                  "Only one discount may be used per booking."),
              L.t("النقاط والمكافآت صالحة داخل التطبيق فقط، **ولا يمكن استبدالها بمبالغ نقدية**.",
-                 "Points and rewards are valid only within the app **and cannot be exchanged for cash**.")]
+                 "Points and rewards are valid only within the app **and cannot be exchanged for cash**."),
+             L.t("**يحق لديرتنا إزالة النقاط** التي يُحصل عليها بإساءة الاستخدام، مثل الحجوزات أو التقييمات الوهمية.",
+                 "**Diratna may remove points** earned through abuse, such as fake bookings or fake reviews.")]
+        case .reports:
+            [L.t("**البلاغات سرية:** لا يطّلع عليها إلا إدارة ديرتنا، ولا تُكشف هوية المُبلِّغ للمنظّم ولا لأي مستخدم آخر.",
+                 "**Reports are confidential:** only the Diratna administration reads them, and the reporter's identity is never shown to the organizer or to other users."),
+             L.t("تراجع الإدارة كل بلاغ، وتُطبَّق العقوبات بشكل متدرّج: **الأولى إنذار، والثانية إيقاف الإعلان مؤقتاً، والثالثة أو الجسيمة حذف الإعلان** مع إمكانية إيقاف الحساب.",
+                 "Every report is reviewed, and penalties are applied step by step: **1st a warning, 2nd a temporary suspension of the listing, 3rd or serious: removal of the listing**, and the account may be suspended."),
+             L.t("**البلاغ الكاذب أو المسيء مخالفة لهذه الشروط** أيضاً.",
+                 "**A false or abusive report is also a violation** of these terms.")]
         case .photos:
             [L.t("يُرجى رفع الصور التي تملكونها أو التي يحق لكم استخدامها فقط.",
                  "Please upload only photos that you own or are entitled to use."),

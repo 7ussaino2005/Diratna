@@ -115,8 +115,12 @@ struct ReportActivitySheet: View {
                 .frame(minHeight: 44)
                 .disabled(!viewModel.canSend)
             } footer: {
-                if viewModel.reason == nil {
-                    Text(L.t("اختر سبب البلاغ أولاً.", "Choose a reason first."))
+                VStack(spacing: 4) {
+                    if viewModel.reason == nil {
+                        Text(L.t("اختر سبب البلاغ أولاً.", "Choose a reason first."))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    TermsNote(L.t("البلاغات تخضع لشروط الاستخدام.", "Reports follow the terms of use."), topic: .reports)
                 }
             }
         }
