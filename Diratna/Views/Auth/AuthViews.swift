@@ -462,58 +462,261 @@ struct FlowLayout: Layout {
 
 // MARK: - Verify email
 
-/// Waits for the user to open the link Firebase sent by email.
+/// F1: "Check your email" after sign-up. Shows the address, opens the Mail app, checks the link,
+/// resends it once a minute, and lets the person start again with another email.
 struct VerifyEmailView: View {
     @Environment(SessionViewModel.self) private var session
-    @State private var message: String?
-    @State private var checking = false
+    @Environment(\.openURL) private var openURL
+    @State private var viewModel = VerifyEmailViewModel()
+    @State private var showChangeEmail = false
+
+    private var email: String { session.user?.email ?? "" }
 
     var body: some View {
         ScrollView {
-        VStack(spacing: 16) {
-            StepIndicator(step: 2)
-            Image(systemName: "envelope.badge")
-                .font(.system(size: 40))
-                .foregroundStyle(Theme.tealText)
-                .frame(width: 84, height: 84)
-                .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 26))
-                .padding(.top, 30)
-            Text(L.t("تأكيد البريد الإلكتروني", "Verify your email")).font(.app(24, .bold))
-            Text(L.t("أرسلنا رابط تأكيد إلى", "We sent a verification link to"))
-                .font(.app(14)).foregroundStyle(Theme.muted)
-            Text(session.user?.email ?? "").font(.app(15, .semibold))
-            Text(L.t("افتح البريد الإلكتروني واضغط على الرابط، ثم عد إلى هنا.", "Open the email, tap the link, then come back here."))
-                .font(.app(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            if let message { Text(message).font(.app(13)).foregroundStyle(Theme.goldText).multilineTextAlignment(.center) }
-            Button {
-                Task {
-                    checking = true
-                    let verified = await session.checkEmailVerified()
-                    if !verified {
-                        message = L.t("لم يتم تأكيد البريد الإلكتروني بعد", "Email not verified yet")
-                    }
-                    checking = false
+            VStack(spacing: 18) {
+                StepIndicator(step: 2)
+                Image("Logo")
+                    .resizable().scaledToFit()
+                    .frame(width: 84)
+                    .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
+                    .padding(.top, 6)
+                envelope
+                VStack(spacing: 8) {
+                    Text(L.t("تحقّق من بريدك الإلكتروني", "Check your email"))
+                        .font(.app(24, .bold))
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(L.t("أرسلنا رابط التأكيد إلى", "We sent a verification link to"))
+                        .font(.app(14)).foregroundStyle(Theme.muted)
+                    emailChip
+                    Text(L.t("اضغط على الرابط في الرسالة لتأكيد حسابك، ثم عُد إلى هنا وتابع.",
+                             "Tap the link in the email to verify your account, then come back here and continue."))
+                        .font(.app(14)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            } label: {
-                if checking { ProgressView().tint(.white) } else { Text(L.t("أكدت بريدي", "I've verified")) }
+                if let notice = viewModel.notice {
+                    VerifyNotice(notice: notice)
+                        .transition(.opacity)
+                }
+                VStack(spacing: 12) {
+                    Button(action: openMail) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "envelope.open.fill").accessibilityHidden(true)
+                            Text(L.t("فتح تطبيق البريد", "Open Mail app"))
+                        }
+                        .font(.app(16, .semibold))
+                        .foregroundStyle(Theme.tealText)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        Task { await viewModel.checkVerified(session) }
+                    } label: {
+                        if viewModel.isChecking {
+                            ProgressView().tint(.white)
+                                .accessibilityLabel(L.t("جارٍ التحقق", "Checking"))
+                        } else {
+                            Text(L.t("أكّدت بريدي، متابعة", "I've verified, continue"))
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(viewModel.isChecking)
+                }
+                resendButton
+                Text(L.t("لم تجد الرسالة؟ تحقّق من مجلد الرسائل غير المرغوب فيها.", "Can't find it? Check your spam or junk folder."))
+                    .font(.app(12)).foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                Divider().padding(.vertical, 2)
+                Button(L.t("البريد غير صحيح؟ غيّره", "Wrong email? Change it")) { showChangeEmail = true }
+                    .font(.app(14, .semibold))
+                    .foregroundStyle(Theme.tealText)
+                    .frame(minHeight: 44)
+                HStack(spacing: 28) {
+                    Button(L.t("لاحقاً", "Later")) { session.skipVerification() }
+                        .foregroundStyle(Theme.muted)
+                    Button(L.t("تسجيل الخروج", "Log out")) { session.logout() }
+                        .foregroundStyle(Theme.muted)
+                }
+                .font(.app(13))
+                .frame(minHeight: 44)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            Button(L.t("إعادة إرسال الرابط", "Resend link")) { Task { message = await session.resendVerification() } }
-                .font(.app(14, .semibold))
-                .frame(minHeight: 44)
-            Button(L.t("لاحقاً", "Later")) { session.skipVerification() }
-                .font(.app(13)).foregroundStyle(Theme.muted)
-                .frame(minHeight: 44)
-            Button(L.t("تسجيل الخروج", "Log out")) { session.logout() }
-                .font(.app(13)).frame(minHeight: 44)
-        }
-        .padding(24)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
+            .padding(24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .animation(.easeOut(duration: 0.2), value: viewModel.notice)
         }
         // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
         .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
+        .onAppear { viewModel.start(uid: session.user?.id) }
+        .sheet(isPresented: $showChangeEmail) {
+            ChangeEmailSheet(email: email, viewModel: viewModel)
+        }
+    }
+
+    // MARK: Parts
+
+    private var envelope: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "envelope.fill")
+                .font(.system(size: 38))
+                .foregroundStyle(Theme.tealText)
+                .frame(width: 92, height: 92)
+                .background(Theme.tealLight, in: Circle())
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(.white, Theme.gold)
+                .offset(x: 2, y: -2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var emailChip: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "at").font(.app(13, .semibold)).accessibilityHidden(true)
+            Text(email).font(.app(15, .semibold)).lineLimit(1).truncationMode(.middle)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+        .environment(\.layoutDirection, .leftToRight) // an email address always reads left to right
+        .accessibilityLabel(L.t("البريد: \(email)", "Email: \(email)"))
+    }
+
+    /// "Resend email", or the seconds left before it can be sent again.
+    private var resendButton: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let wait = viewModel.secondsLeft(at: context.date)
+            Button {
+                Task { await viewModel.resend(session) }
+            } label: {
+                if viewModel.isResending {
+                    ProgressView()
+                } else if wait > 0 {
+                    Text(L.t("يمكنك إعادة الإرسال بعد \(L.arabicCount(wait, one: "ثانية واحدة", two: "ثانيتين", few: "ثوانٍ", many: "ثانية"))",
+                             "You can resend in \(wait)s"))
+                        .monospacedDigit()
+                } else {
+                    Text(L.t("لم تصلك الرسالة؟ أعد الإرسال", "Didn't get it? Resend email"))
+                }
+            }
+            .font(.app(14, .semibold))
+            .foregroundStyle(wait > 0 ? Theme.muted : Theme.tealText)
+            .frame(minHeight: 44)
+            .disabled(wait > 0 || viewModel.isResending)
+        }
+    }
+
+    private func openMail() {
+        guard let url = URL(string: "message://") else { return }
+        openURL(url) { accepted in
+            if !accepted {
+                viewModel.notice = .warning(L.t("تعذّر فتح تطبيق البريد. يُرجى فتح تطبيق بريدك الإلكتروني بنفسك.",
+                                                "Couldn't open the Mail app. Please open your email app yourself."))
+            }
+        }
+    }
+}
+
+/// A message above the buttons: sent (teal), not verified yet (gold) or a problem (red).
+private struct VerifyNotice: View {
+    let notice: VerifyEmailViewModel.Notice
+
+    private var style: (icon: String, text: String, color: Color, fill: Color) {
+        switch notice {
+        case .info(let text): ("checkmark.circle.fill", text, Theme.tealText, Theme.teal)
+        case .warning(let text): ("hourglass", text, Theme.goldText, Theme.gold)
+        case .problem(let text): ("exclamationmark.triangle.fill", text, Theme.dangerText, Theme.danger)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: style.icon).accessibilityHidden(true)
+            Text(style.text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.app(13, .semibold))
+        .foregroundStyle(style.color)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(style.fill.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Wrong email?": removes the new, unverified account after checking the password, so the person
+/// can sign up again with the right email. Logging out instead keeps the account.
+private struct ChangeEmailSheet: View {
+    let email: String
+    let viewModel: VerifyEmailViewModel
+
+    @Environment(SessionViewModel.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(L.t("لاستخدام بريد آخر، يُحذف هذا الحساب غير المؤكَّد (\(email))، ثم يمكنك إنشاء حساب جديد بالبريد الصحيح.",
+                             "To use a different email, this unverified account (\(email)) is removed. You can then sign up again with the right email."))
+                        .font(.app(14))
+                }
+                Section {
+                    SecureField(L.t("كلمة المرور", "Password"), text: $password)
+                        .textContentType(.password)
+                        .submitLabel(.done)
+                } header: {
+                    Text(L.t("أكّد بكلمة المرور", "Confirm with your password"))
+                } footer: {
+                    if let problem = session.errorMessage {
+                        Text(problem).foregroundStyle(Theme.dangerText)
+                    }
+                }
+                Section {
+                    Button(role: .destructive) {
+                        Task { await remove() }
+                    } label: {
+                        if viewModel.isChangingEmail {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else {
+                            Text(L.t("حذف الحساب والتسجيل من جديد", "Remove and sign up again")).frame(maxWidth: .infinity)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .disabled(password.isEmpty || viewModel.isChangingEmail)
+                }
+                Section {
+                    Button(L.t("تسجيل الخروج فقط", "Just log out")) { session.logout() }
+                        .frame(minHeight: 44)
+                        .disabled(viewModel.isChangingEmail)
+                } footer: {
+                    Text(L.t("تسجيل الخروج يُبقي الحساب، ويمكنك تأكيده لاحقاً.", "Logging out keeps the account; you can verify it later."))
+                }
+            }
+            .font(.app(15))
+            .navigationTitle(L.t("تغيير البريد", "Change email"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("إلغاء", "Cancel")) { dismiss() }.disabled(viewModel.isChangingEmail)
+                }
+            }
+        }
+        .appLayoutDirection()
+        .interactiveDismissDisabled(viewModel.isChangingEmail)
+        .onAppear { session.errorMessage = nil }
+    }
+
+    /// On success the session signs out and the app goes back to the start, which closes this sheet.
+    private func remove() async {
+        _ = await viewModel.changeEmail(session, password: password)
     }
 }
 

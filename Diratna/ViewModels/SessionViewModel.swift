@@ -167,7 +167,8 @@ final class SessionViewModel {
                 await auth.deleteCurrentUser() // don't leave an account without a profile
                 throw error
             }
-            try? await auth.sendEmailVerification()
+            // F1: the verification screen waits a minute after this email before offering to resend it.
+            if (try? await auth.sendEmailVerification()) != nil { VerifyEmailViewModel.rememberSent(uid: uid) }
             user = newUser
             await saveFirstDetails(form.details)
             phase = .verifyEmail
@@ -301,20 +302,15 @@ final class SessionViewModel {
     }
 
     /// Checks with Firebase whether the user opened the link in the email.
-    func checkEmailVerified() async -> Bool {
-        let verified = await auth.reloadVerified()
+    func checkEmailVerified() async throws -> Bool {
+        let verified = try await auth.reloadVerified()
         if verified, phase != .blocked { phase = .onboarding } // F10: a ban that arrived meanwhile stays
         return verified
     }
 
-    /// Sends the verification email again and returns a message for the user.
-    func resendVerification() async -> String {
-        do {
-            try await auth.sendEmailVerification()
-            return L.t("أرسلنا الرابط مرة أخرى", "We sent the link again")
-        } catch {
-            return AuthService.message(for: error)
-        }
+    /// Sends the verification email again. The screen shows the message (VerifyEmailViewModel).
+    func resendVerification() async throws {
+        try await auth.sendEmailVerification()
     }
 
     /// Lets the demo continue without opening the email.

@@ -87,8 +87,9 @@ final class AuthService {
     }
 
     /// Reloads the user from the server and returns whether the email is now verified.
-    func reloadVerified() async -> Bool {
-        try? await auth.currentUser?.reload()
+    /// Throws when the server can't be reached, so the screen can say so instead of "not verified yet".
+    func reloadVerified() async throws -> Bool {
+        try await auth.currentUser?.reload()
         return auth.currentUser?.isEmailVerified ?? false
     }
 
