@@ -11,6 +11,13 @@ final class VerifyEmailViewModel {
     /// A line shown above the buttons: good news, a gentle warning, or a problem.
     enum Notice: Equatable {
         case info(String), warning(String), problem(String)
+
+        /// The words of the message, also read aloud by VoiceOver when it appears.
+        var text: String {
+            switch self {
+            case .info(let text), .warning(let text), .problem(let text): text
+            }
+        }
     }
 
     /// Seconds to wait before the link can be sent again (Firebase also limits how often).

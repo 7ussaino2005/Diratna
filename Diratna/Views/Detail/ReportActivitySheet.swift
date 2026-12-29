@@ -19,6 +19,13 @@ struct ReportActivitySheet: View {
             }
             .navigationTitle(L.t("الإبلاغ عن النشاط", "Report activity"))
             .navigationBarTitleDisplayMode(.inline)
+            // VoiceOver hears that the report was sent, or why it was not.
+            .onChange(of: viewModel.sent) { _, sent in
+                if sent { AccessibilityNotification.Announcement(L.t("شكراً لك، وصل بلاغك", "Thank you, your report was sent")).post() }
+            }
+            .onChange(of: viewModel.errorMessage) { _, problem in
+                if let problem { AccessibilityNotification.Announcement(problem).post() }
+            }
             .toolbar {
                 if !viewModel.sent {
                     ToolbarItem(placement: .cancellationAction) {

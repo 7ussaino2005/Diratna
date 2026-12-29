@@ -555,6 +555,10 @@ struct VerifyEmailView: View {
         .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
         .onAppear { viewModel.start(uid: session.user?.id) }
+        // VoiceOver reads each new message (sent, not verified yet, a problem) as it appears.
+        .onChange(of: viewModel.notice) { _, notice in
+            if let notice { AccessibilityNotification.Announcement(notice.text).post() }
+        }
         .sheet(isPresented: $showChangeEmail) {
             ChangeEmailSheet(email: email, viewModel: viewModel)
         }
