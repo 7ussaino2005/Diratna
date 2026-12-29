@@ -207,7 +207,7 @@ struct AdminRequestDetailView: View {
                 }
                 if request.status == .priced || (request.status == .approved && request.fee > 0) {
                     Section {
-                        LabeledContent(L.t("سعر النشر", "Listing price"), value: Fmt.price(request.fee))
+                        LabeledContent(L.t("سعر النشر", "Listing price"), value: Fmt.money(request.fee))
                         if request.status == .priced {
                             Text(L.t("أُرسل السعر إلى المنظّم، ويُنشر للزوار بعد أن يدفع.", "The price was sent to the organizer. It goes live after they pay."))
                                 .font(.app(13)).foregroundStyle(Theme.muted)

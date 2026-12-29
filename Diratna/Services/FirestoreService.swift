@@ -321,17 +321,19 @@ final class FirestoreService {
     /// Sprint 4 (points history): the user's own reviews on the given places, with their dates.
     /// The review id is the user id, so each place is one read, all at the same time.
     /// A place without a review, or one that cannot be read, is left out.
-    func ownReviews(uid: String, itemIds: [String]) async -> [(itemId: String, date: Date?)] {
+    /// A read that fails (for example offline) throws, so its points are never shown as "earlier points".
+    func ownReviews(uid: String, itemIds: [String]) async throws -> [(itemId: String, date: Date?)] {
         let refs = itemIds.map { ($0, db.collection("items").document($0).collection("reviews").document(uid)) }
-        return await withTaskGroup(of: (String, Bool, Date?).self) { group in
+        return try await withThrowingTaskGroup(of: (String, Bool, Date?).self) { group in
             for (itemId, ref) in refs {
                 group.addTask {
-                    guard let snap = try? await ref.getDocument(), snap.exists else { return (itemId, false, nil) }
+                    let snap = try await ref.getDocument()
+                    guard snap.exists else { return (itemId, false, nil) }
                     return (itemId, true, (snap.data()?["createdAt"] as? Timestamp)?.dateValue())
                 }
             }
             var found: [(itemId: String, date: Date?)] = []
-            for await (itemId, exists, date) in group where exists { found.append((itemId, date)) }
+            for try await (itemId, exists, date) in group where exists { found.append((itemId, date)) }
             return found
         }
     }

@@ -14,7 +14,9 @@ enum Fmt {
 
     /// Sprint 4: an amount of money for income and payments, such as "BD 12", "BD 2.50" or "BD 3.125".
     /// Unlike `price`, 0 reads "BD 0", and fils (3 decimals) are kept so an audit sees the exact amount.
-    static func money(_ value: Double) -> String {
+    static func money(_ amount: Double) -> String {
+        // Rounded to fils first, so a sum such as 0.7 + 0.1 + 0.2 (0.9999…) reads "BD 1", not "BD 1.00".
+        let value = (amount * 1000).rounded() / 1000
         let number: String
         if value.truncatingRemainder(dividingBy: 1) == 0 {
             number = String(format: "%.0f", value)

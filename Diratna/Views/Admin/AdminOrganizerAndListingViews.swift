@@ -178,6 +178,7 @@ private struct OrganizerReviewDetailView: View {
             OrganizerRejectSheet(name: displayName, removing: review.status == .approved) { reason in
                 Task { await decide(approved: false, reason: reason) }
             }
+            .appLayoutDirection()
         }
     }
 

@@ -89,12 +89,15 @@ struct PointsHistoryView: View {
         do {
             let bookings = try await store.fetchBookings(uid: user.id)
             let hobbies = try await store.fetchHobbies(uid: user.id)
-            // Reviews are saved under each place with the user's id, so the places the user
-            // booked, logged or saved are checked for one.
-            var placeIds = Set(bookings.map(\.itemId))
-            placeIds.formUnion(hobbies.compactMap(\.itemId))
-            placeIds.formUnion(user.saved)
-            let reviews = await store.ownReviews(uid: user.id, itemIds: Array(placeIds))
+            // Reviews are saved under each place with the user's id. Any place can be reviewed, even one
+            // that was never booked, so every place is a candidate; a place with no reviews at all is skipped,
+            // which keeps the reads few. Places no longer in the app (from the user's own lists) are always checked.
+            var candidates = Set(bookings.map(\.itemId))
+            candidates.formUnion(hobbies.compactMap(\.itemId))
+            candidates.formUnion(user.saved)
+            candidates.formUnion(catalog.items.map(\.id))
+            let placeIds = candidates.filter { id in catalog.item(id: id).map { $0.reviewCount > 0 } ?? true }
+            let reviews = try await store.ownReviews(uid: user.id, itemIds: Array(placeIds))
 
             let titles = Dictionary(bookings.map { ($0.itemId, $0.itemTitle) }, uniquingKeysWith: { first, _ in first })
                 .merging(hobbies.compactMap { entry in entry.itemId.map { ($0, entry.title) } }, uniquingKeysWith: { first, _ in first })

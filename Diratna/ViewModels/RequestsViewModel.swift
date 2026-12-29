@@ -159,7 +159,10 @@ final class RequestsViewModel {
             await catalog.load()
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = FirestoreService.isPermissionDenied(error)
+                ? L.t("تعذّر إتمام الدفع: رفضت قاعدة البيانات الطلب. يُرجى المحاولة لاحقاً أو التواصل مع إدارة ديرتنا.",
+                      "The payment couldn't be completed: the database refused it. Please try again later or contact Diratna.")
+                : error.localizedDescription
             return false
         }
     }

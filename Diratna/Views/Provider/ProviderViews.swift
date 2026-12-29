@@ -1625,7 +1625,7 @@ private struct MyListingCard: View {
             HStack {
                 Label(L.t("سعر النشر", "Listing price"), systemImage: "tag.fill")
                 Spacer()
-                Text(Fmt.price(request.fee)).font(.app(18, .bold))
+                Text(Fmt.money(request.fee)).font(.app(18, .bold))
             }
             .font(.app(13, .semibold))
             .padding(12)
@@ -1782,7 +1782,7 @@ struct RequestRow: View {
                 HStack {
                     Label(L.t("سعر النشر", "Listing price"), systemImage: "tag.fill")
                     Spacer()
-                    Text(Fmt.price(request.fee)).font(.app(18, .bold))
+                    Text(Fmt.money(request.fee)).font(.app(18, .bold))
                 }
                 .font(.app(13, .semibold))
                 .padding(10)
@@ -1865,7 +1865,7 @@ struct PriceOfferActions: View {
     var body: some View {
         VStack(spacing: 10) {
             Button { showPayment = true } label: {
-                Label(L.t("ادفع \(Fmt.price(request.fee)) وانشر", "Pay \(Fmt.price(request.fee)) and publish"), systemImage: "creditcard.fill")
+                Label(L.t("ادفع \(Fmt.money(request.fee)) وانشر", "Pay \(Fmt.money(request.fee)) and publish"), systemImage: "creditcard.fill")
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(working)
@@ -1889,6 +1889,7 @@ struct PriceOfferActions: View {
         .frame(maxWidth: .infinity)
         .sheet(isPresented: $showPayment) {
             ListingPaymentSheet(request: request, viewModel: viewModel)
+                .appLayoutDirection()
         }
     }
 }
