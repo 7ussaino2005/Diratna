@@ -508,7 +508,7 @@ final class SessionViewModel {
             user?.photoURL = url
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.photoProblem(error)
             return false
         }
     }
@@ -522,9 +522,23 @@ final class SessionViewModel {
             user?.photoURL = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.photoProblem(error)
             return false
         }
+    }
+
+    /// F6: a clear message for a photo that couldn't be uploaded, saved or removed (never a raw system error).
+    private static func photoProblem(_ error: Error) -> String {
+        if (error as NSError).domain == NSURLErrorDomain {
+            return L.t("تعذّر الاتصال. تحقّق من الإنترنت ثم حاول مرة أخرى.",
+                       "Couldn't connect. Check your internet and try again.")
+        }
+        if FirestoreService.isPermissionDenied(error) {
+            return L.t("رفضت قاعدة البيانات حفظ الصورة. حاول مرة أخرى لاحقاً.",
+                       "The database refused to save the photo. Please try again later.")
+        }
+        if let upload = error as? CloudinaryService.UploadError { return upload.errorDescription ?? "" }
+        return L.t("تعذّر حفظ الصورة. حاول مرة أخرى.", "The photo couldn't be saved. Please try again.")
     }
 
     // MARK: Rewards
