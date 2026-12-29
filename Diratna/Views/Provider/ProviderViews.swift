@@ -1563,7 +1563,7 @@ private struct MyListingCard: View {
         .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
         .task(id: request.status) {
             guard request.status == .approved, catalog.item(id: request.itemID) == nil else { return }
-            heldItem = try? await FirestoreService.shared.fetchItem(id: request.itemID)
+            heldItem = await catalog.savedItem(id: request.itemID)
         }
     }
 

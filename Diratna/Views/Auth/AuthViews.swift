@@ -681,7 +681,7 @@ private struct ChangeEmailSheet: View {
                 } header: {
                     Text(L.t("أكّد بكلمة المرور", "Confirm with your password"))
                 } footer: {
-                    if let problem = session.errorMessage {
+                    if let problem = viewModel.changeEmailProblem {
                         Text(problem).foregroundStyle(Theme.dangerText)
                     }
                 }
@@ -717,7 +717,10 @@ private struct ChangeEmailSheet: View {
         }
         .appLayoutDirection()
         .interactiveDismissDisabled(viewModel.isChangingEmail)
-        .onAppear { session.errorMessage = nil }
+        .onAppear { viewModel.changeEmailProblem = nil }
+        .onChange(of: viewModel.changeEmailProblem) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
     }
 
     /// On success the session signs out and the app goes back to the start, which closes this sheet.

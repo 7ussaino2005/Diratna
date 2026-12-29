@@ -27,6 +27,9 @@ final class VerifyEmailViewModel {
     var isResending = false
     var isChangingEmail = false
     var notice: Notice?
+    /// Why removing the account failed, shown in the "Change email" sheet only. It is kept here and
+    /// not in the session, so it can't show up on the next screen.
+    var changeEmailProblem: String?
     /// When the last link was sent; the resend button waits a minute after it.
     private(set) var sentAt: Date?
 
@@ -37,7 +40,8 @@ final class VerifyEmailViewModel {
 
     func secondsLeft(at now: Date) -> Int {
         guard let sentAt else { return 0 }
-        return max(0, Self.resendSeconds - Int(now.timeIntervalSince(sentAt)))
+        // Never more than a minute, even if the phone's clock was moved back after the link was sent.
+        return min(Self.resendSeconds, max(0, Self.resendSeconds - Int(now.timeIntervalSince(sentAt))))
     }
 
     /// Asks Firebase whether the link was opened. When it was, the session moves on to the next step.
@@ -75,12 +79,20 @@ final class VerifyEmailViewModel {
     }
 
     /// Removes this unverified account (after checking the password), so the person can sign up again
-    /// with the right email. Returns false and leaves the reason in `session.errorMessage` when it fails.
+    /// with the right email. Returns false and leaves the reason in `changeEmailProblem` when it fails.
     func changeEmail(_ session: SessionViewModel, password: String) async -> Bool {
         guard !isChangingEmail else { return false }
         isChangingEmail = true
+        changeEmailProblem = nil
         defer { isChangingEmail = false }
-        return await session.deleteAccount(password: password)
+        // The session's own message (such as a sign-up warning for the next screen) is put back afterwards.
+        let earlier = session.errorMessage
+        session.errorMessage = nil
+        if await session.deleteAccount(password: password) { return true }
+        changeEmailProblem = session.errorMessage
+            ?? L.t("تعذّر حذف الحساب. حاول مرة أخرى.", "Couldn't remove the account. Please try again.")
+        session.errorMessage = earlier
+        return false
     }
 
     // MARK: When the last link was sent (kept on this phone)

@@ -120,9 +120,21 @@ struct AdminReportDetailView: View {
     @State private var saved = false
 
     private var report: ActivityReport? { viewModel.report(id: reportID) }
-    /// The listing was read and is gone, so only a warning can be recorded.
+    /// The listing was read and is gone, so it can't be suspended or removed now.
     private var listingMissing: Bool { listingLoaded && !listingFailed && listing == nil }
-    private var penaltyChoices: [ActivityReport.Penalty] { listingMissing ? [.warning] : [.warning, .suspension, .removal] }
+    /// With the listing gone only a warning is offered, plus the penalty saved before,
+    /// so the page shows the record as it is.
+    private var penaltyChoices: [ActivityReport.Penalty] {
+        guard listingMissing else { return [.warning, .suspension, .removal] }
+        let saved = report?.penalty ?? .none
+        return saved == .suspension || saved == .removal ? [.warning, saved] : [.warning]
+    }
+    /// The same decision as the saved one. Saving it again would only move its date,
+    /// restart a suspension or hide a listing the admin brought back.
+    private var unchanged: Bool {
+        guard let report, report.status != .pending else { return false }
+        return decision == report.status && (decision != .actionTaken || penalty == report.penalty)
+    }
 
     var body: some View {
         Group {
@@ -312,7 +324,9 @@ struct AdminReportDetailView: View {
                 Text(L.t("القرار", "Decision"))
             } footer: {
                 if let by = report.reviewedAt {
-                    Text(L.t("آخر قرار: \(report.status.title)، \(Fmt.day(by)).", "Last decision: \(report.status.title), \(Fmt.day(by))."))
+                    let decided = report.status == .actionTaken && report.penalty != .none
+                        ? "\(report.status.title) (\(report.penalty.title))" : report.status.title
+                    Text(L.t("آخر قرار: \(decided)، \(Fmt.day(by)).", "Last decision: \(decided), \(Fmt.day(by))."))
                 }
             }
 
@@ -338,7 +352,7 @@ struct AdminReportDetailView: View {
                 } header: {
                     Text(L.t("الإجراء", "Penalty"))
                 } footer: {
-                    Text((listingMissing ? L.t("الإعلان غير موجود الآن، لذا يُسجَّل إنذار فقط. ", "The listing no longer exists, so only a warning can be recorded. ") : "")
+                    Text((listingMissing ? L.t("الإعلان غير موجود الآن، فلا يمكن إيقافه أو حذفه. ", "The listing no longer exists, so it can't be suspended or removed. ") : "")
                          + penalty.explanation + " "
                          + L.t("لإيقاف حساب المنظّم، افتح «الحسابات والصلاحيات».", "To suspend the organizer's account, open Accounts & access."))
                 }
@@ -353,7 +367,7 @@ struct AdminReportDetailView: View {
                     else { Text(L.t("حفظ القرار", "Save decision")).font(.app(16, .semibold)).frame(maxWidth: .infinity) }
                 }
                 .frame(minHeight: 44)
-                .disabled(decision == nil || saving)
+                .disabled(decision == nil || saving || unchanged)
             } footer: {
                 if let problem = viewModel.errorMessage {
                     Text(problem).foregroundStyle(Theme.dangerText)
@@ -403,19 +417,20 @@ struct AdminReportDetailView: View {
     /// Reads the listing as it is saved. A read error is shown apart from a listing that is gone.
     private func loadListing(_ report: ActivityReport) async {
         do {
-            listing = try await FirestoreService.shared.fetchItem(id: report.activityId)
+            listing = try await viewModel.listing(for: report)
             listingFailed = false
         } catch {
             listingFailed = true
         }
         listingLoaded = true
-        if listingMissing { penalty = .warning } // nothing left to suspend or remove
+        // Nothing left to suspend or remove. A penalty saved before stays as it is.
+        if !penaltyChoices.contains(penalty) { penalty = .warning }
     }
 
     /// Reads the reporter's account (admins only). A read error is shown apart from a deleted account.
     private func loadReporter(_ report: ActivityReport) async {
         do {
-            reporter = try await FirestoreService.shared.fetchUser(uid: report.reporterUserId)
+            reporter = try await viewModel.reporter(of: report)
             reporterFailed = false
         } catch {
             reporterFailed = true

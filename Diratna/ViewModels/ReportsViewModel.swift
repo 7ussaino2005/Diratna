@@ -78,6 +78,7 @@ final class AdminReportsViewModel {
     var filter: ActivityReport.Status? = .pending
 
     private let service = ReportService.shared
+    private let store = FirestoreService.shared
 
     func load() async {
         isLoading = true
@@ -105,11 +106,24 @@ final class AdminReportsViewModel {
 
     func report(id: String) -> ActivityReport? { reports.first { $0.id == id } }
 
+    /// The reported listing as it is saved, hidden or suspended ones included. Nil when it no longer exists.
+    func listing(for report: ActivityReport) async throws -> Item? {
+        try await store.fetchItem(id: report.activityId)
+    }
+
+    /// The reporter's account (admins only). Nil when it was deleted.
+    func reporter(of report: ActivityReport) async throws -> AppUser? {
+        try await store.fetchUser(uid: report.reporterUserId)
+    }
+
     /// Earlier penalties against the same organizer (or the same listing when it has no organizer
     /// account), not counting this report. This is what the penalty policy counts.
-    /// For a report decided before, only penalties decided before it count.
+    /// A report that already has a penalty counts only the penalties decided before it, so it keeps
+    /// its place in the order. Any other report (pending, reviewed or dismissed) would be decided now,
+    /// so every penalty so far counts.
     func earlierPenalties(for report: ActivityReport) -> [ActivityReport] {
-        let cutOff = report.reviewedAt ?? .distantFuture
+        let hasPenalty = report.status == .actionTaken && report.penalty != .none
+        let cutOff = hasPenalty ? (report.reviewedAt ?? .distantFuture) : .distantFuture
         return reports.filter { other in
             guard other.id != report.id, other.status == .actionTaken, other.penalty != .none,
                   (other.reviewedAt ?? .distantPast) < cutOff else { return false }

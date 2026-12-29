@@ -124,6 +124,12 @@ final class CatalogViewModel {
     /// Finds one item by its id.
     func item(id: String) -> Item? { items.first { $0.id == id } }
 
+    /// F9: one listing as it is saved, hidden or paused ones included (those are left out of `items`).
+    /// Nil when it is gone or can't be read.
+    func savedItem(id: String) async -> Item? {
+        try? await store.fetchItem(id: id)
+    }
+
     /// Sprint 4: how many seats the admin's button adds to each full meetup.
     /// The Arabic texts use «مقاعد», the word for 3 to 10 seats.
     static let extraSeats = 10

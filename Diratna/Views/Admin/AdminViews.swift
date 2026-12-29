@@ -14,8 +14,9 @@ struct AdminDashboardView: View {
     /// Sprint 4: adding seats to full meetups, and what happened.
     @State private var confirmSeats = false
     @State private var seatsMessage: String?
-    /// F10: reports still waiting for a decision, shown as a number on the Reports row.
-    @State private var pendingReports = 0
+    /// F10: the reports, so the Reports row can show how many wait for a decision.
+    @State private var reports = AdminReportsViewModel()
+    private var pendingReports: Int { reports.count(.pending) }
 
     private var shown: [ListingRequest] {
         guard let filter else { return viewModel.requests }
@@ -155,14 +156,9 @@ struct AdminDashboardView: View {
         .font(.app(15))
         .navigationTitle(L.t("لوحة الإشراف", "Admin panel"))
         // The catalog loads too, so the full-meetups button counts seats that visitors took after sign-in.
-        .task { await viewModel.load(); await catalog.load(); await countPendingReports() }
-        .refreshable { await viewModel.load(); await catalog.load(); await countPendingReports() }
-    }
-
-    /// F10: counts the reports that wait for a decision. A failed read keeps the last number.
-    private func countPendingReports() async {
-        guard let reports = try? await ReportService.shared.allReports() else { return }
-        pendingReports = reports.filter { $0.status == .pending }.count
+        // A failed read of the reports keeps the last number.
+        .task { await viewModel.load(); await catalog.load(); await reports.load() }
+        .refreshable { await viewModel.load(); await catalog.load(); await reports.load() }
     }
 }
 
