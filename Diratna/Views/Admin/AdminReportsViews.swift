@@ -33,13 +33,16 @@ struct AdminReportsView: View {
                     }
                 }
                 ForEach(viewModel.shown) { report in
-                    NavigationLink {
-                        AdminReportDetailView(viewModel: viewModel, reportID: report.id)
-                    } label: {
+                    NavigationLink(value: ReportRoute(id: report.id)) {
                         ReportRow(report: report)
                     }
                 }
             }
+        }
+        // A link by value: after a decision the report leaves the "Pending" list, and its page
+        // stays open (with "Decision saved") instead of closing by itself.
+        .navigationDestination(for: ReportRoute.self) { route in
+            AdminReportDetailView(viewModel: viewModel, reportID: route.id)
         }
         .font(.app(15))
         .navigationTitle(L.t("البلاغات", "Reports"))
@@ -103,16 +106,23 @@ struct AdminReportDetailView: View {
     @Environment(CatalogViewModel.self) private var catalog
     @State private var reporter: AppUser?
     @State private var reporterLoaded = false
+    @State private var reporterFailed = false
     /// The listing as it is saved, hidden or suspended ones included.
     @State private var listing: Item?
     @State private var listingLoaded = false
+    @State private var listingFailed = false
     @State private var decision: ActivityReport.Status?
     @State private var penalty: ActivityReport.Penalty = .warning
+    /// The choices are set from the report once, so coming back to this page keeps what the admin picked.
+    @State private var didSetChoices = false
     @State private var confirm = false
     @State private var saving = false
     @State private var saved = false
 
     private var report: ActivityReport? { viewModel.report(id: reportID) }
+    /// The listing was read and is gone, so only a warning can be recorded.
+    private var listingMissing: Bool { listingLoaded && !listingFailed && listing == nil }
+    private var penaltyChoices: [ActivityReport.Penalty] { listingMissing ? [.warning] : [.warning, .suspension, .removal] }
 
     var body: some View {
         Group {
@@ -210,6 +220,11 @@ struct AdminReportDetailView: View {
                         ItemDetailView(itemID: listing.id)
                     }
                 }
+            } else if listingFailed {
+                Text(L.t("تعذّر تحميل الإعلان. تحقّق من الاتصال.", "Couldn't load the listing. Check your connection."))
+                    .foregroundStyle(Theme.dangerText)
+                Button(L.t("حاول مرة أخرى", "Try again")) { Task { await loadListing(report) } }
+                    .frame(minHeight: 44)
             } else if listingLoaded {
                 Text(L.line(report.activityTitle, L.t("الإعلان غير موجود الآن", "The listing no longer exists")))
                     .foregroundStyle(Theme.muted)
@@ -231,6 +246,11 @@ struct AdminReportDetailView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+            } else if reporterFailed {
+                Text(L.t("تعذّر تحميل الحساب. تحقّق من الاتصال.", "Couldn't load the account. Check your connection."))
+                    .foregroundStyle(Theme.dangerText)
+                Button(L.t("حاول مرة أخرى", "Try again")) { Task { await loadReporter(report) } }
+                    .frame(minHeight: 44)
             } else if reporterLoaded {
                 Text(report.isSample ? L.t("حساب تجريبي (بيانات تجريبية)", "A sample account (demo data)")
                                      : L.t("الحساب غير موجود، ربما حُذف.", "Account not found. It may have been deleted."))
@@ -299,7 +319,7 @@ struct AdminReportDetailView: View {
             if decision == .actionTaken {
                 Section {
                     Picker(L.t("الإجراء", "Penalty"), selection: $penalty) {
-                        ForEach([ActivityReport.Penalty.warning, .suspension, .removal]) { option in
+                        ForEach(penaltyChoices) { option in
                             HStack(spacing: 8) {
                                 Image(systemName: option.icon).foregroundStyle(Theme.dangerText)
                                 Text(option.title)
@@ -316,9 +336,10 @@ struct AdminReportDetailView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
-                    Text(L.t("الإجراء على الإعلان", "Penalty on the listing"))
+                    Text(L.t("الإجراء", "Penalty"))
                 } footer: {
-                    Text(penalty.explanation + " "
+                    Text((listingMissing ? L.t("الإعلان غير موجود الآن، لذا يُسجَّل إنذار فقط. ", "The listing no longer exists, so only a warning can be recorded. ") : "")
+                         + penalty.explanation + " "
                          + L.t("لإيقاف حساب المنظّم، افتح «الحسابات والصلاحيات».", "To suspend the organizer's account, open Accounts & access."))
                 }
             }
@@ -370,16 +391,35 @@ struct AdminReportDetailView: View {
 
     private func load() async {
         guard let report else { return }
-        if report.status != .pending {
-            decision = report.status
-            if report.penalty != .none { penalty = report.penalty }
-        } else {
-            penalty = viewModel.recommendedPenalty(for: report)
+        if !didSetChoices {
+            didSetChoices = true
+            decision = report.status == .pending ? nil : report.status
+            penalty = report.penalty != .none ? report.penalty : viewModel.recommendedPenalty(for: report)
         }
-        let store = FirestoreService.shared
-        listing = try? await store.fetchItem(id: report.activityId)
+        await loadListing(report)
+        await loadReporter(report)
+    }
+
+    /// Reads the listing as it is saved. A read error is shown apart from a listing that is gone.
+    private func loadListing(_ report: ActivityReport) async {
+        do {
+            listing = try await FirestoreService.shared.fetchItem(id: report.activityId)
+            listingFailed = false
+        } catch {
+            listingFailed = true
+        }
         listingLoaded = true
-        reporter = try? await store.fetchUser(uid: report.reporterUserId)
+        if listingMissing { penalty = .warning } // nothing left to suspend or remove
+    }
+
+    /// Reads the reporter's account (admins only). A read error is shown apart from a deleted account.
+    private func loadReporter(_ report: ActivityReport) async {
+        do {
+            reporter = try await FirestoreService.shared.fetchUser(uid: report.reporterUserId)
+            reporterFailed = false
+        } catch {
+            reporterFailed = true
+        }
         reporterLoaded = true
     }
 
@@ -388,9 +428,14 @@ struct AdminReportDetailView: View {
         saving = true
         defer { saving = false }
         if await viewModel.decide(report, status: decision, penalty: penalty, by: session.user) {
-            listing = try? await FirestoreService.shared.fetchItem(id: report.activityId)
+            await loadListing(report)
             await catalog.load() // a suspended or removed listing leaves this phone's lists at once
             saved = true
         }
     }
+}
+
+/// Opens one report from the list (see `AdminReportsView`).
+private struct ReportRoute: Hashable {
+    let id: String
 }

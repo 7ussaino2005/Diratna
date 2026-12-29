@@ -20,8 +20,8 @@ final class ReportActivityViewModel {
     /// Characters as the database counts them (an Arabic letter with a mark counts as two).
     var detailsLength: Int { trimmedDetails.unicodeScalars.count }
     var detailsTooLong: Bool { detailsLength > ActivityReport.maxDetails }
-    /// "Other" needs at least 10 characters of explanation.
-    var needsMoreDetails: Bool { reason == .other && trimmedDetails.count < ActivityReport.minOtherDetails }
+    /// "Other" needs at least 10 characters of explanation, counted the same way as the counter on screen.
+    var needsMoreDetails: Bool { reason == .other && detailsLength < ActivityReport.minOtherDetails }
 
     var canSend: Bool { reason != nil && !needsMoreDetails && !detailsTooLong && !isSending }
 
@@ -31,7 +31,8 @@ final class ReportActivityViewModel {
         isSending = true
         errorMessage = nil
         defer { isSending = false }
-        let report = ActivityReport(activityId: item.id, activityTitle: item.title, providerId: item.ownerId ?? "",
+        let report = ActivityReport(activityId: item.id, activityTitle: ActivityReport.clippedTitle(item.title),
+                                    providerId: item.ownerId ?? "",
                                     reporterUserId: user.id, reason: reason, details: trimmedDetails)
         do {
             try await service.send(report)
@@ -106,9 +107,12 @@ final class AdminReportsViewModel {
 
     /// Earlier penalties against the same organizer (or the same listing when it has no organizer
     /// account), not counting this report. This is what the penalty policy counts.
+    /// For a report decided before, only penalties decided before it count.
     func earlierPenalties(for report: ActivityReport) -> [ActivityReport] {
-        reports.filter { other in
-            guard other.id != report.id, other.status == .actionTaken, other.penalty != .none else { return false }
+        let cutOff = report.reviewedAt ?? .distantFuture
+        return reports.filter { other in
+            guard other.id != report.id, other.status == .actionTaken, other.penalty != .none,
+                  (other.reviewedAt ?? .distantPast) < cutOff else { return false }
             return report.providerId.isEmpty
                 ? other.activityId == report.activityId
                 : other.providerId == report.providerId

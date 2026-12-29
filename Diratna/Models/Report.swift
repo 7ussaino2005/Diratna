@@ -93,8 +93,8 @@ struct ActivityReport: Identifiable, Hashable {
             switch self {
             case .none: ""
             case .warning:
-                L.t("يُسجَّل إنذار على الإعلان، ويبقى ظاهراً للزوار.",
-                    "A warning is recorded on the listing. It stays visible to visitors.")
+                L.t("يُسجَّل الإنذار في هذا البلاغ ويُحتسب عند العقوبة التالية، ويبقى الإعلان ظاهراً للزوار.",
+                    "The warning is recorded on this report and counts toward the next penalty. The listing stays visible to visitors.")
             case .suspension:
                 L.t("يختفي الإعلان عن الزوار مدة \(L.arabicCount(ActivityReport.suspensionDays, one: "يوم", two: "يومين", few: "أيام", many: "يوماً"))، ثم يعود تلقائياً.",
                     "The listing is hidden from visitors for \(ActivityReport.suspensionDays) days, then comes back by itself.")
@@ -111,6 +111,13 @@ struct ActivityReport: Identifiable, Hashable {
     static let maxDetails = 500
     /// Shortest explanation when the reason is "Other".
     static let minOtherDetails = 10
+    /// Longest activity title saved with a report (firestore.rules allow 200).
+    static let maxTitle = 200
+
+    /// The activity title cut to what the database accepts, so a very long title can still be reported.
+    static func clippedTitle(_ title: String) -> String {
+        String(String.UnicodeScalarView(title.unicodeScalars.prefix(maxTitle)))
+    }
 
     var id: String                 // also saved as `reportId`
     var activityId: String
