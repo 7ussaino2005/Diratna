@@ -515,7 +515,11 @@ private struct ProfileBanner: View {
             .background { photo }
             .onTapGesture { withAnimation(.easeInOut) { lineIndex += 1 } } // tap the header for another line
 
-            avatar.padding(.top, -78)
+            // F6: tapping the photo opens "Edit profile", where it is changed.
+            NavigationLink { EditProfileView() } label: { avatar }
+                .buttonStyle(.plain)
+                .accessibilityHint(L.t("يفتح تعديل الملف الشخصي لتغيير صورتك", "Opens Edit profile to change your photo"))
+                .padding(.top, -78)
 
             VStack(spacing: 6) {
                 Text(user.fullName).font(.app(22, .bold)).foregroundStyle(Theme.ink)
@@ -545,6 +549,15 @@ private struct ProfileBanner: View {
                     .foregroundStyle(Theme.tealDark)
                     .frame(width: 32, height: 32)
                     .background(Theme.gold, in: Circle())
+                    .overlay(Circle().stroke(Theme.bg, lineWidth: 3))
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Theme.teal, in: Circle())
                     .overlay(Circle().stroke(Theme.bg, lineWidth: 3))
                     .accessibilityHidden(true)
             }
@@ -1018,13 +1031,21 @@ struct RewardsView: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(spacing: 8) {
-                Image(systemName: next == nil ? "checkmark.seal.fill" : "lock.open.fill").foregroundStyle(Theme.gold)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: next == nil ? "checkmark.seal.fill" : "lock.open.fill").foregroundStyle(Theme.gold)
+                    if let next {
+                        let left = next.cost - points
+                        Text(L.t("يتبقى \(L.arabicCount(left, one: "نقطة واحدة", two: "نقطتان", few: "نقاط", many: "نقطة")) لفتح \(next.title)",
+                                 "\(L.plural(left, "point", "points")) to unlock \(next.title)"))
+                    } else {
+                        Text(L.t("كل المكافآت مفتوحة لك!", "Every reward is unlocked for you!"))
+                    }
+                }
                 if let next {
-                    Text(L.t("النقاط المتبقية: \(next.cost - points) لفتح \(next.title)",
-                             "\(next.cost - points) points to unlock \(next.title)"))
-                } else {
-                    Text(L.t("كل المكافآت مفتوحة لك!", "Every reward is unlocked for you!"))
+                    ProgressView(value: Double(min(points, next.cost)), total: Double(next.cost))
+                        .tint(Theme.gold)
+                        .accessibilityHidden(true)
                 }
             }
             .font(.app(13, .semibold))

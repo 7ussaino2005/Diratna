@@ -460,6 +460,13 @@ final class FirestoreService {
         return nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.permissionDenied.rawValue
     }
 
+    /// The server can't be reached (no internet, or Firestore is down for a moment).
+    nonisolated static func isUnavailable(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == NSURLErrorDomain
+            || (nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.unavailable.rawValue)
+    }
+
     /// Runs a Firestore transaction and lets us use normal Swift `throw` inside it.
     private nonisolated func transaction(_ work: @escaping @Sendable (Transaction) throws -> Void) async throws {
         _ = try await Firestore.firestore().runTransaction { transaction, errorPointer in

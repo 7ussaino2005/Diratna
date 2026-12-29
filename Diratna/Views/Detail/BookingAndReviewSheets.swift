@@ -425,8 +425,19 @@ struct BookingConfirmationView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Theme.gold.opacity(0.18), in: Capsule())
 
-                Button(L.t("تم", "Done"), action: onDone)
-                    .buttonStyle(PrimaryButtonStyle(color: tint))
+                VStack(spacing: 10) {
+                    ShareLink(item: shareText) {
+                        Label(L.t("شارك تفاصيل الحجز", "Share booking details"), systemImage: "square.and.arrow.up")
+                            .font(.app(16, .semibold))
+                            .foregroundStyle(item.category.textColor)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Button(L.t("تم", "Done"), action: onDone)
+                        .buttonStyle(PrimaryButtonStyle(color: tint))
+                }
             }
             .padding(24)
             .frame(maxWidth: 560)
@@ -434,6 +445,23 @@ struct BookingConfirmationView: View {
         }
         .background(Theme.bg)
         .onAppear { appeared = true }
+        .sensoryFeedback(.success, trigger: appeared) { _, new in new }
+    }
+
+    /// F5: the booking as a short message for the people going too.
+    private var shareText: String {
+        L.t("""
+            حجزت في ديرتنا: \(booking.itemTitle)
+            اليوم: \(Fmt.fullDay(booking.date))، الساعة \(booking.time)
+            عدد الأشخاص: \(booking.people)
+            رقم الحجز: \(booking.code)
+            """,
+            """
+            I booked on Diratna: \(booking.itemTitle)
+            Day: \(Fmt.fullDay(booking.date)) at \(booking.time)
+            People: \(booking.people)
+            Booking ID: \(booking.code)
+            """)
     }
 
     /// Photo on top, a cut line with two notches, then the details and the booking ID.
@@ -511,8 +539,14 @@ struct WriteReviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rating = 0
     @State private var text = ""
+    @State private var confirmDiscard = false
 
     private let maxLength = 1000
+
+    /// F8: something was chosen or typed, so closing asks first.
+    private var hasDraft: Bool {
+        rating > 0 || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private var canPost: Bool {
         rating > 0 && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !viewModel.isSaving
@@ -552,12 +586,24 @@ struct WriteReviewSheet: View {
             .navigationTitle(L.t("اكتب رأيك", "Write a review"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("إلغاء", "Cancel")) {
+                        if hasDraft { confirmDiscard = true } else { dismiss() }
+                    }
+                    .disabled(viewModel.isSaving)
+                    .confirmationDialog(L.t("تجاهل رأيك؟", "Discard your review?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button(L.t("تجاهل", "Discard"), role: .destructive) { dismiss() }
+                        Button(L.t("متابعة الكتابة", "Keep writing"), role: .cancel) {}
+                    } message: {
+                        Text(L.t("لن يُحفظ ما كتبته.", "What you wrote won't be saved."))
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom) { postBar }
         }
         .presentationDetents([.large])
         .presentationBackground(Theme.bg)
+        .interactiveDismissDisabled(hasDraft || viewModel.isSaving)
         .onAppear { viewModel.errorMessage = nil }
     }
 

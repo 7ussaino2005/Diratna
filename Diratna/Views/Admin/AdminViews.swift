@@ -14,6 +14,8 @@ struct AdminDashboardView: View {
     /// Sprint 4: adding seats to full meetups, and what happened.
     @State private var confirmSeats = false
     @State private var seatsMessage: String?
+    /// F10: reports still waiting for a decision, shown as a number on the Reports row.
+    @State private var pendingReports = 0
 
     private var shown: [ListingRequest] {
         guard let filter else { return viewModel.requests }
@@ -54,6 +56,9 @@ struct AdminDashboardView: View {
                 NavigationLink { AdminReportsView() } label: {
                     Label(L.t("البلاغات", "Reports"), systemImage: "flag.fill")
                 }
+                .badge(pendingReports)
+                .accessibilityHint(pendingReports > 0
+                                   ? L.t("بلاغات تنتظر القرار: \(pendingReports)", "\(pendingReports) waiting for a decision") : "")
                 // Sprint 4: complaints & suggestions from visitors and organizers, with replies.
                 NavigationLink { AdminFeedbackView() } label: {
                     Label(L.t("الشكاوى والمقترحات", "Complaints & suggestions"), systemImage: "bubble.left.and.text.bubble.right.fill")
@@ -150,8 +155,14 @@ struct AdminDashboardView: View {
         .font(.app(15))
         .navigationTitle(L.t("لوحة الإشراف", "Admin panel"))
         // The catalog loads too, so the full-meetups button counts seats that visitors took after sign-in.
-        .task { await viewModel.load(); await catalog.load() }
-        .refreshable { await viewModel.load(); await catalog.load() }
+        .task { await viewModel.load(); await catalog.load(); await countPendingReports() }
+        .refreshable { await viewModel.load(); await catalog.load(); await countPendingReports() }
+    }
+
+    /// F10: counts the reports that wait for a decision. A failed read keeps the last number.
+    private func countPendingReports() async {
+        guard let reports = try? await ReportService.shared.allReports() else { return }
+        pendingReports = reports.filter { $0.status == .pending }.count
     }
 }
 

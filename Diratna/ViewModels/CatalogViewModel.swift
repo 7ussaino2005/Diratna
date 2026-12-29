@@ -84,8 +84,21 @@ final class CatalogViewModel {
             errorMessage = nil
             loadedAt = Date()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.loadProblem(error)
         }
+    }
+
+    /// F2: what went wrong while loading, in the app's language (never a raw system error).
+    private static func loadProblem(_ error: Error) -> String {
+        if FirestoreService.isUnavailable(error) {
+            return L.t("لا يوجد اتصال بالإنترنت. تحقّق من الاتصال ثم حاول مرة أخرى.",
+                       "No internet connection. Check your connection and try again.")
+        }
+        if FirestoreService.isPermissionDenied(error) {
+            return L.t("لا يمكن لحسابك فتح الأنشطة الآن. تواصل مع دعم ديرتنا.",
+                       "Your account can't open the activities right now. Contact Diratna support.")
+        }
+        return L.t("حدث خطأ أثناء تحميل الأنشطة. حاول مرة أخرى.", "Something went wrong while loading the activities. Please try again.")
     }
 
     /// Items of one category.
@@ -157,6 +170,12 @@ final class CatalogViewModel {
             }
         }()
 
+        // F3: each word typed must appear somewhere, in any order («كاياك المحرق»), and Arabic spelling
+        // forms match each other (ة/ه، ى/ي، أ/إ/آ/ا), with or without «ال».
+        let words = SmartSuggestions.normalize(filter.query)
+            .split(separator: " ")
+            .map { SmartSuggestions.stripArticle(String($0)) }
+
         var result = items.filter { item in
             if let category, item.category != category { return false }
             if filter.audience != .all, item.audience != filter.audience, item.audience != .all { return false }
@@ -170,10 +189,10 @@ final class CatalogViewModel {
             case .mid: if !(item.price >= 5 && item.price <= 15) { return false }
             case .over15: if item.price <= 15 { return false }
             }
-            let q = filter.query.trimmingCharacters(in: .whitespaces)
-            if !q.isEmpty {
-                let haystack = [item.titleAR, item.titleEN, item.areaAR, item.areaEN, item.placeAR, item.placeEN].joined(separator: " ")
-                if haystack.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) == nil { return false }
+            if !words.isEmpty {
+                let haystack = SmartSuggestions.normalize([item.titleAR, item.titleEN, item.areaAR, item.areaEN,
+                                                           item.placeAR, item.placeEN].joined(separator: " "))
+                if !words.allSatisfy({ haystack.contains($0) }) { return false }
             }
             return true
         }

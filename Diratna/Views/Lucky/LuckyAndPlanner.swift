@@ -423,11 +423,35 @@ struct PlannerView: View {
 
             costBox
 
+            // F4: send the plan to the people going, with its times, places and total.
+            ShareLink(item: planText) {
+                Label(L.t("شارك الخطة", "Share the plan"), systemImage: "square.and.arrow.up")
+                    .font(.app(15, .semibold))
+                    .foregroundStyle(Theme.tealText)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
             Label(L.t("الأوقات مقترحة حسب ساعات العمل. تأكّد منها قبل الذهاب.", "Times are suggested from the opening hours. Check before you go."),
                   systemImage: "info.circle")
                 .font(.app(11)).foregroundStyle(Theme.muted)
         }
         .card(padding: 16)
+    }
+
+    /// F4: the plan as a short message: one line per stop, then the total.
+    private var planText: String {
+        let heading = viewModel.isTomorrow ? L.t("خطتنا غداً من ديرتنا:", "Our plan for tomorrow, from Diratna:")
+                                           : L.t("خطتنا اليوم من ديرتنا:", "Our plan for today, from Diratna:")
+        let stops = viewModel.plan.map { stop in
+            "• \(Fmt.hour(stop.hour)): \(stop.item.title) (\(stop.item.area))"
+        }
+        let price = viewModel.hasUnknownPrices ? L.t("\(Fmt.price(viewModel.total)) + تذاكر", "\(Fmt.price(viewModel.total)) + tickets")
+                                               : Fmt.price(viewModel.total)
+        let total = L.t("المجموع لـ \(viewModel.groupSize): \(price)", "Total for \(viewModel.groupSize): \(price)")
+        return ([heading] + stops + [total]).joined(separator: "\n")
     }
 
     /// Sprint 4: why this plan fits the answers. Apple Intelligence words it when it is on the device.

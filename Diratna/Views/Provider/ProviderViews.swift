@@ -1532,6 +1532,9 @@ private struct MyListingCard: View {
     /// The user type to fix a rejected listing with, or nil when it can't be fixed here.
     let fixType: UserType?
     @Environment(CatalogViewModel.self) private var catalog
+    /// F9: the live listing, read when an approved listing is missing from the catalogue,
+    /// so the card can say it is paused or hidden instead of "live".
+    @State private var heldItem: Item?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1558,6 +1561,10 @@ private struct MyListingCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.line, lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
+        .task(id: request.status) {
+            guard request.status == .approved, catalog.item(id: request.itemID) == nil else { return }
+            heldItem = try? await FirestoreService.shared.fetchItem(id: request.itemID)
+        }
     }
 
     /// The cover photo, or the type's colour and drawing when there is no photo.
@@ -1639,6 +1646,15 @@ private struct MyListingCard: View {
                     Label(L.t("عرض الإعلان في التطبيق", "View it in the app"), systemImage: "eye.fill")
                 }
                 .buttonStyle(PrimaryButtonStyle(color: Theme.success))
+            } else if let held = heldItem, held.hidden {
+                // Checked first: a removed listing stays hidden even while an older suspension is still running.
+                note(L.t("أخفت ديرتنا إعلانك حالياً. للاستفسار تواصل مع دعم ديرتنا.",
+                         "Diratna has hidden your listing for now. Contact Diratna support with any questions."),
+                     icon: "eye.slash.fill", color: Theme.dangerText)
+            } else if let held = heldItem, held.isSuspended, let until = held.suspendedUntil {
+                note(L.t("أوقفت ديرتنا إعلانك مؤقتاً حتى \(Fmt.day(until)) بعد مراجعة بلاغ. للاستفسار تواصل مع دعم ديرتنا.",
+                         "Diratna paused your listing until \(Fmt.day(until)) after reviewing a report. Contact Diratna support with any questions."),
+                     icon: "pause.circle.fill", color: Theme.goldText)
             } else {
                 note(L.t("إعلانك منشور في التطبيق.", "Your listing is live in the app."), icon: "checkmark.seal.fill", color: Theme.successText)
             }

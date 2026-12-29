@@ -40,6 +40,8 @@ struct AuthField: View {
     var error: String? = nil
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType? = nil
+    /// F1: names start with a capital letter on their own; emails and passwords never do.
+    var capitalization: TextInputAutocapitalization = .never
     var ltr = false
     var onEditingEnded: () -> Void = {}
 
@@ -62,7 +64,7 @@ struct AuthField: View {
                 .font(.app(15))
                 .keyboardType(keyboard)
                 .textContentType(contentType)
-                .textInputAutocapitalization(.never)
+                .textInputAutocapitalization(capitalization)
                 .autocorrectionDisabled()
                 .environment(\.layoutDirection, ltr ? .leftToRight : direction)
                 .focused($focused)
@@ -268,9 +270,9 @@ struct SignupView: View {
 
                 HStack(alignment: .top, spacing: 10) {
                     AuthField(title: L.t("الاسم الأول", "First name"), icon: "person", text: $form.firstName,
-                              error: form.visibleError(.firstName), contentType: .givenName) { form.touched.insert(.firstName) }
+                              error: form.visibleError(.firstName), contentType: .givenName, capitalization: .words) { form.touched.insert(.firstName) }
                     AuthField(title: L.t("اسم العائلة", "Last name"), icon: "person", text: $form.lastName,
-                              error: form.visibleError(.lastName), contentType: .familyName) { form.touched.insert(.lastName) }
+                              error: form.visibleError(.lastName), contentType: .familyName, capitalization: .words) { form.touched.insert(.lastName) }
                 }
                 AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $form.email,
                           error: form.visibleError(.email), keyboard: .emailAddress, contentType: .emailAddress, ltr: true) { form.touched.insert(.email) }
