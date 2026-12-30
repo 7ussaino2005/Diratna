@@ -21,6 +21,9 @@ struct SubmitRequestView: View {
     @State private var photoProblem: String?
     @State private var sending = false
     @State private var sent = false
+    /// Toggled when the sent screen appears, so the paper plane bounces on arrival.
+    @State private var sentBounce = false
+    @AccessibilityFocusState private var sentFocus: Bool
     /// Sprint 4: one step at a time, with a progress bar and Back / Next.
     @State private var stepIndex = 0
     /// Which way the last move went, so the new step slides in from the side the user is moving to.
@@ -110,7 +113,8 @@ struct SubmitRequestView: View {
             guard !items.isEmpty else { return }
             Task { await addPhotos(items) }
         }
-        // Final polish: a proper "sent" moment instead of a plain alert.
+        // Final polish: a proper "sent" moment instead of a plain alert. While it shows, the
+        // navigation bar's Back (and the edge swipe) are off, like the alert it replaces.
         .overlay {
             if sent {
                 sentOverlay
@@ -118,45 +122,61 @@ struct SubmitRequestView: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.4), value: sent)
+        .navigationBarBackButtonHidden(sent)
     }
 
     /// The full-screen confirmation after sending: the paper plane, what happens next, and Done.
+    /// It scrolls at the biggest type sizes, announces itself to VoiceOver, and bounces on arrival.
     private var sentOverlay: some View {
         ZStack {
             Color.black.opacity(0.45).ignoresSafeArea()
-            VStack(spacing: 18) {
-                ZStack {
-                    Circle().fill(accent.opacity(0.12)).frame(width: 118, height: 118)
-                    Circle().fill(accent.opacity(0.1)).frame(width: 92, height: 92)
-                    Image(systemName: "paperplane.circle.fill")
-                        .font(.system(size: 62))
-                        .foregroundStyle(.white, accent)
-                        .symbolEffect(.bounce, value: sent)
+            ScrollView {
+                VStack(spacing: 18) {
+                    ZStack {
+                        Circle().fill(accent.opacity(0.12)).frame(width: 118, height: 118)
+                        Circle().fill(accent.opacity(0.1)).frame(width: 92, height: 92)
+                        Image(systemName: "paperplane.circle.fill")
+                            .font(.system(size: 62))
+                            .foregroundStyle(.white, accent)
+                            .symbolEffect(.bounce, value: sentBounce)
+                    }
+                    .accessibilityHidden(true)
+                    VStack(spacing: 6) {
+                        Text(L.t("أُرسل طلبك للمراجعة", "Request sent for review"))
+                            .font(.app(19, .bold)).foregroundStyle(Theme.ink)
+                            .accessibilityFocused($sentFocus)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(isHost
+                             ? L.t("يراجعه فريق ديرتنا ويبلغك بالنتيجة، وتتابع حالته من «طلباتي».",
+                                   "The Diratna team reviews it and lets you know. Follow it in \"My requests\".")
+                             : L.t("يراجعه فريق ديرتنا ويبلغك بالنتيجة، وتتابع حالته من «إعلاناتي».",
+                                   "The Diratna team reviews it and lets you know. Follow it in \"My listings\"."))
+                            .font(.app(13)).foregroundStyle(Theme.muted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button {
+                        sent = false
+                        if let onSent { onSent() } else { dismiss() }
+                    } label: {
+                        Text(L.t("حسناً", "Done")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(color: accent))
                 }
-                .accessibilityHidden(true)
-                VStack(spacing: 6) {
-                    Text(L.t("أُرسل طلبك للمراجعة", "Request sent for review"))
-                        .font(.app(19, .bold)).foregroundStyle(Theme.ink)
-                    Text(L.t("يراجعه فريق ديرتنا ويبلغك بالنتيجة، وتتابع حالته من «إعلاناتي».",
-                             "The Diratna team reviews it and lets you know. Follow it in \"My listings\"."))
-                        .font(.app(13)).foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Button {
-                    sent = false
-                    if let onSent { onSent() } else { dismiss() }
-                } label: {
-                    Text(L.t("حسناً", "Done")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle(color: accent))
+                .padding(22)
+                .frame(maxWidth: 340)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .padding(28)
+                .frame(maxWidth: .infinity)
             }
-            .padding(22)
-            .frame(maxWidth: 340)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .padding(28)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .accessibilityAddTraits(.isModal)
+        .onAppear {
+            sentBounce.toggle()
+            sentFocus = true
+            AccessibilityNotification.Announcement(L.t("أُرسل طلبك للمراجعة", "Request sent for review")).post()
+        }
     }
 
     private var navigationTitle: String {
@@ -394,7 +414,7 @@ struct SubmitRequestView: View {
                     Circle().fill(accent).frame(width: 7, height: 7)
                 }
             }
-            .frame(width: 26, height: 26)
+            .frame(width: 40, height: 40) // comfortable tap target
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -499,6 +519,7 @@ struct SubmitRequestView: View {
             .background(selected ? kind.color.opacity(0.1) : Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(selected ? kind.textColor : Theme.line, lineWidth: selected ? 2 : 1))
+            .compositingGroup() // one layer, so the glow traces the card and not every child
             .shadow(color: selected ? kind.color.opacity(0.22) : .clear, radius: 7, y: 3)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
