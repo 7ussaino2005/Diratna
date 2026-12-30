@@ -375,6 +375,8 @@ struct PlannerView: View {
                 .opacity(full ? 0.45 : 1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L.line(style.title, style.hint))
+                .accessibilityHint(full ? L.t("المزيج مكتمل بثلاثة أنواع. أزل نوعاً لاختيار هذا.",
+                                              "The mix is full with 3 styles. Remove one to pick this.") : "")
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }

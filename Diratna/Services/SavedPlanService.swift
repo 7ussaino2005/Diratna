@@ -8,29 +8,36 @@ import Foundation
 final class SavedPlanService {
     static let shared = SavedPlanService()
 
-    /// The most plans kept; the oldest goes first.
+    /// The most plans kept; past that, the oldest (at the end of the list) is dropped.
     static let maxPlans = 50
 
     private let defaults = UserDefaults.standard
 
     private func key(_ uid: String) -> String { "savedPlans." + uid }
 
-    /// The person's saved plans, newest first.
+    /// The person's saved plans, newest first; empty when nothing is stored or the stored data is unreadable.
     func plans(for uid: String) -> [SavedPlan] {
-        guard let data = defaults.data(forKey: key(uid)),
-              let plans = try? JSONDecoder().decode([SavedPlan].self, from: data) else { return [] }
-        return plans
+        guard let data = defaults.data(forKey: key(uid)) else { return [] }
+        return (try? JSONDecoder().decode([SavedPlan].self, from: data)) ?? []
+    }
+
+    /// The stored plans, or a throw when stored data exists but cannot be read. `add` and `delete` start
+    /// from this, never from an empty fallback, so unreadable plans are kept as they are instead of
+    /// being written over (and lost) by the next save or delete.
+    private func storedPlans(for uid: String) throws -> [SavedPlan] {
+        guard let data = defaults.data(forKey: key(uid)) else { return [] }
+        return try JSONDecoder().decode([SavedPlan].self, from: data)
     }
 
     /// Puts a plan at the top of the person's list.
     func add(_ plan: SavedPlan, for uid: String) throws {
-        var list = plans(for: uid).filter { $0.id != plan.id }
+        var list = try storedPlans(for: uid).filter { $0.id != plan.id }
         list.insert(plan, at: 0)
         try write(Array(list.prefix(Self.maxPlans)), for: uid)
     }
 
     func delete(id: String, for uid: String) throws {
-        try write(plans(for: uid).filter { $0.id != id }, for: uid)
+        try write(storedPlans(for: uid).filter { $0.id != id }, for: uid)
     }
 
     private func write(_ plans: [SavedPlan], for uid: String) throws {

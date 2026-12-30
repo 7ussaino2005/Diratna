@@ -231,8 +231,9 @@ final class PlannerViewModel {
                 && (budget.limit.map { spent + cost(of: item) <= $0 } ?? true)
         }
         guard !fitting.isEmpty else {
-            changeNote = ChangeNote(hour: stop.hour, text: L.t("لا يوجد مكان آخر يناسب هذا الوقت وميزانيتك.",
-                                                               "No other place fits this time and your budget."))
+            changeNote = ChangeNote(hour: stop.hour, text: budget.limit == nil
+                ? L.t("لا يوجد مكان آخر يناسب هذا الوقت.", "No other place fits this time.")
+                : L.t("لا يوجد مكان آخر يناسب هذا الوقت وميزانيتك.", "No other place fits this time and your budget."))
             return
         }
         var seen = changedFrom[stop.hour, default: []]
@@ -563,7 +564,8 @@ final class PlannerViewModel {
         let covered = plan.reduce(0) { $0 | styleBits($1.item) }
         let inPlan = styles.filter { covered & (1 << $0.rawValue) != 0 }
         let names = L.t(inPlan.map { "«\($0.title)»" }.joined(separator: " و"), Self.joinedEnglish(inPlan.map(\.title)))
-        let first = inPlan.count == 1
+        // "only" whenever a chosen style is missing, so a 3-style mix with 2 in the plan doesn't read as complete.
+        let first = inPlan.count < styles.count
             ? L.t("من الأنواع التي مزجتها، فيها \(names) فقط", "From your mix, it has only \(names)")
             : L.t("تجمع الخطة بين \(names)", "The plan mixes \(names)")
         return fitting == plan.count ? first + "." : L.t("\(first)، \(rest)", "\(first); \(rest)")
