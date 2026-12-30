@@ -1487,7 +1487,9 @@ struct MyRequestsView: View {
                 firstListing
             }
         } else if shown.isEmpty {
-            EmptyStateView(icon: "line.3.horizontal.decrease.circle", title: L.t("لا توجد إعلانات بهذه الحالة", "No listings with this status"))
+            EmptyStateView(icon: query.isEmpty ? "line.3.horizontal.decrease.circle" : "magnifyingglass",
+                           title: query.isEmpty ? L.t("لا توجد إعلانات بهذه الحالة", "No listings with this status")
+                                                : L.t("لا نتائج تطابق بحثك", "Nothing matches your search"))
         }
     }
 

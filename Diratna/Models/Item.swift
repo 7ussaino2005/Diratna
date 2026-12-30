@@ -127,8 +127,15 @@ struct Item: Identifiable, Hashable {
     var offer: String? { offerAR.map { L.t($0, offerEN ?? $0) } }
     /// Text such as "Ticketed" or "$$" for items without an exact price.
     var priceNote: String? { priceNoteAR.map { L.t($0, priceNoteEN ?? $0) } }
-    var includes: [String] { L.isArabic ? includesAR : includesEN }
-    var requirements: [String] { L.isArabic ? requirementsAR : requirementsEN }
+    // Like the other localised fields, an empty list falls back to the other language.
+    var includes: [String] {
+        let preferred = L.isArabic ? includesAR : includesEN
+        return preferred.isEmpty ? (L.isArabic ? includesEN : includesAR) : preferred
+    }
+    var requirements: [String] {
+        let preferred = L.isArabic ? requirementsAR : requirementsEN
+        return preferred.isEmpty ? (L.isArabic ? requirementsEN : requirementsAR) : preferred
+    }
     var level: String? { levelAR.map { L.t($0, levelEN ?? $0) } }
     var priceText: String { Fmt.price(price, note: priceNote) }
     /// Sprint 4: where to park, for the places in the guide that have it written down. Nil for the rest.
@@ -347,8 +354,10 @@ struct Item: Identifiable, Hashable {
         if let offerAR { d["offerAR"] = offerAR; d["offerEN"] = offerEN ?? offerAR }
         if let groupAR { d["groupAR"] = groupAR; d["groupEN"] = groupEN ?? groupAR }
         if let meetPointAR { d["meetPointAR"] = meetPointAR; d["meetPointEN"] = meetPointEN ?? meetPointAR }
-        if !includesAR.isEmpty { d["includesAR"] = includesAR; d["includesEN"] = includesEN }
-        if !requirementsAR.isEmpty { d["requirementsAR"] = requirementsAR; d["requirementsEN"] = requirementsEN }
+        if !includesAR.isEmpty { d["includesAR"] = includesAR }
+        if !includesEN.isEmpty { d["includesEN"] = includesEN }
+        if !requirementsAR.isEmpty { d["requirementsAR"] = requirementsAR }
+        if !requirementsEN.isEmpty { d["requirementsEN"] = requirementsEN }
         if let levelAR { d["levelAR"] = levelAR; d["levelEN"] = levelEN ?? levelAR }
         if certificate { d["certificate"] = true }
         if !photoNames.isEmpty { d["photoNames"] = photoNames }

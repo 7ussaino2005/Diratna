@@ -435,7 +435,8 @@ struct StatusTimeline: View {
                         if step.id < steps.count - 1 {
                             Rectangle()
                                 .fill(steps[step.id + 1].reached ? Theme.success.opacity(0.5) : Theme.line)
-                                .frame(width: 2, height: 22)
+                                .frame(width: 2)
+                                .frame(minHeight: 22, maxHeight: .infinity) // follows larger text sizes
                         }
                     }
                     VStack(alignment: .leading, spacing: 1) {
@@ -653,8 +654,10 @@ struct AdminFeedbackReplyView: View {
                                                : L.t("إيقاف الإعلان مؤقتاً؟", "Suspend the listing?"),
                             isPresented: Binding(get: { penalty != nil }, set: { if !$0 { penalty = nil } }),
                             titleVisibility: .visible) {
-            Button(penalty == .remove ? L.t("إزالة", "Remove") : L.t("إيقاف مؤقت", "Suspend"), role: .destructive) {
-                Task { await applyHide(activityId, remove: penalty == .remove) }
+            // Captured while the dialog is up: dismissal clears `penalty` before the action runs.
+            let isRemove = penalty == .remove
+            Button(isRemove ? L.t("إزالة", "Remove") : L.t("إيقاف مؤقت", "Suspend"), role: .destructive) {
+                Task { await applyHide(activityId, remove: isRemove) }
             }
             Button(L.t("إلغاء", "Cancel"), role: .cancel) {}
         } message: {
@@ -744,11 +747,13 @@ struct AdminFeedbackReplyView: View {
         dismissing = true
         do {
             try await ExtrasService.shared.dismiss(message.id, by: uid,
-                                                   reply: reply.trimmingCharacters(in: .whitespacesAndNewlines))
+                                                   reply: String(reply.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)))
             await onSaved()
             dismiss()
         } catch {
-            problem = L.t("تعذّر رفض الشكوى. حاول مرة أخرى.", "The complaint couldn't be dismissed. Try again.")
+            // Until the updated database rules are published, the live rules only accept "done".
+            problem = L.t("تعذّر رفض الشكوى — تحتاج هذه الحالة نشر قواعد قاعدة البيانات المحدّثة.",
+                          "The complaint couldn't be dismissed — this status needs the updated database rules to be published.")
         }
         dismissing = false
     }

@@ -493,10 +493,12 @@ service cloud.firestore {
         && aboutActivity(request.resource.data);
       // Final polish: the report flow adds "review" (being looked at) and "dismissed" (closed
       // without action). A status-only move to "review" changes nothing else; a reply is only
-      // checked when it changes, so a dismissal may go out without one.
+      // checked when it changes, so a dismissal may go out without one — but "done" (resolved)
+      // always needs a reply on the document, since the app never resolves silently.
       allow update: if isAdmin()
         && changed().hasOnly(['reply', 'status', 'repliedBy', 'repliedAt'])
         && request.resource.data.status in ['done', 'review', 'dismissed']
+        && (request.resource.data.status != 'done' || request.resource.data.reply.size() > 0)
         && (!('reply' in changed())
             || (request.resource.data.reply is string
                 && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 1000))

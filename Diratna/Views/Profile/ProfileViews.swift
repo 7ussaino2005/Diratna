@@ -1257,8 +1257,8 @@ struct RewardsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(max(points, 0)), total: Double(reward.cost)).tint(Theme.gold)
-                        Label(L.t("تبقّى \(L.arabicNoun(reward.cost - points, singular: "نقطة", plural: "نقاط")) — عندك \(points) من \(reward.cost)",
-                                  "\(reward.cost - points) points to go — you have \(points) of \(reward.cost)"),
+                        Label(L.t("تبقّى \(L.arabicCount(reward.cost - points, one: "نقطة واحدة", two: "نقطتان", few: "نقاط", many: "نقطة")) — عندك \(points) من \(reward.cost)",
+                                  "\(L.plural(reward.cost - points, "point", "points")) to go — you have \(points) of \(reward.cost)"),
                               systemImage: "lock.fill")
                             .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
                             .lineLimit(1).minimumScaleFactor(0.8)

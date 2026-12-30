@@ -22,7 +22,7 @@ struct AdminPaymentsView: View {
             switch self {
             case .applePay: "Apple Pay"
             case .benefitPay: "BenefitPay"
-            case .card: L.t("بطاقة ••••1234", "Card ••••1234")
+            case .card: L.t("بطاقة", "Card") // no card digits are stored, so none are invented here
             }
         }
         var icon: String {
@@ -44,10 +44,10 @@ struct AdminPaymentsView: View {
         }
     }
 
-    /// Paid amounts since `days` days ago (0 = since today's midnight), on Bahrain time.
+    /// Paid amounts over the last `days` calendar days, today included (0 or 1 = today), Bahrain time.
     private func revenue(lastDays days: Int) -> Double {
         let calendar = PrayerTime.calendar
-        let start = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: Date()))
+        let start = calendar.date(byAdding: .day, value: -max(days - 1, 0), to: calendar.startOfDay(for: Date()))
             ?? calendar.startOfDay(for: Date())
         return bookings.filter { $0.createdAt >= start }.reduce(0) { $0 + $1.total }
     }
@@ -73,9 +73,12 @@ struct AdminPaymentsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.app(13)).foregroundStyle(Theme.dangerText)
-                        Text(L.t("قراءة كل الحجوزات تحتاج نشر قواعد قاعدة البيانات المحدّثة.",
-                                 "Reading every booking needs the updated database rules to be published."))
-                            .font(.app(12)).foregroundStyle(Theme.muted)
+                        // The rules hint only fits a refused read, not network or other errors.
+                        if errorMessage.localizedCaseInsensitiveContains("permission") {
+                            Text(L.t("قراءة كل الحجوزات تحتاج نشر قواعد قاعدة البيانات المحدّثة.",
+                                     "Reading every booking needs the updated database rules to be published."))
+                                .font(.app(12)).foregroundStyle(Theme.muted)
+                        }
                     }
                 }
                 if loaded && bookings.isEmpty && errorMessage == nil {
@@ -165,7 +168,8 @@ struct AdminPaymentsView: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 3) {
                 Text(Fmt.price(booking.total)).font(.app(14, .bold)).foregroundStyle(Theme.ink)
-                Text(L.t("مدفوع", "Paid"))
+                // A points-covered booking costs nothing, so its chip says confirmed, not paid.
+                Text(booking.total > 0 ? L.t("مدفوع", "Paid") : L.t("مؤكد", "Confirmed"))
                     .font(.app(10, .bold)).foregroundStyle(Theme.successText)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Theme.success.opacity(0.14), in: Capsule())

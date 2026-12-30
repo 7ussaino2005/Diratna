@@ -17,7 +17,7 @@ struct AdminDashboardView: View {
     /// Final polish: today-at-a-glance numbers. `bookings` stays nil while the live rules
     /// refuse admin reads of bookings, and the two booking cards then show a dash.
     @State private var bookings: [Booking]?
-    @State private var openReports = 0
+    @State private var openReports: Int?
 
     private var shown: [ListingRequest] {
         guard let filter else { return viewModel.requests }
@@ -36,11 +36,11 @@ struct AdminDashboardView: View {
         return bookings.filter { $0.createdAt >= start }.count
     }
 
-    /// Booking money taken in the last 7 days, or nil while bookings are unreadable.
+    /// Booking money taken over the last 7 calendar days, today included, or nil while bookings are unreadable.
     private var weekRevenue: Double? {
         guard let bookings else { return nil }
         let calendar = PrayerTime.calendar
-        let start = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: Date())) ?? Date()
+        let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: Date())) ?? Date()
         return bookings.filter { $0.createdAt >= start }.reduce(0) { $0 + $1.total }
     }
 
@@ -54,7 +54,7 @@ struct AdminDashboardView: View {
                                 value: "\(viewModel.count(.pending))")
                     summaryCard(icon: "flag.fill", tint: Theme.danger,
                                 title: L.t("بلاغات مفتوحة", "Open reports"),
-                                value: "\(openReports)")
+                                value: openReports.map { "\($0)" } ?? "—")
                     summaryCard(icon: "ticket.fill", tint: Theme.teal,
                                 title: L.t("حجوزات اليوم", "Today's bookings"),
                                 value: todayBookings.map(String.init) ?? "—")
@@ -194,8 +194,9 @@ struct AdminDashboardView: View {
 
     /// Loads the glance-card numbers. A refused bookings read (live rules) just leaves dashes.
     private func loadGlance() async {
-        openReports = ((try? await ExtrasService.shared.allMessages()) ?? [])
-            .filter { $0.status == .new || $0.status == .review }.count
+        // Reports are complaints that are not closed yet; a failed read shows "—", never a false 0.
+        openReports = (try? await ExtrasService.shared.allMessages())?
+            .filter { $0.kind == .complaint && ($0.status == .new || $0.status == .review) }.count
         bookings = try? await FirestoreService.shared.fetchAllBookings()
     }
 
