@@ -1064,7 +1064,7 @@ struct RewardsView: View {
         .padding(18)
         .background(Theme.headerGradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(alignment: .topTrailing) {
-            Image(systemName: "sparkles").font(.system(size: 70)).foregroundStyle(.white.opacity(0.07))
+            Image(systemName: "gift.fill").font(.system(size: 70)).foregroundStyle(.white.opacity(0.07))
                 .offset(x: -10, y: 8).accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
@@ -1192,6 +1192,7 @@ struct RewardsView: View {
     /// A reward drawn as a coupon: a coloured stub with the discount, then the details.
     private func coupon(_ reward: Reward, points: Int) -> some View {
         let unlocked = points >= reward.cost
+        let have = session.owned(reward)
         return HStack(spacing: 0) {
             VStack(spacing: 2) {
                 Text(reward.badge).font(.app(22, .heavy)).minimumScaleFactor(0.7).lineLimit(1)
@@ -1207,7 +1208,18 @@ struct RewardsView: View {
                 .overlay(Rectangle().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).foregroundStyle(Theme.line))
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(reward.title).font(.app(15, .bold)).lineLimit(2)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(reward.title).font(.app(15, .bold)).lineLimit(2)
+                    Spacer(minLength: 6)
+                    if have > 0 {
+                        Text(L.t("عندك ×\(have)", "Owned ×\(have)"))
+                            .font(.app(11, .bold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Theme.gold.opacity(0.18), in: Capsule())
+                            .foregroundStyle(Theme.goldText)
+                            .fixedSize()
+                    }
+                }
                 if let only = reward.onlyCategory {
                     CategoryTag(text: only.title, color: only.color)
                 } else {
@@ -1215,7 +1227,7 @@ struct RewardsView: View {
                 }
                 if unlocked {
                     Button { confirming = reward } label: {
-                        Label(L.t("استبدل مقابل \(reward.cost) نقطة", "Redeem for \(reward.cost) points"), systemImage: "sparkles")
+                        Label(L.t("استبدل مقابل \(reward.cost) نقطة", "Redeem for \(reward.cost) points"), systemImage: "gift.fill")
                             .font(.app(13, .bold))
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(Theme.goldGradient, in: Capsule())
@@ -1227,8 +1239,11 @@ struct RewardsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(max(points, 0)), total: Double(reward.cost)).tint(Theme.gold)
-                        Label(L.t("\(points)/\(reward.cost) نقطة", "\(points)/\(reward.cost) points"), systemImage: "lock.fill")
+                        Label(L.t("تبقّى \(L.arabicNoun(reward.cost - points, singular: "نقطة", plural: "نقاط")) — عندك \(points) من \(reward.cost)",
+                                  "\(reward.cost - points) points to go — you have \(points) of \(reward.cost)"),
+                              systemImage: "lock.fill")
                             .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
+                            .lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
             }
@@ -1321,13 +1336,92 @@ struct InfoPageView: View {
 
     var body: some View {
         ScrollView {
-            Text(text)
-                .font(.app(15))
-                .lineSpacing(6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+            if kind == .about {
+                aboutPage
+            } else {
+                Text(text)
+                    .font(.app(15))
+                    .lineSpacing(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
         }
+        .background(Theme.bg)
         .navigationTitle(title)
+    }
+
+    // MARK: About page
+
+    /// The About page: the logo and tagline, the story, the Bahrain badge, the photo credits and the version.
+    private var aboutPage: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 10) {
+                Image("Logo").resizable().scaledToFit().frame(height: 72)
+                    .accessibilityLabel(L.t("ديرتنا", "Diratna"))
+                Text(L.t("كل ما يجري في البحرين، في تطبيق واحد", "Everything happening in Bahrain, in one app"))
+                    .font(.app(15, .semibold))
+                    .foregroundStyle(Theme.tealText)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+
+            VStack(alignment: .leading, spacing: 12) {
+                aboutRow("calendar.badge.checkmark",
+                         L.t("فعاليات وأنشطة ودورات وتجمّعات وافتتاحات جديدة — كلها في مكان واحد.",
+                             "Events, activities, courses, meetups and new openings — all in one place."))
+                Divider().padding(.leading, 46)
+                aboutRow("water.waves",
+                         L.t("البحرين جزيرة صغيرة مليئة بالحياة: بحر وتراث وأسواق قديمة وفعاليات طوال العام.",
+                             "Bahrain is a small island full of life: the sea, heritage, old souqs and events all year round."))
+                Divider().padding(.leading, 46)
+                aboutRow("ticket.fill",
+                         L.t("يساعدك ديرتنا على إيجاد ما يناسبك أنت وعائلتك، وحجزه بسهولة.",
+                             "Diratna helps you find what suits you and your family, and book it easily."))
+            }
+            .card()
+
+            Text(L.t("صُنع في البحرين 🇧🇭", "Made in Bahrain 🇧🇭"))
+                .font(.app(14, .bold))
+                .foregroundStyle(Theme.goldText)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(Theme.gold.opacity(0.15), in: Capsule())
+
+            VStack(alignment: .leading, spacing: 8) {
+                Label(L.t("شكراً للمصورين", "Photo credits"), systemImage: "camera.fill")
+                    .font(.app(15, .bold))
+                    .foregroundStyle(Theme.ink)
+                Text(photoCredits)
+                    .font(.app(13))
+                    .foregroundStyle(Theme.muted)
+                    .lineSpacing(4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+
+            Text(versionLine)
+                .font(.app(12, .semibold))
+                .foregroundStyle(Theme.muted)
+                .padding(.bottom, 8)
+        }
+        .padding(16)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func aboutRow(_ icon: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.app(15, .semibold))
+                .foregroundStyle(Theme.tealText)
+                .frame(width: 34, height: 34)
+                .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.app(14))
+                .lineSpacing(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private var title: String {
@@ -1338,10 +1432,10 @@ struct InfoPageView: View {
         }
     }
 
-    /// The app's version from the bundle, shown at the end of the About page.
+    /// The app's version from the bundle, shown at the foot of the About page.
     private var versionLine: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        return L.t("\n\nإصدار التطبيق: \(version)", "\n\nApp version: \(version)")
+        return L.t("إصدار التطبيق: \(version)", "App version: \(version)")
     }
 
     /// Credits that the photo licences ask for. The full list with links is in README.md.
@@ -1362,8 +1456,7 @@ struct InfoPageView: View {
     private var text: String {
         switch kind {
         case .about:
-            L.t("ديرتنا تطبيق بحريني يجمع لك كل ما يجري في البحرين في مكان واحد: الفعاليات، والأنشطة، والدورات، والتجمّعات، والافتتاحات الجديدة.\n\nالبحرين جزيرة صغيرة، لكنها مليئة بالحياة: بحر، وتراث، وأسواق قديمة، وفعاليات طوال العام. يساعدك ديرتنا على إيجاد ما يناسبك أنت وأطفالك وعائلتك، وحجزه بسهولة.\n\nصُنع في البحرين 🇧🇭\n\n\(photoCredits)",
-                "Diratna is a Bahraini app that brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nBahrain is a small island full of life: the sea, heritage, old souqs and events all year round. Diratna helps you find what suits you and your family, and book it easily.\n\nMade in Bahrain 🇧🇭\n\n\(photoCredits)") + versionLine
+            "" // The About page is built from views in aboutPage, not from this text.
         case .privacy:
             L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور التي ترفعها في Cloudinary. يظهر اسمك الأول مع تعليقاتك. لا نبيع بياناتك، ونستخدمها فقط لتشغيل التطبيق.",
                 "Your account and bookings are stored in Firebase, and photos you upload are stored in Cloudinary. Your first name appears with your reviews. We don't sell your data and only use it to run the app.")
