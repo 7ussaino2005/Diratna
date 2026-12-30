@@ -337,6 +337,28 @@ enum SeedData {
         },
 
         // MARK: Courses
+        make("padi-open-water", .courses, ("دورة الغوص المفتوح PADI", "PADI Open Water Diver Course"),
+             ("أمواج", "Amwaj"), ("مارينا أمواج، رصيف 3", "Amwaj Marina, Pier 3"),
+             ("أول رخصة غوص عالمية: أربعة أيام على عطلتي أسبوع تتعلم فيها أساسيات الغوص مع مدرب PADI معتمد. تبدأ بالتعلم الإلكتروني وجلسات المسبح، وتختم بأربع غطسات في بحر أمواج حتى عمق 18 متراً. المعدات كاملة علينا، وبطاقة PADI تصلك باسمك وتغوص فيها في أي مكان بالعالم.",
+              "Your first worldwide diving licence: four days over two weekends learning to dive with a certified PADI instructor. You start with e-learning and pool sessions, then finish with four open-water dives off Amwaj down to 18 metres. All equipment is on us, and your PADI card arrives in your name and lets you dive anywhere in the world."),
+             ("الجمعة والسبت 8:00 ص – 1:00 م، على عطلتي أسبوع", "Fri & Sat 8:00 AM – 1:00 PM, over two weekends"),
+             lat: 26.2862, lng: 50.6556, symbol: "water.waves") {
+            $0.price = 180; $0.subType = "sea"
+            $0.agesAR = "12 سنة وفوق، بشرط سباحة 200 متر"; $0.agesEN = "12 years+, must swim 200 m"
+            $0.bookable = true; $0.weekdays = [6]; $0.isSample = true // starts on Fridays, runs Fri + Sat
+            $0.capacity = 8; $0.joined = 3
+            $0.rating = 4.8; $0.reviewCount = 5
+            $0.priceNoteAR = "تشمل المعدات والشهادة"; $0.priceNoteEN = "Gear and card included"
+            $0.organizerAR = "أكاديمية بلو ريف للغوص"; $0.organizerEN = "Blue Reef Diving Academy"
+            $0.levelAR = "مبتدئ"; $0.levelEN = "Beginner"; $0.certificate = true
+            $0.includesAR = ["مدرب PADI معتمد", "كل معدات الغوص", "التعلم الإلكتروني PADI eLearning",
+                             "جلسات المسبح وأربع غطسات في البحر", "بطاقة PADI الدولية"]
+            $0.includesEN = ["Certified PADI instructor", "All diving equipment", "PADI eLearning access",
+                             "Pool sessions and four sea dives", "The international PADI card"]
+            $0.requirementsAR = ["العمر 12 سنة وفوق", "سباحة 200 متر بدون توقف", "تعبئة الاستبيان الطبي قبل أول جلسة"]
+            $0.requirementsEN = ["Age 12 or older", "Swim 200 m without stopping", "A medical form filled in before the first session"]
+            $0.photoNames = ["item_padi-open-water", "padi_pool_training", "padi_dive_boat"]
+        },
         make("cake-course", .courses, ("دورة تزيين الكيك", "Cake Decorating Course"), ("سار", "Saar"), ("مطبخ حلا، سار", "Hala Kitchen, Saar"),
              ("تعلّم خبز الكيك وتزيينه مع شيف محترفة. المكونات موفرة وتاخذ كيكتك معاك.", "Bake and decorate a cake with a professional chef. Ingredients provided."),
              ("كل سبت 4:00 م – 7:00 م", "Every Sat 4:00 PM – 7:00 PM"), lat: 26.1890, lng: 50.4830, symbol: "birthday.cake") {
@@ -516,6 +538,18 @@ enum SeedData {
         ],
         "girls-meetup": [
             Review(id: "r1", userId: "seed", userName: "نورة", rating: 5, text: "رحت بروحي ورجعت وعندي 5 صديقات جدد.")
+        ],
+        "padi-open-water": [
+            Review(id: "r1", userId: "seed", userName: "سلمان", rating: 5,
+                   text: "خذت الرخصة هني وأنا أول مرة أغوص بحياتي. المدرب صبور ويشرح بالعربي والإنجليزي، وجلسات المسبح رفعت ثقتي قبل ما ننزل البحر."),
+            Review(id: "r2", userId: "seed", userName: "دانة", rating: 5,
+                   text: "التنظيم ممتاز: التعلم الإلكتروني أول، بعدين المسبح، بعدين البحر. شفنا قرقفان وأخطبوط في آخر غطسة!"),
+            Review(id: "r3", userId: "seed", userName: "يوسف", rating: 4,
+                   text: "الدورة قوية والمعدات جديدة، بس الماي بارد شوي في الشتاء. خذوا ويت سوت ثخين."),
+            Review(id: "r4", userId: "seed", userName: "مهرة", rating: 5,
+                   text: "سويتها مع أخوي وطلعنا الثنين بالبطاقة. أحلى شي إن المجموعة ثمانية بس، فالمدرب ملتفت لك طول الوقت."),
+            Review(id: "r5", userId: "seed", userName: "راشد", rating: 5,
+                   text: "أنصح فيها أي أحد يحب البحر. بطاقة PADI وصلتني خلال أسبوع، وغصت فيها بعدها في عُمان.")
         ]
     ]
 

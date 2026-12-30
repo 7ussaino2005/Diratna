@@ -47,6 +47,8 @@ struct ItemDetailView: View {
                 Group {
                     if item.imageURLs.count > 1 {
                         ListingPhotoGallery(urls: item.imageURLs, showsCoverTag: false) // F8: all the listing's photos
+                    } else if bundledGallery(item).count > 1 {
+                        BundledPhotoGallery(names: bundledGallery(item)) // seed courses with several bundled photos
                     } else {
                         ItemThumb(item: item, corner: 0)
                     }
@@ -71,6 +73,19 @@ struct ItemDetailView: View {
                                 Text(String(format: "%.1f", item.rating)).font(.app(13, .bold))
                                 Text(L.t("(\(item.reviewCount) تقييم)", "(\(L.plural(item.reviewCount, "review", "reviews")))")).font(.app(12)).foregroundStyle(Theme.muted)
                             }
+                        }
+                        if item.level != nil || item.certificate {
+                            HStack(spacing: 6) {
+                                if let level = item.level { CategoryTag(text: level, color: Theme.teal) }
+                                if item.certificate {
+                                    Label(L.t("الشهادة مضمّنة", "Certificate included"), systemImage: "checkmark.seal.fill")
+                                        .font(.app(11, .bold))
+                                        .foregroundStyle(Theme.goldText)
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Theme.gold.opacity(0.15), in: Capsule())
+                                }
+                            }
+                            .padding(.top, 2)
                         }
                     }
 
@@ -106,6 +121,8 @@ struct ItemDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .card()
 
+                    if !item.includes.isEmpty { includesCard(item) }
+                    if !item.requirements.isEmpty { requirementsCard(item) }
                     if let organizer = item.organizer { OrganizerCard(item: item, name: organizer) }
                     mapCard(item)
                     aiCard
@@ -227,6 +244,51 @@ struct ItemDetailView: View {
     // MARK: Map
 
     /// Map preview with a Directions button.
+    /// Bundled gallery photos that really exist in the asset catalog.
+    private func bundledGallery(_ item: Item) -> [String] {
+        item.photoNames.filter { AppAsset.exists($0) }
+    }
+
+    /// What a course includes, with a check for every line.
+    private func includesCard(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L.t("ماذا تشمل الدورة؟", "What's included")).font(.app(17, .bold))
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(item.includes, id: \.self) { line in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.app(14, .semibold)).foregroundStyle(Theme.successText)
+                            .accessibilityHidden(true)
+                        Text(line).font(.app(14)).foregroundStyle(Theme.ink.opacity(0.9))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Entry requirements for a course.
+    private func requirementsCard(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L.t("الشروط", "Requirements")).font(.app(17, .bold))
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(item.requirements, id: \.self) { line in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.app(14, .semibold)).foregroundStyle(Theme.tealText)
+                            .accessibilityHidden(true)
+                        Text(line).font(.app(14)).foregroundStyle(Theme.ink.opacity(0.9))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+
     private func mapCard(_ item: Item) -> some View {
         let coordinate = CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)
         return VStack(alignment: .leading, spacing: 10) {
@@ -591,5 +653,26 @@ struct InstagramLogo: View {
             .frame(width: size, height: size)
             .environment(\.layoutDirection, .leftToRight) // a logo is never mirrored
             .accessibilityHidden(true)
+    }
+}
+
+/// A swipeable gallery of photos bundled with the app (seed courses with several photos).
+private struct BundledPhotoGallery: View {
+    let names: [String]
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                Color.clear
+                    .overlay { Image(name).resizable().scaledToFill() }
+                    .clipped()
+                    .tag(index)
+                    .accessibilityLabel(L.t("صورة \(index + 1) من \(names.count)",
+                                            "Photo \(index + 1) of \(names.count)"))
+            }
+        }
+        .tabViewStyle(.page)
+        .indexViewStyle(.page(backgroundDisplayMode: .always))
     }
 }

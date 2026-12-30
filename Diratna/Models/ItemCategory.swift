@@ -120,7 +120,8 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
              .init(id: "adventure", ar: "مغامرات ورحلات", en: "Adventures", icon: "tent"),
              .init(id: "heritage", ar: "تراث", en: "Heritage", icon: "building.columns")]
         case .courses:
-            [.init(id: "cooking", ar: "طبخ وحلويات", en: "Cooking & sweets", icon: "frying.pan"),
+            [.init(id: "sea", ar: "بحر وغوص", en: "Sea & Diving", icon: "water.waves"),
+             .init(id: "cooking", ar: "طبخ وحلويات", en: "Cooking & sweets", icon: "frying.pan"),
              .init(id: "home", ar: "مهارات البيت", en: "Home skills", icon: "wrench.and.screwdriver"),
              .init(id: "safety", ar: "إسعافات وسلامة", en: "First aid & safety", icon: "cross.case")]
         default: []

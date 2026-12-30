@@ -60,6 +60,16 @@ struct Item: Identifiable, Hashable {
     var organizerAR: String? = nil    // Sprint 4: who runs it (activity provider or community host)
     var organizerEN: String? = nil
     var instagram: String? = nil      // Sprint 4: the organizer's Instagram account, without "@"
+    // Final polish: course extras. What a course includes, its entry requirements, its level,
+    // whether it ends with a certificate, and extra bundled photos. Empty on every other item.
+    var includesAR: [String] = []
+    var includesEN: [String] = []
+    var requirementsAR: [String] = []
+    var requirementsEN: [String] = []
+    var levelAR: String? = nil
+    var levelEN: String? = nil
+    var certificate: Bool = false
+    var photoNames: [String] = []
     var createdAt: Date = Date()
 
     // MARK: Localised accessors
@@ -117,6 +127,9 @@ struct Item: Identifiable, Hashable {
     var offer: String? { offerAR.map { L.t($0, offerEN ?? $0) } }
     /// Text such as "Ticketed" or "$$" for items without an exact price.
     var priceNote: String? { priceNoteAR.map { L.t($0, priceNoteEN ?? $0) } }
+    var includes: [String] { L.isArabic ? includesAR : includesEN }
+    var requirements: [String] { L.isArabic ? requirementsAR : requirementsEN }
+    var level: String? { levelAR.map { L.t($0, levelEN ?? $0) } }
     var priceText: String { Fmt.price(price, note: priceNote) }
     /// Sprint 4: where to park, for the places in the guide that have it written down. Nil for the rest.
     var parkingNote: String? {
@@ -255,6 +268,14 @@ struct Item: Identifiable, Hashable {
         imageURL = d["imageURL"] as? String
         imageURLs = d["imageURLs"] as? [String] ?? []
         photoName = d["photoName"] as? String
+        includesAR = d["includesAR"] as? [String] ?? []
+        includesEN = d["includesEN"] as? [String] ?? []
+        requirementsAR = d["requirementsAR"] as? [String] ?? []
+        requirementsEN = d["requirementsEN"] as? [String] ?? []
+        levelAR = d["levelAR"] as? String
+        levelEN = d["levelEN"] as? String
+        certificate = d["certificate"] as? Bool ?? false
+        photoNames = d["photoNames"] as? [String] ?? []
         latitude = (d["latitude"] as? NSNumber)?.doubleValue ?? latitude
         longitude = (d["longitude"] as? NSNumber)?.doubleValue ?? longitude
         bookable = d["bookable"] as? Bool ?? false
@@ -326,6 +347,11 @@ struct Item: Identifiable, Hashable {
         if let offerAR { d["offerAR"] = offerAR; d["offerEN"] = offerEN ?? offerAR }
         if let groupAR { d["groupAR"] = groupAR; d["groupEN"] = groupEN ?? groupAR }
         if let meetPointAR { d["meetPointAR"] = meetPointAR; d["meetPointEN"] = meetPointEN ?? meetPointAR }
+        if !includesAR.isEmpty { d["includesAR"] = includesAR; d["includesEN"] = includesEN }
+        if !requirementsAR.isEmpty { d["requirementsAR"] = requirementsAR; d["requirementsEN"] = requirementsEN }
+        if let levelAR { d["levelAR"] = levelAR; d["levelEN"] = levelEN ?? levelAR }
+        if certificate { d["certificate"] = true }
+        if !photoNames.isEmpty { d["photoNames"] = photoNames }
         return d
     }
 }
