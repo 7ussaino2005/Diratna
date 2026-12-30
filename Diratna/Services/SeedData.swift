@@ -243,6 +243,16 @@ enum SeedData {
             $0.price = 3; $0.bookable = true; $0.subType = "heritage"; $0.weekdays = [1, 2, 3, 4, 5, 7]; $0.isSample = true
         },
 
+        make("tandem-skydiving", .activities, ("سكاي دايفنغ تاندم", "Tandem Skydiving"), ("الصخير", "Sakhir"),
+             ("مدرج الصخير الجنوبي", "Sakhir South Airfield"),
+             ("قفزة تاندم من 10,000 قدم مع مدرب معتمد: شرح أرضي 20 دقيقة، وكل المعدات علينا، وإطلالة على البحرين كلها.",
+              "A tandem jump from 10,000 ft with a certified instructor: a 20-minute ground briefing, all gear included, and a view over all of Bahrain."),
+             ("الجمعة والسبت 6:00 ص – 11:00 ص", "Fri – Sat 6:00 AM – 11:00 AM"), lat: 26.0325, lng: 50.5106, symbol: "airplane") {
+            $0.price = 180; $0.subType = "adventure"; $0.agesAR = "18 سنة وفوق"; $0.agesEN = "18 years+"
+            $0.bookable = true; $0.weekdays = [6, 7]; $0.isSample = true
+            $0.organizerAR = "سكاي هاي البحرين للمغامرات"; $0.organizerEN = "SkyHigh Adventures Bahrain"
+        },
+
         make("paintball", .activities, ("بينت بول", "Paintball"), ("الصخير", "Sakhir"),
              ("ساحة بينت بول الصخير", "Sakhir Paintball Field"),
              ("مباراة بينت بول بين فريقين في ساحة فيها حواجز، مع خوذة وبدلة و100 طلقة.",
