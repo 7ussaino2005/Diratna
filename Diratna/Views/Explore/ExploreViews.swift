@@ -120,7 +120,7 @@ struct ExploreView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var filter = ExploreFilter()
     @State private var showFilters = false
-    @State private var gridMode = false
+    @State private var gridMode = true // photo cards first; the list stays one tap away
     @State private var pickedItem: Item?
 
     private var results: [Item] { catalog.filtered(category: category, filter: filter) }
@@ -173,6 +173,7 @@ struct ExploreView: View {
         .navigationTitle(category?.title ?? L.t("استكشف", "Explore"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $filter.query, prompt: L.t("مثال: خيل، كيك، المحرق...", "e.g. horses, cake, Muharraq..."))
+        .refreshable { await catalog.load() }
         .sheet(isPresented: $showFilters) {
             FilterSheet(category: category, filter: $filter)
                 .presentationDetents([.large])

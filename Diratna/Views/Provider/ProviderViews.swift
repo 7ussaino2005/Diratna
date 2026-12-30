@@ -1380,6 +1380,7 @@ struct MyRequestsView: View {
     @State private var viewModel = RequestsViewModel()
     /// One status, or nil for all of them.
     @State private var filter: ListingRequest.Status?
+    @State private var query = ""
 
     /// Opens on one status (from the numbers on Profile), or on all of them.
     init(filter: ListingRequest.Status? = nil) {
@@ -1387,7 +1388,11 @@ struct MyRequestsView: View {
     }
 
     private var shown: [ListingRequest] {
-        viewModel.requests.filter { filter == nil || $0.status == filter }
+        viewModel.requests.filter { request in
+            (filter == nil || request.status == filter)
+            && (query.isEmpty || request.title.localizedCaseInsensitiveContains(query)
+                || request.area.localizedCaseInsensitiveContains(query))
+        }
     }
 
     /// The user type that can add a listing now, or nil (then there is no add button).
@@ -1429,6 +1434,7 @@ struct MyRequestsView: View {
         }
         .onAppear { Task { await reload() } } // also runs when coming back from the form
         .refreshable { await reload() }
+        .searchable(text: $query, prompt: L.t("ابحث في إعلاناتك", "Search your listings"))
     }
 
     /// Sprint 4: one chip for each status, with how many listings have it.

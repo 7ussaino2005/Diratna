@@ -267,11 +267,18 @@ struct SectionHeader<Destination: View>: View {
             Text(title).font(.app(18, .bold)).foregroundStyle(Theme.ink)
             Spacer()
             NavigationLink(destination: destination) {
-                Text(L.t("عرض الكل", "See all"))
-                    .font(.app(13))
-                    .underline()
-                    .frame(minHeight: 44)
-                    .foregroundStyle(Theme.muted)
+                HStack(spacing: 4) {
+                    Text(L.t("عرض الكل", "See all"))
+                        .font(.app(13, .semibold))
+                    Image(systemName: "chevron.forward")
+                        .font(.app(11, .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.tealText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background(Theme.tealLight, in: Capsule())
+                .frame(minHeight: 44)
             }
         }
         .padding(.horizontal)
