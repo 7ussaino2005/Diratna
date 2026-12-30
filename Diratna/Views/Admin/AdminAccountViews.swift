@@ -109,6 +109,8 @@ struct AdminAccountDetailView: View {
     /// The status the admin is about to give: opens the reason sheet.
     @State private var target: AccountStatus?
     @State private var confirmRestore = false
+    /// Final polish: the type the admin is about to give: opens the confirmation.
+    @State private var newRole: UserType?
     @State private var working = false
 
     private var account: AppUser? { viewModel.account(id: accountID) }
@@ -132,6 +134,37 @@ struct AdminAccountDetailView: View {
                 }
                 Section(L.t("البيانات", "Details")) {
                     LabeledContent(L.t("نوع الحساب", "Account type"), value: account.type.title)
+                    // Final polish: only an admin moves an account between the three types —
+                    // never their own account, never an admin's, never to admin (firestore.rules).
+                    if manageable {
+                        Menu {
+                            ForEach([UserType.explorer, .provider, .host], id: \.self) { role in
+                                if role != account.type {
+                                    Button(role.title, systemImage: role.icon) { newRole = role }
+                                }
+                            }
+                        } label: {
+                            Label(L.t("تغيير نوع الحساب", "Change account type"),
+                                  systemImage: "arrow.triangle.2.circlepath")
+                                .font(.app(15, .semibold))
+                                .foregroundStyle(Theme.tealText)
+                        }
+                        .disabled(working)
+                        .confirmationDialog(L.t("تغيير نوع الحساب؟", "Change the account type?"),
+                                            isPresented: Binding(get: { newRole != nil },
+                                                                 set: { if !$0 { newRole = nil } }),
+                                            titleVisibility: .visible, presenting: newRole) { role in
+                            Button(L.t("اجعله \(role.title)", "Make it \(role.title)")) {
+                                changeRole(account, to: role)
+                            }
+                        } message: { role in
+                            Text(role.isOrganizer
+                                 ? L.t("سيصبح الحساب «\(role.title)»، ويبدأ توثيق جديد قبل أن يضيف أي إعلان.",
+                                       "The account becomes \(role.title), and a fresh verification starts before it can add listings.")
+                                 : L.t("يعود الحساب مستكشفاً، ويُزال توثيق المنظّم.",
+                                       "The account goes back to Explorer, and the organizer verification is removed."))
+                        }
+                    }
                     LabeledContent(L.t("البريد الإلكتروني", "Email"), value: account.email)
                     if !account.details.summary.isEmpty { LabeledContent(L.t("عن الحساب", "About"), value: account.details.summary) }
                     if !account.details.registration.isEmpty { LabeledContent(L.t("السجل التجاري", "CR number"), value: L.code(account.details.registration)) }
@@ -204,6 +237,15 @@ struct AdminAccountDetailView: View {
         working = true
         Task {
             _ = await viewModel.setAccess(account, to: status, reasons: reasons, note: note, until: until, by: session.user)
+            working = false
+        }
+    }
+
+    /// Final polish: gives the account another type (explorer, provider or host).
+    private func changeRole(_ account: AppUser, to role: UserType) {
+        working = true
+        Task {
+            _ = await viewModel.setRole(account, to: role, by: session.user)
             working = false
         }
     }

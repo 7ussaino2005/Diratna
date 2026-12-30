@@ -282,7 +282,10 @@ struct AdminRequestDetailView: View {
                     }
                 }
                 // Sprint 4 (F8): the admin sees every photo, cover first, before deciding.
-                let photos = request.photoURLs.isEmpty ? [request.logoURL].compactMap { $0 } : request.photoURLs
+                // Final polish: photos saved inside the request (Base64) show the same way.
+                let photos = !request.photoURLs.isEmpty ? request.photoURLs
+                    : !request.photosData.isEmpty ? request.dataPhotoURLs
+                    : [request.logoURL].compactMap { $0 }
                 if !photos.isEmpty {
                     Section(L.t("الصور (\(photos.count))", L.plural(photos.count, "photo", "photos"))) {
                         ListingPhotoGallery(urls: photos)

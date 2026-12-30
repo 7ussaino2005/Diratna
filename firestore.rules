@@ -65,7 +65,7 @@ service cloud.firestore {
           && (editsProfile() || resubmitsOrganizer()
               || (!limited(resource.data)
                   && (redeems() || earnsFromBooking(uid) || earnsFromReview(uid) || earnsFromHobby(uid)))))
-        || setsAccess(uid) || reviewsOrganizer(uid);
+        || setsAccess(uid) || reviewsOrganizer(uid) || setsRole(uid);
 
       // Sprint 4: anyone can delete their own account (the app deletes the hobby log and the
       // username in the same batch). The admin account is not deleted from the app.
@@ -87,6 +87,25 @@ service cloud.firestore {
           && (after.orgStatus == 'approved'
               ? !('orgReason' in after)
               : reason is string && reason.size() >= 3 && reason.size() <= 300);
+      }
+
+      // Final polish: only an admin moves an account between explorer, provider and host —
+      // never their own account, never an admin's, and never to admin. Becoming an organizer
+      // starts a fresh verification (pending); becoming an explorer clears the old one. The time
+      // comes from the server and the admin's id is saved. Keep equal to FirestoreService.setRole.
+      function setsRole(uid) {
+        let after = request.resource.data;
+        return isAdmin()
+          && request.auth.uid != uid
+          && resource.data.role != 'admin'
+          && after.role in ['user', 'provider', 'host']
+          && after.role != resource.data.role
+          && changed().hasOnly(['role', 'orgStatus', 'orgReason', 'orgAt', 'orgBy'])
+          && after.orgAt == request.time
+          && after.orgBy == request.auth.uid
+          && (after.role == 'user'
+              ? (!('orgStatus' in after) && !('orgReason' in after))
+              : (after.orgStatus == 'pending' && !('orgReason' in after)));
       }
 
       // Sprint 4: an organizer sends changed or fixed activity details back to the admin.

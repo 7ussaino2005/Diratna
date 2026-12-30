@@ -94,7 +94,7 @@ struct AddListingTab: View {
                     .frame(maxWidth: .infinity)
                 }
                 .background(Theme.bg)
-                .navigationTitle(L.t("أضف إعلاناً", "Add listing"))
+                .navigationTitle(user.type == .host ? L.t("أضف تجمعاً", "Add meetup") : L.t("أضف إعلاناً", "Add listing"))
                 .navigationBarTitleDisplayMode(.inline)
                 .refreshable { await session.refreshUser() }
             }

@@ -18,11 +18,6 @@ final class SessionViewModel {
     var splashFinished = false
     var user: AppUser?
 
-    /// Which set of tabs the app shows (Sprint 4). The admin uses the visitor's tabs, so they can
-    /// explore and book with their own account, and opens the admin panel from Profile.
-    enum AppMode: Equatable { case visitor, organizer }
-    /// The tabs to show now.
-    var appMode: AppMode { user?.type.isOrganizer == true ? .organizer : .visitor }
     var bookings: [Booking] = []
     var errorMessage: String?
     var isBusy = false

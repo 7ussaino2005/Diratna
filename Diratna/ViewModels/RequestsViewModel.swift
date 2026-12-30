@@ -84,8 +84,11 @@ final class RequestsViewModel {
                         aboutAR: request.about, aboutEN: request.about,
                         timeAR: request.dates, timeEN: request.dates)
         item.price = request.price
-        item.imageURL = request.logoURL ?? request.photoURLs.first
-        item.imageURLs = request.photoURLs
+        // Sprint 4: Cloudinary photos. Final polish: Base64 photos saved inside the request
+        // become data: URLs, which the same AsyncImage galleries load.
+        let photoURLs = request.photoURLs.isEmpty ? request.dataPhotoURLs : request.photoURLs
+        item.imageURL = request.logoURL ?? photoURLs.first
+        item.imageURLs = photoURLs
         item.photoName = request.photoName
         item.symbol = request.kind.icon
         item.start = request.start

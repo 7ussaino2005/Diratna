@@ -87,6 +87,19 @@ final class FirestoreService {
         try await updateUser(uid: uid, fields: fields)
     }
 
+    /// Final polish: the admin gives an account another type (explorer, provider or host).
+    /// firestore.rules hold the same limits: never the admin's own account, never an admin's
+    /// account, and never to admin. Becoming an organizer starts a fresh verification (pending);
+    /// becoming an explorer clears the old one. Keep equal to `setsRole()` in firestore.rules.
+    func setRole(uid: String, to role: UserType, adminId: String) async throws {
+        var fields: [String: Any] = ["role": role.rawValue,
+                                     "orgAt": FieldValue.serverTimestamp(),
+                                     "orgBy": adminId,
+                                     "orgReason": FieldValue.delete()]
+        fields["orgStatus"] = role.isOrganizer ? "pending" : FieldValue.delete()
+        try await updateUser(uid: uid, fields: fields)
+    }
+
     /// Organizer: saves the activity details and sends them to the admin for review again.
     func resubmitOrganizer(uid: String, details: [String: Any]) async throws {
         try await updateUser(uid: uid, fields: ["details": details, "orgStatus": "pending",

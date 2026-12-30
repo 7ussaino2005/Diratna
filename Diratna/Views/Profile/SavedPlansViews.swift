@@ -19,7 +19,9 @@ struct SavedPlansView: View {
                 }
                 ForEach(viewModel.plans) { plan in
                     NavigationLink {
-                        SavedPlanDetailView(plan: plan) { viewModel.delete(plan, uid: session.user?.id) }
+                        SavedPlanDetailView(plan: plan,
+                                            onUpdate: { viewModel.update($0, uid: session.user?.id) },
+                                            onDelete: { viewModel.delete(plan, uid: session.user?.id) })
                     } label: {
                         SavedPlanCard(plan: plan)
                     }
@@ -99,12 +101,24 @@ private struct SavedPlanCard: View {
 }
 
 /// One saved plan: its stops on a timeline with their times and prices, the total, and Share and Delete.
+/// Final polish: a paid stop that is still open can be booked and paid right here, and any stop
+/// can be swapped for another place — the plan is saved again with its new total.
 struct SavedPlanDetailView: View {
     @Environment(CatalogViewModel.self) private var catalog
+    @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
-    let plan: SavedPlan
+    @State private var plan: SavedPlan
+    let onUpdate: (SavedPlan) -> Void
     let onDelete: () -> Void
     @State private var confirmDelete = false
+    @State private var booking: Item?
+    @State private var swapping: SavedPlan.Stop?
+
+    init(plan: SavedPlan, onUpdate: @escaping (SavedPlan) -> Void, onDelete: @escaping () -> Void) {
+        _plan = State(initialValue: plan)
+        self.onUpdate = onUpdate
+        self.onDelete = onDelete
+    }
 
     var body: some View {
         ScrollView {
@@ -146,6 +160,14 @@ struct SavedPlanDetailView: View {
         .background(Theme.bg)
         .navigationTitle(L.t("الخطة", "Plan"))
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $booking) { item in BookingSheet(item: item).appLayoutDirection() }
+        .sheet(item: $swapping) { stop in
+            SwapStopSheet(plan: plan, stop: stop) { item in
+                plan = plan.swapping(stopAt: stop.hour, with: item)
+                onUpdate(plan)
+            }
+            .appLayoutDirection()
+        }
         .confirmationDialog(L.t("حذف هذه الخطة؟", "Delete this plan?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(L.t("حذف الخطة", "Delete plan"), role: .destructive) {
                 onDelete()
@@ -180,16 +202,43 @@ struct SavedPlanDetailView: View {
                     Rectangle().fill(Theme.line).frame(width: 2).frame(maxHeight: .infinity)
                 }
             }
-            Group {
+            VStack(alignment: .leading, spacing: 8) {
                 if let item {
                     NavigationLink { ItemDetailView(itemID: item.id) } label: { stopCard(stop, item: item) }
                         .buttonStyle(.plain)
                 } else {
                     stopCard(stop, item: nil)
                 }
+                // Final polish: pay for a paid stop right here, or swap the stop for another place.
+                HStack(spacing: 8) {
+                    if let item, canBook(item) {
+                        actionPill(L.t("احجز وادفع", "Book and pay"), icon: "calendar.badge.plus",
+                                   fill: item.category.color, text: .white) { booking = item }
+                    }
+                    actionPill(L.t("بدّل النشاط", "Swap activity"), icon: "arrow.triangle.2.circlepath",
+                               fill: Theme.tealLight, text: Theme.tealText) { swapping = stop }
+                }
             }
             .padding(.bottom, isLast ? 0 : 12)
         }
+    }
+
+    /// A stop that is bookable, still open, and not this account's own listing.
+    private func canBook(_ item: Item) -> Bool {
+        item.bookable && !item.hasEnded && !item.isFull
+            && item.ownerId != session.user?.id && session.user?.canAct != false
+    }
+
+    private func actionPill(_ title: String, icon: String, fill: Color, text: Color,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.app(12, .semibold))
+                .foregroundStyle(text)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(fill, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private func stopCard(_ stop: SavedPlan.Stop, item: Item?) -> some View {
@@ -228,6 +277,64 @@ struct SavedPlanDetailView: View {
         }
         .padding(14)
         .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// Final polish: pick another place for one stop of a saved plan. The list is the catalogue
+/// without the plan's current stops; search narrows it. Picking saves the plan with a new total.
+private struct SwapStopSheet: View {
+    @Environment(CatalogViewModel.self) private var catalog
+    @Environment(\.dismiss) private var dismiss
+    let plan: SavedPlan
+    let stop: SavedPlan.Stop
+    let onPick: (Item) -> Void
+    @State private var search = ""
+
+    private var choices: [Item] {
+        let used = Set(plan.stops.map(\.itemId))
+        let base = catalog.items.filter { !used.contains($0.id) && !$0.hidden && !$0.awaitingPayment }
+        let text = search.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return base }
+        return base.filter { $0.title.localizedCaseInsensitiveContains(text)
+            || $0.area.localizedCaseInsensitiveContains(text) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(choices) { item in
+                Button {
+                    onPick(item)
+                    dismiss()
+                } label: {
+                    HStack(spacing: 12) {
+                        ItemThumb(item: item, corner: 10).frame(width: 48, height: 48)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title).font(.app(14, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(L.line(item.category.title, item.area))
+                                .font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Text(item.priceText).font(.app(13, .bold)).foregroundStyle(item.category.textColor)
+                    }
+                }
+                .accessibilityHint(L.t("يحل محل «\(stop.title)»", "Takes the place of \(stop.title)"))
+            }
+            .listStyle(.plain)
+            .searchable(text: $search, prompt: L.t("ابحث عن نشاط أو منطقة", "Search for an activity or area"))
+            .navigationTitle(L.t("بدّل «\(stop.title)»", "Swap \(stop.title)"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("إلغاء", "Cancel")) { dismiss() }
+                }
+            }
+            .overlay {
+                if choices.isEmpty {
+                    EmptyStateView(icon: "magnifyingglass", title: L.t("لا توجد نتائج", "No results"),
+                                   message: L.t("جرّب اسماً أو منطقة أخرى.", "Try another name or area."))
+                }
+            }
+        }
     }
 }
 

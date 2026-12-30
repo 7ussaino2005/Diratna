@@ -26,16 +26,13 @@ struct ProfileView: View {
     var body: some View {
         ScrollView {
             if let user = session.user {
-                // Sprint 4: an organizer has no bookings, points or saved items. Visitors and the admin
-                // (who explores and books like a visitor) see everything.
-                let mode = session.appMode
+                // Final polish: organizers explore, book and earn points like everyone else,
+                // so the stats row shows for every account.
                 VStack(spacing: 22) {
                     ProfileBanner(user: user, topInset: topInset)
-                    if mode == .visitor {
-                        ProfileStats(points: user.points, bookings: session.bookings.count, saved: user.saved.count)
-                            .padding(.horizontal)
-                            .padding(.top, -12)
-                    }
+                    ProfileStats(points: user.points, bookings: session.bookings.count, saved: user.saved.count)
+                        .padding(.horizontal)
+                        .padding(.top, -12)
 
                     // F10: a restricted account is told what is switched off, why and until when.
                     if user.status == .restricted {
@@ -44,16 +41,14 @@ struct ProfileView: View {
                     }
 
                     // Sprint 4: an organizer sees whether the admin has verified their details.
-                    if mode == .organizer {
+                    if user.type.isOrganizer {
                         OrganizerStatusCard(review: user.organizerReview)
                             .padding(.horizontal)
                     }
 
                     // Sprint 4 (F7): the activity the user liked most, with their opinion.
-                    if mode == .visitor {
-                        FavouriteExperienceCard(viewModel: log)
-                            .padding(.horizontal)
-                    }
+                    FavouriteExperienceCard(viewModel: log)
+                        .padding(.horizontal)
 
                     // Admin only: a clear tab for admin tasks (F1/F11). Everyone else never sees it.
                     if user.isAdmin {
@@ -66,9 +61,10 @@ struct ProfileView: View {
                             .padding(.horizontal)
                     }
 
+                    // Final polish: organizers explore too, so everyone gets the whole card.
                     card(nil) {
-                        link("person", L.t("تعديل الملف الشخصي", "Edit profile"), Theme.teal, last: mode == .organizer) { EditProfileView() }
-                        if mode == .visitor {
+                        link("person", L.t("تعديل الملف الشخصي", "Edit profile"), Theme.teal) { EditProfileView() }
+                        Group {
                             link("bookmark", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F)) { SavedView() }
                             link("map", L.t("خططي للنزهات", "My outing plans"), Color(hex: 0x2A9D8F)) { SavedPlansView() }
                             link("calendar", L.t("حجوزاتي", "My bookings"), Color(hex: 0x3B7DD8)) { MyBookingsView() }
@@ -77,10 +73,10 @@ struct ProfileView: View {
                         }
                     }
 
-                    // The admin can also send listings, like before. Organizers do this from their own tabs.
                     // Sprint 4: one card with their listings by status, a clear "add" button and the dashboard.
-                    // Final polish: community hosts get the same card as "My communities".
-                    if user.isAdmin || user.type == .host {
+                    // Final polish: organizers explore with the visitor tabs, so every organizer's work
+                    // tools live here — providers see "My listings", community hosts "My communities".
+                    if user.isAdmin || user.type.isOrganizer {
                         MyListingsCard(type: user.type, ownerId: user.id)
                             .padding(.horizontal)
                     }
@@ -342,7 +338,9 @@ private struct MyListingsCard: View {
                 ForEach([ListingRequest.Status.pending, .priced, .approved, .rejected], id: \.self) { tile($0) }
             }
 
-            NavigationLink { SubmitRequestView(type: type) } label: {
+            // Final polish: through the gate, so an unverified organizer reads why instead of a form
+            // the rules would refuse.
+            NavigationLink { AddListingTab() } label: {
                 Label(isHost ? L.t("أضف تجمعاً جديداً", "Add a new meetup")
                              : L.t("أضف إعلاناً جديداً", "Add a new listing"),
                       systemImage: "plus.circle.fill")
@@ -804,7 +802,8 @@ struct MyBookingsView: View {
                 ForEach(past) { booking in
                     Section {
                         linkRow(booking)
-                        if let item = catalog.item(id: booking.itemId), session.user?.type.isOrganizer == false {
+                        // Final polish: organizers review their bookings too, just never their own listing.
+                        if let item = catalog.item(id: booking.itemId), item.ownerId != session.user?.id {
                             Button { reviewing = item } label: {
                                 Label(L.t("اكتب رأيك (+\(Reward.reviewPoints) نقطة)", "Write your review (+\(Reward.reviewPoints) points)"),
                                       systemImage: "square.and.pencil")

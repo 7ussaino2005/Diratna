@@ -36,6 +36,14 @@ final class SavedPlanService {
         try write(Array(list.prefix(Self.maxPlans)), for: uid)
     }
 
+    /// Final polish: a stop was swapped, so the stored copy is replaced in place.
+    func update(_ plan: SavedPlan, for uid: String) throws {
+        var list = try storedPlans(for: uid)
+        guard let index = list.firstIndex(where: { $0.id == plan.id }) else { return }
+        list[index] = plan
+        try write(list, for: uid)
+    }
+
     func delete(id: String, for uid: String) throws {
         try write(storedPlans(for: uid).filter { $0.id != id }, for: uid)
     }

@@ -274,6 +274,9 @@ struct Item: Identifiable, Hashable {
         symbol = d["symbol"] as? String ?? symbol
         imageURL = d["imageURL"] as? String
         imageURLs = d["imageURLs"] as? [String] ?? []
+        // Final polish: the cover of a Base64-photo listing is saved once, in imageURLs only,
+        // so a 3-photo item stays well under Firestore's document limit.
+        if imageURL == nil { imageURL = imageURLs.first }
         photoName = d["photoName"] as? String
         includesAR = d["includesAR"] as? [String] ?? []
         includesEN = d["includesEN"] as? [String] ?? []
@@ -347,7 +350,8 @@ struct Item: Identifiable, Hashable {
         if let requestId { d["requestId"] = requestId }
         if let organizerAR { d["organizerAR"] = organizerAR; d["organizerEN"] = organizerEN ?? organizerAR }
         if let instagram { d["instagram"] = instagram }
-        if let imageURL { d["imageURL"] = imageURL }
+        // Final polish: a data: cover equal to the first gallery photo is not saved twice.
+        if let imageURL, imageURL != imageURLs.first || !imageURL.hasPrefix("data:") { d["imageURL"] = imageURL }
         if !imageURLs.isEmpty { d["imageURLs"] = imageURLs }
         if let photoName { d["photoName"] = photoName }
         if let priceNoteAR { d["priceNoteAR"] = priceNoteAR; d["priceNoteEN"] = priceNoteEN ?? priceNoteAR }

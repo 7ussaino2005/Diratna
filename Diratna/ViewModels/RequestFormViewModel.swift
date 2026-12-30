@@ -2,6 +2,7 @@
 
 import Foundation
 import Observation
+import UIKit
 
 /// State of the "Add your listing" form (F9). Also used to fix a rejected request.
 @MainActor
@@ -15,7 +16,9 @@ final class RequestFormViewModel {
     }
 
     /// Sprint 4 (F8): a listing can have up to five photos; the first one is the cover.
-    static let maxPhotos = 5
+    /// Final polish: while Cloudinary is off the photos are saved inside the request document,
+    /// so three smaller copies keep it well under Firestore's 1 MB limit.
+    static var maxPhotos: Int { CloudinaryService.isConfigured ? 5 : 3 }
 
     var kind: ListingRequest.Kind
     var businessName = ""
@@ -74,6 +77,12 @@ final class RequestFormViewModel {
         parkingPrice = old.parkingPrice == 0 ? "" : String(old.parkingPrice)
         let oldURLs = old.photoURLs.isEmpty ? [old.logoURL].compactMap { $0 } : old.photoURLs
         photos = oldURLs.prefix(Self.maxPhotos).map { ListingPhoto(url: $0) }
+        // Final polish: photos that were saved inside the request come back as picked photos.
+        if photos.isEmpty {
+            photos = old.photosData.prefix(Self.maxPhotos).compactMap { text in
+                Data(base64Encoded: text).map { ListingPhoto(data: $0) }
+            }
+        }
     }
 
     // MARK: Photos (F8)
@@ -94,10 +103,41 @@ final class RequestFormViewModel {
         photos.insert(photo, at: 0)
     }
 
+    /// Final polish: the Base64 copies saved with the request when Cloudinary is off.
+    /// `uploadPhotos()` fills it; `makeRequest` writes it.
+    private(set) var storedPhotos: [String] = []
+
     /// Uploads the photos that were just picked to Cloudinary, in order, and keeps their addresses.
     /// A photo that is already uploaded is skipped, so trying again after a failure never uploads it twice.
+    /// Final polish: with Cloudinary off, the photos are shrunk once more and kept as Base64
+    /// inside the request document instead, so they still reach the admin and the listing.
     func uploadPhotos() async throws {
-        guard CloudinaryService.isConfigured else { return }
+        guard CloudinaryService.isConfigured else {
+            var stored: [String] = []
+            for photo in photos.prefix(Self.maxPhotos) {
+                guard let data = photo.data else { continue }
+                // A photo restored from a rejected request is already compressed: its bytes are
+                // kept as they are, so fixing a request never costs another round of quality.
+                if data.count <= 170_000 {
+                    stored.append(data.base64EncodedString())
+                    continue
+                }
+                guard let image = UIImage(data: data) else { continue }
+                var small = await PhotoLoader.jpeg(image, maxSide: 900, quality: 0.55)
+                // Three Base64 photos must stay well under Firestore's 1 MB document limit,
+                // so a photo that is still heavy is shrunk once more (170 KB ≈ 227 KB as Base64).
+                if let big = small, big.count > 170_000 {
+                    small = await PhotoLoader.jpeg(image, maxSide: 720, quality: 0.4)
+                }
+                if let big = small, big.count > 170_000 {
+                    small = await PhotoLoader.jpeg(image, maxSide: 560, quality: 0.3)
+                }
+                guard let small else { continue }
+                stored.append(small.base64EncodedString())
+            }
+            storedPhotos = stored
+            return
+        }
         for id in photos.map(\.id) {
             guard let index = photos.firstIndex(where: { $0.id == id }),
                   photos[index].url == nil, let data = photos[index].data else { continue }
@@ -205,6 +245,8 @@ final class RequestFormViewModel {
         // Only uploaded photos are saved, so call `uploadPhotos()` before this. The first one is the cover.
         request.photoURLs = Array(photos.compactMap(\.url).prefix(Self.maxPhotos))
         request.logoURL = request.photoURLs.first
+        // Final polish: with Cloudinary off, the shrunk copies ride inside the request instead.
+        if request.photoURLs.isEmpty { request.photosData = storedPhotos }
         // FirestoreService.submitRequest replaces this with the server's own time.
         request.confirmedAt = confirmedHonest ? Date() : nil
         request.createdAt = Date()

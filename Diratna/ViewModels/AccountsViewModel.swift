@@ -60,6 +60,26 @@ final class AccountsViewModel {
         return account.id != admin.id && !account.isAdmin
     }
 
+    /// Final polish: gives an account another type, then updates the list. The same people rule
+    /// as access changes: only an admin, never themselves, never another admin — and never to admin.
+    /// Keep equal to `setsRole()` in firestore.rules. Returns false if it failed.
+    func setRole(_ account: AppUser, to role: UserType, by admin: AppUser?) async -> Bool {
+        guard let admin, canManage(account, by: admin), role != .admin, role != account.type else { return false }
+        errorMessage = nil
+        do {
+            try await store.setRole(uid: account.id, to: role, adminId: admin.id)
+            if let index = accounts.firstIndex(where: { $0.id == account.id }) {
+                accounts[index].type = role
+                // The same state FirestoreService.setRole wrote: organizers wait for verification.
+                accounts[index].organizerReview = OrganizerReview()
+            }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     /// Restricts, bans or restores an account, then updates the list. Returns false if it failed.
     func setAccess(_ account: AppUser, to status: AccountStatus, reasons: [AccessReason] = [], note: String = "",
                    until: Date? = nil, by admin: AppUser?) async -> Bool {

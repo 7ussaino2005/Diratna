@@ -272,6 +272,13 @@ struct ListingRequest: Identifiable, Hashable {
     var contact: String
     var logoURL: String? = nil        // cover photo (the first of `photoURLs`)
     var photoURLs: [String] = []      // Sprint 4 (F8): up to 5 photos on Cloudinary, cover first
+    /// Final polish: while Cloudinary is off, up to 3 compressed JPEGs live inside the request
+    /// itself as Base64, so photos still reach the admin and the published listing.
+    var photosData: [String] = []
+    /// The Base64 photos as `data:` URLs, so the galleries that show Cloudinary photos show these too.
+    var dataPhotoURLs: [String] { photosData.map { "data:image/jpeg;base64," + $0 } }
+    /// The photos to show, wherever they live: Cloudinary addresses, or the Base64 copies.
+    var displayPhotoURLs: [String] { photoURLs.isEmpty ? dataPhotoURLs : photoURLs }
     var confirmedAt: Date? = nil      // Sprint 4 (F8): when it was sent with the honest listing box ticked (server time)
     var photoName: String? = nil      // photo inside Assets.xcassets (demo requests)
 
@@ -322,6 +329,7 @@ struct ListingRequest: Identifiable, Hashable {
                   contact: d["contact"] as? String ?? "")
         logoURL = d["logoURL"] as? String
         photoURLs = d["photoURLs"] as? [String] ?? []
+        photosData = d["photosData"] as? [String] ?? []
         confirmedAt = (d["confirmedAt"] as? Timestamp)?.dateValue()
         photoName = d["photoName"] as? String
         status = Status(rawValue: d["status"] as? String ?? "") ?? .pending
@@ -354,6 +362,7 @@ struct ListingRequest: Identifiable, Hashable {
                                 "createdAt": Timestamp(date: createdAt)]
         if let logoURL { d["logoURL"] = logoURL }
         if !photoURLs.isEmpty { d["photoURLs"] = photoURLs }
+        if !photosData.isEmpty { d["photosData"] = photosData }
         if let confirmedAt { d["confirmedAt"] = Timestamp(date: confirmedAt) }
         if let photoName { d["photoName"] = photoName }
         if let reason { d["reason"] = reason }

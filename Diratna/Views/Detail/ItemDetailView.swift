@@ -20,10 +20,11 @@ struct ItemDetailView: View {
 
     private var item: Item? { catalog.item(id: itemID) }
 
-    /// Sprint 4: Activity Providers and Community Hosts only look. Saving, booking and reviews are for Explorers.
-    private var isOrganizer: Bool { session.user?.type.isOrganizer == true }
-    /// Sprint 4: organizers read the reviews but don't write them.
-    private var mayReview: Bool { !isOrganizer }
+    /// Final polish: organizers explore like everyone else, so saving, booking and reviews are
+    /// open to every account — except on the organizer's own listing, which they run, not rate.
+    private func ownsItem(_ item: Item) -> Bool {
+        item.ownerId != nil && item.ownerId == session.user?.id
+    }
 
     /// Anyone signed in can report an activity, except its own organizer. The admin can too,
     /// so the whole flow can be shown from one account.
@@ -138,15 +139,13 @@ struct ItemDetailView: View {
         .ignoresSafeArea(edges: .top)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !isOrganizer {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Task { await session.toggleSaved(item) }
-                    } label: {
-                        Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
-                    }
-                    .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Task { await session.toggleSaved(item) }
+                } label: {
+                    Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
                 }
+                .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
             }
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: "\(item.title) – \(item.place)") { Label(L.t("مشاركة", "Share"), systemImage: "square.and.arrow.up") }
@@ -377,8 +376,8 @@ struct ItemDetailView: View {
             } else {
                 ratingSummary
             }
-            if !mayReview {
-                EmptyView()
+            if ownsItem(item) {
+                EmptyView() // the organizer reads the reviews of their own listing, but doesn't write one
             } else if !viewModel.hasReview(by: session.user?.id), session.user?.canAct == false { // F10
                 RestrictedNotice(text: L.t("حسابك مقيّد، فكتابة التقييم موقوفة", "Your account is restricted, so you can't write a review"))
             } else if !viewModel.hasReview(by: session.user?.id) {
@@ -469,8 +468,8 @@ struct ItemDetailView: View {
             if item.bookable, session.user?.canAct == false { // F10
                 RestrictedNotice(text: L.t("حسابك مقيّد، فالحجز موقوف", "Your account is restricted, so booking is switched off"))
             }
-            if item.bookable, isOrganizer {
-                Text(L.t("الحجز متاح لحسابات المستكشفين فقط. حسابك يعرض إعلاناتك.", "Booking is for Explorer accounts only. Your account shows your listings."))
+            if item.bookable, ownsItem(item) {
+                Text(L.t("هذا إعلانك، فلا يُحجز أو يُقيّم من حسابك.", "This is your listing, so it can't be booked or reviewed from your account."))
                     .font(.app(12)).foregroundStyle(Theme.muted)
             }
             HStack(spacing: 14) {
@@ -498,14 +497,14 @@ struct ItemDetailView: View {
     }
 
     /// Full or finished items cannot be booked, and a restricted account cannot book at all (F10).
-    /// Sprint 4: organizers don't book.
+    /// Final polish: an organizer books like anyone else, just not their own listing.
     private func canOpen(_ item: Item) -> Bool {
-        !item.bookable || !(item.isFull || item.hasEnded || session.user?.canAct == false || isOrganizer)
+        !item.bookable || !(item.isFull || item.hasEnded || session.user?.canAct == false || ownsItem(item))
     }
 
     /// Text of the main button.
     private func ctaTitle(_ item: Item) -> String {
-        if item.bookable && isOrganizer { return L.t("للمستكشفين فقط", "Explorers only") }
+        if item.bookable && ownsItem(item) { return L.t("إعلانك", "Your listing") }
         if item.bookable && item.hasEnded { return L.t("غير متاح للحجز", "Not open for booking") }
         if item.bookable && item.isFull { return L.t("مكتمل", "Full") }
         if item.category == .gatherings { return L.t("سجّل في التجمّع", "Join the meetup") }

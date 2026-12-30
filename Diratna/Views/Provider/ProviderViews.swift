@@ -99,6 +99,13 @@ struct SubmitRequestView: View {
         }
         .sensoryFeedback(.selection, trigger: form.kind)
         .sensoryFeedback(.impact(weight: .light), trigger: stepIndex)
+        // Final polish: the organizer's registered name fills itself in, so step one shows
+        // who the listing is published as and the basics step starts ready.
+        .onAppear {
+            if form.businessName.isEmpty, let name = session.user?.details.name, !name.isEmpty {
+                form.businessName = name
+            }
+        }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             Task { await addPhotos(items) }
@@ -352,6 +359,26 @@ struct SubmitRequestView: View {
                  title: isHost ? L.t("ماذا ستستضيف؟", "What are you hosting?") : L.t("ماذا ستضيف؟", "What are you adding?"),
                  subtitle: L.t("لكل نوع لون القسم الذي يظهر فيه.", "Each type has the colour of the section it appears in."),
                  accent: accent) {
+            // Final polish: who the listing is published as, clear from step one.
+            if !form.businessName.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: isHost ? "person.3.fill" : "storefront.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(accent)
+                        .frame(width: 32, height: 32)
+                        .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(isHost ? L.t("تستضيف باسم", "Hosting as") : L.t("تضيف باسم", "Adding as"))
+                            .font(.app(11)).foregroundStyle(Theme.muted)
+                        Text(form.businessName).font(.app(14, .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
+                .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
             Grid(horizontalSpacing: 10, verticalSpacing: 10) {
                 ForEach(Array(stride(from: 0, to: form.kinds.count, by: 2)), id: \.self) { first in
                     GridRow {
@@ -658,8 +685,9 @@ struct SubmitRequestView: View {
                  subtitle: L.t("تجعل الصور إعلانك أكثر جذباً، لكن يمكنك الإرسال بدونها.", "Photos help your listing stand out, but you can send without them."),
                  accent: accent, badge: L.t("اختياري", "Optional"),
                  trailing: "\(form.photos.count)/\(RequestFormViewModel.maxPhotos)") {
+            // Final polish: photos no longer need Cloudinary — they save inside the request.
             ListingPhotoGrid(photos: form.photos,
-                             canAdd: form.canAddPhotos && CloudinaryService.isConfigured,
+                             canAdd: form.canAddPhotos,
                              remaining: RequestFormViewModel.maxPhotos - form.photos.count,
                              isLoading: loadingPhotos,
                              picked: $picked,
@@ -669,9 +697,9 @@ struct SubmitRequestView: View {
             Group {
                 if let photoProblem {
                     Label(photoProblem, systemImage: "exclamationmark.circle").foregroundStyle(Theme.dangerText)
-                } else if form.photos.isEmpty && !CloudinaryService.isConfigured {
-                    // The team adds the Cloudinary cloud name and preset in CloudinaryService.swift.
-                    Label(L.t("سيتوفر رفع الصور قريباً. يمكنك إرسال طلبك دون صور.", "Photo upload is coming soon. You can send your request without photos."),
+                } else if form.photos.isEmpty {
+                    // Final polish: photos work without Cloudinary — they are saved with the request.
+                    Label(L.t("الصور اختيارية، وتظهر مع إعلانك بعد الموافقة.", "Photos are optional and show on your listing once approved."),
                           systemImage: "info.circle")
                         .foregroundStyle(Theme.muted)
                 } else {
@@ -1587,7 +1615,7 @@ private struct MyListingCard: View {
                     .foregroundStyle(request.kind.category.tint)
             }
             .overlay {
-                if let url = request.photoURLs.first ?? request.logoURL {
+                if let url = request.displayPhotoURLs.first ?? request.logoURL {
                     RemotePhoto(urlString: url)
                 }
             }
@@ -1607,8 +1635,8 @@ private struct MyListingCard: View {
                 .padding(10)
             }
             .overlay(alignment: .bottomTrailing) {
-                if request.photoURLs.count > 1 {
-                    Label(String(request.photoURLs.count), systemImage: "photo.on.rectangle")
+                if request.displayPhotoURLs.count > 1 {
+                    Label(String(request.displayPhotoURLs.count), systemImage: "photo.on.rectangle")
                         .font(.app(11, .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(.black.opacity(0.45), in: Capsule())
@@ -1780,16 +1808,16 @@ struct RequestRow: View {
             Text(request.title).font(.app(15, .semibold))
             Text(L.line(request.ownerName, Area.title(for: request.area), Fmt.relative(request.createdAt)))
                 .font(.app(12)).foregroundStyle(Theme.muted)
-            if !request.photoURLs.isEmpty {
+            if !request.displayPhotoURLs.isEmpty {
                 HStack(spacing: 6) {
                     // The position is the id, so the same address twice cannot clash.
-                    ForEach(Array(request.photoURLs.prefix(5).enumerated()), id: \.offset) { _, url in
+                    ForEach(Array(request.displayPhotoURLs.prefix(5).enumerated()), id: \.offset) { _, url in
                         RemotePhoto(urlString: url)
                             .frame(width: 44, height: 44)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                 }
-                .accessibilityLabel(L.t("الصور: \(request.photoURLs.count)", L.plural(request.photoURLs.count, "photo", "photos")))
+                .accessibilityLabel(L.t("الصور: \(request.displayPhotoURLs.count)", L.plural(request.displayPhotoURLs.count, "photo", "photos")))
             }
             if request.kind == .ad {
                 Text(L.line(AdPlacement(rawValue: request.adPlacement ?? "")?.title ?? "",
