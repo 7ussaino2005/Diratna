@@ -25,11 +25,11 @@ struct ItemDetailView: View {
     /// Sprint 4: organizers read the reviews but don't write them.
     private var mayReview: Bool { !isOrganizer }
 
-    /// Final polish: anyone signed in can send a complaint about an activity, except its own
-    /// organizer and admins (admins act on listings directly).
+    /// Anyone signed in can report an activity, except its own organizer. The admin can too,
+    /// so the whole flow can be shown from one account.
     private func mayComplain(_ item: Item) -> Bool {
         guard let user = session.user else { return false }
-        return !user.isAdmin && item.ownerId != user.id
+        return item.ownerId != user.id
     }
 
     var body: some View {

@@ -120,9 +120,7 @@ struct ProfileView: View {
                         // Sprint 4: a fuller privacy page, terms the admin can edit, complaints & suggestions and support.
                         link("lock", L.t("سياسة الخصوصية", "Privacy policy"), Color(hex: 0x6B7B80)) { PrivacyPolicyView() }
                         link("doc.plaintext", L.t("شروط الاستخدام", "Terms of use"), Color(hex: 0x6B7B80)) { TermsPageView() }
-                        if !user.isAdmin {
-                            link("bubble.left.and.text.bubble.right", L.t("الشكاوى والمقترحات", "Complaints & suggestions"), Color(hex: 0x3B7DD8)) { FeedbackView() }
-                        }
+                        link("bubble.left.and.text.bubble.right", L.t("الشكاوى والمقترحات", "Complaints & suggestions"), Color(hex: 0x3B7DD8)) { FeedbackView() }
                         link("envelope", L.t("تواصل معنا والدعم الفني", "Contact us & support"), Color(hex: 0x6B7B80), last: true) { ContactSupportView() }
                     }
 
