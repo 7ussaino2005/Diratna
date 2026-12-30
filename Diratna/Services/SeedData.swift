@@ -40,21 +40,21 @@ enum SeedData {
              ("ليالي المحرق ترجع على طول مسار اللؤلؤ المسجّل في اليونسكو: عروض شعبية، موسيقى، أسواق وورش، ضمن موسم احتفالات البحرين.",
               "Muharraq Nights returns along the UNESCO-listed Pearling Path: folk shows, music, markets and workshops, part of Celebrate Bahrain."),
              ("الخميس – السبت 5:00 م – 11:00 م", "Thu – Sat 5:00 PM – 11:00 PM"), lat: 26.2572, lng: 50.6119, symbol: "moon.stars") {
-            $0.photoName = "muharraq_nights"; $0.weekdays = [5, 6, 7]; $0.price = 0; $0.bookable = true; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 3
+            $0.photoName = "muharraq_nights"; $0.weekdays = [5, 6, 7]; $0.price = 0; $0.bookable = true; $0.parkingPrice = 6.6 /* valet, same price as the parking note */; $0.isSample = true; $0.rating = 4.8; $0.reviewCount = 3
         },
         make("wonder-festival", .events, ("مهرجان وِن و بكم", "Wonder Festival"), ("الصخير", "Sakhir"),
              ("حلبة البحرين الدولية", "Bahrain International Circuit"),
              ("النسخة السابعة من المهرجان: ألعاب وعروض وأكل وفعاليات للعائلة كل يوم من العصر لين نص الليل.",
               "The 7th edition: rides, shows, food and family fun every day from afternoon until midnight."),
              ("4:00 م – 12:00 ص", "4:00 PM – 12:00 AM"), lat: 26.0325, lng: 50.5106, symbol: "ferriswheel") {
-            $0.photoName = "wonder_festival"; $0.price = 4.99; $0.bookable = true; $0.isSample = true
+            $0.photoName = "wonder_festival"; $0.price = 4.99; $0.bookable = true; $0.parkingPrice = 2; $0.isSample = true
             $0.rating = 4.5; $0.reviewCount = 2
         },
         make("horse-cup", .events, ("كأس البحرين الدولي لسباق الخيل", "Bahrain International Horse Racing Cup"),
              ("الرفاع", "Riffa"), ("نادي راشد للفروسية وسباق الخيل", "Rashid Equestrian & Horseracing Club"),
              ("سباق دولي بمناسبة العيد الوطني، مع فعاليات مصاحبة للعائلة.", "An international race for National Day, with family activities."),
              ("3:00 م – 7:00 م", "3:00 PM – 7:00 PM"), lat: 26.1290, lng: 50.5150, symbol: "trophy") {
-            $0.photoName = "horse_racing"; $0.weekdays = [6, 7]; $0.price = 2.99; $0.bookable = true; $0.isSample = true; $0.rating = 4.6; $0.reviewCount = 1
+            $0.photoName = "horse_racing"; $0.weekdays = [6, 7]; $0.price = 2.99; $0.bookable = true; $0.parkingPrice = 2; $0.isSample = true; $0.rating = 4.6; $0.reviewCount = 1
         },
         make("farmers-market", .events, ("سوق المزارعين البحريني", "Bahrain Farmers' Market"), ("البديع", "Budaiya"),
              ("حديقة البديع النباتية", "Budaiya Botanical Garden"),
