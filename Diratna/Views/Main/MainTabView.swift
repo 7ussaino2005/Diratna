@@ -47,20 +47,31 @@ private struct VisitorTabs: View {
 }
 
 /// Organizers: their dashboard, a new listing, their listings and their account.
+/// Final polish: a community host's third tab is "My communities", not the provider's "My listings".
 private struct OrganizerTabs: View {
     enum TabID: Hashable { case dashboard, add, listings, profile }
+    @Environment(SessionViewModel.self) private var session
     @State private var selection: TabID = .dashboard
+
+    private var isHost: Bool { session.user?.type == .host }
 
     var body: some View {
         TabView(selection: $selection) {
             Tab(L.t("لوحتي", "Dashboard"), systemImage: "chart.bar", value: TabID.dashboard) {
                 NavigationStack { ProviderDashboardView().appDestinations() }
             }
-            Tab(L.t("أضف إعلاناً", "Add listing"), systemImage: "plus.circle", value: TabID.add) {
+            Tab(isHost ? L.t("أضف تجمعاً", "Add meetup") : L.t("أضف إعلاناً", "Add listing"),
+                systemImage: "plus.circle", value: TabID.add) {
                 NavigationStack { AddListingTab { selection = .listings }.appDestinations() }
             }
-            Tab(L.t("إعلاناتي", "My listings"), systemImage: "doc.text", value: TabID.listings) {
-                NavigationStack { MyRequestsView().appDestinations() }
+            Tab(isHost ? L.t("مجتمعاتي", "My communities") : L.t("إعلاناتي", "My listings"),
+                systemImage: isHost ? "person.3" : "doc.text", value: TabID.listings) {
+                NavigationStack {
+                    Group {
+                        if isHost { MyCommunitiesView() } else { MyRequestsView() }
+                    }
+                    .appDestinations()
+                }
             }
             Tab(L.t("حسابي", "Profile"), systemImage: "person", value: TabID.profile) {
                 NavigationStack { ProfileView().appDestinations() }

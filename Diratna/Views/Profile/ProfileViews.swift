@@ -311,18 +311,22 @@ private struct MyListingsCard: View {
     /// False until the first load ends, so the numbers show "–" instead of a wrong 0.
     @State private var loaded = false
 
+    /// Final polish: a community host sees "My communities" here, not the provider wording.
+    private var isHost: Bool { type == .host }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NavigationLink { MyRequestsView() } label: {
+            NavigationLink { destination } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "doc.text.fill")
+                    Image(systemName: isHost ? "person.3.fill" : "doc.text.fill")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(Theme.tealText)
                         .frame(width: 44, height: 44)
                         .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L.t("إعلاناتي", "My listings")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
+                        Text(isHost ? L.t("مجتمعاتي", "My communities") : L.t("إعلاناتي", "My listings"))
+                            .font(.app(17, .bold)).foregroundStyle(Theme.ink)
                         Text(subtitle).font(.app(12)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 6)
@@ -340,7 +344,9 @@ private struct MyListingsCard: View {
             }
 
             NavigationLink { SubmitRequestView(type: type) } label: {
-                Label(L.t("أضف إعلاناً جديداً", "Add a new listing"), systemImage: "plus.circle.fill")
+                Label(isHost ? L.t("أضف تجمعاً جديداً", "Add a new meetup")
+                             : L.t("أضف إعلاناً جديداً", "Add a new listing"),
+                      systemImage: "plus.circle.fill")
             }
             .buttonStyle(PrimaryButtonStyle())
 
@@ -373,13 +379,25 @@ private struct MyListingsCard: View {
         }
     }
 
+    /// Hosts land on their communities screen; providers on the request list.
+    @ViewBuilder private var destination: some View {
+        if isHost { MyCommunitiesView() } else { MyRequestsView() }
+    }
+
     private var failed: Bool { loaded && requests.errorMessage != nil }
 
     private var subtitle: String {
         if !loaded { return L.t("جارٍ التحميل…", "Loading…") }
         if failed { return L.t("تعذّر تحميل الأرقام", "Couldn't load the numbers") }
         let count = requests.requests.count
-        if count == 0 { return L.t("لم ترسل أي إعلان بعد", "No listings yet") }
+        if count == 0 {
+            return isHost ? L.t("لم تنظّم أي تجمع بعد", "No meetups yet")
+                          : L.t("لم ترسل أي إعلان بعد", "No listings yet")
+        }
+        if isHost {
+            return L.t(L.arabicCount(count, one: "تجمع واحد", two: "تجمعان", few: "تجمعات", many: "تجمعاً", hundreds: "تجمع"),
+                       L.plural(count, "meetup", "meetups"))
+        }
         return L.t(L.arabicCount(count, one: "إعلان واحد", two: "إعلانان", few: "إعلانات", many: "إعلاناً", hundreds: "إعلان"),
                    L.plural(count, "listing", "listings"))
     }
