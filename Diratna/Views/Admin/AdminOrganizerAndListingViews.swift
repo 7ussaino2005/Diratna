@@ -497,6 +497,15 @@ struct AdminIncomeView: View {
             Section { summary }
                 .listRowBackground(Color.clear)
 
+            // Final polish: who has not paid yet, not just how many, so the admin can follow up by name.
+            if !waiting.isEmpty {
+                Section(L.t("بانتظار الدفع", "Waiting for payment")) {
+                    ForEach(waiting.sorted { $0.createdAt > $1.createdAt }) { request in
+                        WaitingRow(request: request)
+                    }
+                }
+            }
+
             if !payments.isEmpty {
                 Section(L.t("حسب طريقة الدفع", "By payment method")) {
                     ForEach(byMethod) { line in
@@ -596,6 +605,33 @@ struct AdminIncomeView: View {
             Spacer(minLength: 8)
             Text(Fmt.money(line.amount)).font(.app(15, .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
         }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Final polish: a listing the admin priced that its organizer has not paid yet: who owes what, for following up.
+private struct WaitingRow: View {
+    let request: ListingRequest
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "clock")
+                .font(.app(15, .medium)).foregroundStyle(Theme.goldText)
+                .frame(width: 48, height: 32)
+                .background(Theme.gold.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(request.title).font(.app(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(L.line(request.ownerName, Fmt.day(request.createdAt)))
+                    .font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(L.t("لم يُدفع بعد", "Not paid yet"))
+                    .font(.app(12, .semibold)).foregroundStyle(Theme.goldText)
+            }
+            Spacer(minLength: 8)
+            Text(Fmt.money(request.fee))
+                .font(.app(15, .bold)).foregroundStyle(Theme.goldText).monospacedDigit()
+        }
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }
