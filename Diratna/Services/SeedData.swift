@@ -162,7 +162,7 @@ enum SeedData {
              ("جولة كاياك هادية بين أشجار القرم مع مرشد. السترات والمجاديف علينا، وما تحتاج خبرة.",
               "A calm kayak tour through the mangroves with a guide. Life jackets and paddles included, no experience needed."),
              ("يومياً 7:00 ص – 10:00 ص", "Daily 7:00 AM – 10:00 AM"), lat: 26.1950, lng: 50.5800, symbol: "water.waves") {
-            $0.photoName = "illustration_kayak"; $0.price = 8; $0.bookable = true; $0.subType = "adventure"
+            $0.price = 8; $0.bookable = true; $0.subType = "adventure"
             $0.agesAR = "10 سنوات وفوق"; $0.agesEN = "10 years+"; $0.isSample = true
         },
         make("dhow-cruise", .activities, ("رحلة بالمحمل وقت الغروب", "Sunset Dhow Cruise"), ("المحرق", "Muharraq"),
@@ -240,7 +240,7 @@ enum SeedData {
               "A walk between the old houses: wind towers, wooden doors and stories of the pearl merchants."),
              ("السبت – الخميس 8:00 ص – 2:00 م", "Sat – Thu 8:00 AM – 2:00 PM"), lat: 26.2470, lng: 50.6140, symbol: "house") {
             $0.seniorFriendly = true
-            $0.price = 3; $0.bookable = true; $0.photoName = "illustration_heritage_houses"; $0.subType = "heritage"; $0.weekdays = [1, 2, 3, 4, 5, 7]; $0.isSample = true
+            $0.price = 3; $0.bookable = true; $0.subType = "heritage"; $0.weekdays = [1, 2, 3, 4, 5, 7]; $0.isSample = true
         },
 
         make("paintball", .activities, ("بينت بول", "Paintball"), ("الصخير", "Sakhir"),

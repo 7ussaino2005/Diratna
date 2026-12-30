@@ -111,7 +111,7 @@ struct HomeHeader: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image("LogoWhite").resizable().scaledToFit().frame(height: 58)
-                    .accessibilityLabel("Diratna")
+                    .accessibilityLabel(L.t("ديرتنا", "Diratna"))
                 Spacer()
                 Label(Fmt.fullDay(date), systemImage: part.icon)
                     .font(.app(12, .semibold))

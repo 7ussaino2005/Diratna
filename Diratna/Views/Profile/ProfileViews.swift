@@ -491,7 +491,7 @@ private struct ProfileBanner: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Image("LogoWhite").resizable().scaledToFit().frame(height: 44)
-                        .accessibilityLabel("Diratna")
+                        .accessibilityLabel(L.t("ديرتنا", "Diratna"))
                     Spacer()
                     Label(Fmt.fullDay(Date()), systemImage: part.icon)
                         .font(.app(12, .semibold))
@@ -1338,6 +1338,12 @@ struct InfoPageView: View {
         }
     }
 
+    /// The app's version from the bundle, shown at the end of the About page.
+    private var versionLine: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        return L.t("\n\nإصدار التطبيق: \(version)", "\n\nApp version: \(version)")
+    }
+
     /// Credits that the photo licences ask for. The full list with links is in README.md.
     private var photoCredits: String {
         L.t("الصور من Wikimedia Commons:", "Photos from Wikimedia Commons:") + """
@@ -1357,7 +1363,7 @@ struct InfoPageView: View {
         switch kind {
         case .about:
             L.t("ديرتنا تطبيق بحريني يجمع لك كل ما يجري في البحرين في مكان واحد: الفعاليات، والأنشطة، والدورات، والتجمّعات، والافتتاحات الجديدة.\n\nالبحرين جزيرة صغيرة، لكنها مليئة بالحياة: بحر، وتراث، وأسواق قديمة، وفعاليات طوال العام. يساعدك ديرتنا على إيجاد ما يناسبك أنت وأطفالك وعائلتك، وحجزه بسهولة.\n\nصُنع في البحرين 🇧🇭\n\n\(photoCredits)",
-                "Diratna is a Bahraini app that brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nBahrain is a small island full of life: the sea, heritage, old souqs and events all year round. Diratna helps you find what suits you and your family, and book it easily.\n\nMade in Bahrain 🇧🇭\n\n\(photoCredits)")
+                "Diratna is a Bahraini app that brings everything happening in Bahrain into one place: events, activities, courses, meetups and new openings.\n\nBahrain is a small island full of life: the sea, heritage, old souqs and events all year round. Diratna helps you find what suits you and your family, and book it easily.\n\nMade in Bahrain 🇧🇭\n\n\(photoCredits)") + versionLine
         case .privacy:
             L.t("نحفظ حسابك وحجوزاتك في Firebase، والصور التي ترفعها في Cloudinary. يظهر اسمك الأول مع تعليقاتك. لا نبيع بياناتك، ونستخدمها فقط لتشغيل التطبيق.",
                 "Your account and bookings are stored in Firebase, and photos you upload are stored in Cloudinary. Your first name appears with your reviews. We don't sell your data and only use it to run the app.")

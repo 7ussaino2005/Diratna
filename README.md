@@ -32,11 +32,16 @@ IT8108 Mobile Programming – Group 03 – Bahrain Polytechnic
 
 ## Photo credits
 
-Activity and home photos come from Unsplash, Pexels and Wikimedia Commons (free licences). Three Wikimedia photos require attribution:
+Activity and home photos come from Unsplash, Pexels and Wikimedia Commons (free licences). The Wikimedia Commons photos require attribution:
 
-- Trampoline park — photo by cassiearmisten, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ryze_Glasgow.jpg), CC BY 2.0.
-- Tree of Life — photo by Alawadhi3000, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tree_of_Life_Bahrain.jpg), CC BY-SA 3.0.
-- Siyadi House (heritage houses) — photo by Zairon, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Muharraq_Bayt_Siyadi_1.jpg), CC BY-SA 4.0.
+- Zairon — CC BY-SA 4.0 — Siyadi House: [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Muharraq_Bayt_Siyadi_1.jpg)
+- cassiearmisten — CC BY 2.0 — trampoline park: [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ryze_Glasgow.jpg)
+- Alawadhi3000 — CC BY-SA 3.0 — Tree of Life: [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tree_of_Life_Bahrain.jpg)
+- Think Heritage / Melanie Münzner — CC BY-SA 1.0
+- Gabby Canonizado — CC BY 2.0
+- Abdulla Al Muhairi — CC BY 2.0
+- Wikiklrsc — CC BY-SA 3.0
+- Ahmed Ali — CC BY 3.0
 - Pearl diver (1911) — Wikimedia Commons, public domain.
 
 The remaining photos are from [Unsplash](https://unsplash.com) and [Pexels](https://www.pexels.com) under their free licences (no attribution required).

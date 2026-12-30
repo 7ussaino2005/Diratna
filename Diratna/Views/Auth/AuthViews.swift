@@ -10,7 +10,7 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             Color("SplashBackground")
-            Image("SplashLogo").accessibilityLabel("Diratna")
+            Image("SplashLogo").accessibilityLabel(L.t("ديرتنا", "Diratna"))
         }
         .ignoresSafeArea()
     }

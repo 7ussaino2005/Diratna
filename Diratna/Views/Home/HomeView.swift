@@ -271,7 +271,7 @@ private struct PlanRouteArt: View {
         .background { route }
     }
 
-    /// One round photo. The middle one sits higher and carries the AI sparkles.
+    /// One round photo. The middle one sits higher and carries the destination pin.
     private func stop(_ name: String, isMiddle: Bool) -> some View {
         Image(name).resizable().scaledToFill()
             .frame(width: isMiddle ? middleSize : outerSize, height: isMiddle ? middleSize : outerSize)
@@ -280,7 +280,7 @@ private struct PlanRouteArt: View {
             .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
             .overlay(alignment: .topTrailing) {
                 if isMiddle {
-                    Image(systemName: "sparkles")
+                    Image(systemName: "mappin")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Color(hex: 0x0A3E43))
                         .frame(width: 20, height: 20)
