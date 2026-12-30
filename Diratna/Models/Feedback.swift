@@ -24,13 +24,15 @@ struct FeedbackMessage: Identifiable, Hashable {
         }
     }
 
-    /// New until the admin replies.
+    /// New until the admin opens it, under review until the admin answers or dismisses it.
     enum Status: String {
-        case new, done
+        case new, review, done, dismissed
         var title: String {
             switch self {
             case .new: L.t("جديدة", "New")
+            case .review: L.t("قيد المراجعة", "Under review")
             case .done: L.t("تم الرد", "Answered")
+            case .dismissed: L.t("مرفوضة", "Dismissed")
             }
         }
     }

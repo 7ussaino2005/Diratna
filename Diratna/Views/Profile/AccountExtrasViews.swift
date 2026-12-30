@@ -251,8 +251,8 @@ struct FeedbackRow: View {
                 Text(message.status.title)
                     .font(.app(11, .semibold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background((message.status == .new ? Theme.gold : Theme.success).opacity(0.15), in: Capsule())
-                    .foregroundStyle(message.status == .new ? Theme.goldText : Theme.successText)
+                    .background(badgeColors.back.opacity(0.15), in: Capsule())
+                    .foregroundStyle(badgeColors.text)
             }
             // Final polish: a complaint sent from an activity's page names the activity.
             if let title = message.activityTitle, !title.isEmpty {
@@ -281,6 +281,16 @@ struct FeedbackRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Capsule colours per status: gold = new, teal = being looked at, green = answered, grey = dismissed.
+    private var badgeColors: (back: Color, text: Color) {
+        switch message.status {
+        case .new: (Theme.gold, Theme.goldText)
+        case .review: (Theme.teal, Theme.tealText)
+        case .done: (Theme.success, Theme.successText)
+        case .dismissed: (Theme.muted, Theme.muted)
+        }
     }
 }
 
@@ -322,12 +332,10 @@ struct AdminFeedbackView: View {
                 }
                 .pickerStyle(.segmented)
                 Picker(L.t("الحالة", "Status"), selection: $status) {
-                    Text(L.t("جديدة \(bySender.filter { $0.status == .new }.count)",
-                             "New \(bySender.filter { $0.status == .new }.count)")).tag(FeedbackMessage.Status.new)
-                    Text(L.t("تم الرد \(bySender.filter { $0.status == .done }.count)",
-                             "Answered \(bySender.filter { $0.status == .done }.count)")).tag(FeedbackMessage.Status.done)
+                    ForEach([FeedbackMessage.Status.new, .review, .done, .dismissed], id: \.self) { value in
+                        Text("\(value.title) · \(bySender.filter { $0.status == value }.count)").tag(value)
+                    }
                 }
-                .pickerStyle(.segmented)
             }
             .listRowBackground(Color.clear)
 
@@ -366,14 +374,16 @@ struct AdminFeedbackReplyView: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(CatalogViewModel.self) private var catalog
     @Environment(\.dismiss) private var dismiss
-    let message: FeedbackMessage
+    @State private var message: FeedbackMessage
     let onSaved: () async -> Void
     @State private var reply: String
     @State private var saving = false
     @State private var problem: String?
+    @State private var confirmDismiss = false
+    @State private var dismissing = false
 
     init(message: FeedbackMessage, onSaved: @escaping () async -> Void) {
-        self.message = message
+        _message = State(initialValue: message)
         self.onSaved = onSaved
         // Set once, so a reply being typed stays when the admin opens the activity and comes back.
         _reply = State(initialValue: message.reply)
@@ -402,10 +412,42 @@ struct AdminFeedbackReplyView: View {
                 if let problem { Text(problem).foregroundStyle(Theme.dangerText) }
                 else { Text(L.t("يظهر الرد للمرسل في «الشكاوى والمقترحات».", "The sender sees the reply in “Complaints & suggestions”.")) }
             }
+            if message.kind == .complaint && message.status != .dismissed {
+                Section {
+                    Button(role: .destructive) {
+                        confirmDismiss = true
+                    } label: {
+                        if dismissing { ProgressView().frame(maxWidth: .infinity) }
+                        else { Text(L.t("رفض الشكوى", "Dismiss the complaint")).frame(maxWidth: .infinity) }
+                    }
+                    .disabled(saving || dismissing)
+                } footer: {
+                    Text(L.t("يغلق الشكوى بدون إجراء، ويرى المرسل أنها رُفضت. إن كتبت رداً فوق فسيصله معها.",
+                             "Closes the complaint without action; the sender sees it was dismissed. A reply written above goes with it."))
+                }
+            }
         }
         .font(.app(15))
         .navigationTitle(message.kind.title)
         .navigationBarTitleDisplayMode(.inline)
+        // Opening a new message tells the sender it is being looked at.
+        .task {
+            guard message.status == .new else { return }
+            do {
+                try await ExtrasService.shared.markUnderReview(message.id)
+                message.status = .review
+                await onSaved()
+            } catch {
+                // Older database rules may refuse this write: the message simply stays "new".
+            }
+        }
+        .confirmationDialog(L.t("رفض هذه الشكوى؟", "Dismiss this complaint?"),
+                            isPresented: $confirmDismiss, titleVisibility: .visible) {
+            Button(L.t("رفض الشكوى", "Dismiss"), role: .destructive) { Task { await dismissComplaint() } }
+            Button(L.t("إلغاء", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L.t("يرى المرسل أن شكواه رُفضت بدون إجراء.", "The sender sees the complaint was closed without action."))
+        }
     }
 
     /// Final polish: the activity a complaint is about. It opens from here while it is shown in the app.
@@ -450,6 +492,20 @@ struct AdminFeedbackReplyView: View {
             problem = error.localizedDescription
         }
         saving = false
+    }
+
+    private func dismissComplaint() async {
+        guard let uid = session.user?.id else { return }
+        dismissing = true
+        do {
+            try await ExtrasService.shared.dismiss(message.id, by: uid,
+                                                   reply: reply.trimmingCharacters(in: .whitespacesAndNewlines))
+            await onSaved()
+            dismiss()
+        } catch {
+            problem = L.t("تعذّر رفض الشكوى. حاول مرة أخرى.", "The complaint couldn't be dismissed. Try again.")
+        }
+        dismissing = false
     }
 }
 
@@ -885,7 +941,7 @@ enum AppTexts {
 
         4. حفظ البيانات:
         - تُحفظ بيانات الحساب والحجوزات في **Firebase**، والصور المرفوعة في **Cloudinary**.
-        - تعمل تذكيرات التجمعات وملخص الآراء والاقتراحات **داخل جهازكم**، ولا تُرسل إلى أي جهة خارجية.
+        - تعمل تذكيرات التجمعات وخلاصة التقييمات والاقتراحات **داخل جهازكم**، ولا تُرسل إلى أي جهة خارجية.
 
         5. الاطلاع على البيانات:
         - **بيانات مقدمي الأنشطة ومنظمي التجمعات، ومنها السجل التجاري، لا يطّلع عليها إلا صاحبها وإدارة التطبيق.** ويُستثنى من ذلك حساب إنستغرام، فيظهر في صفحة الإعلان إذا اختار صاحبه إظهاره.
@@ -919,7 +975,7 @@ enum AppTexts {
 
         4. Data storage:
         - Account and booking data are stored in **Firebase**, and uploaded photos in **Cloudinary**.
-        - Meetup reminders, the review summary and suggestions work **on your device** and are not sent to any third party.
+        - Meetup reminders, Review highlights and suggestions work **on your device** and are not sent to any third party.
 
         5. Access to data:
         - **The details of Activity Providers and Community Hosts, including the commercial registration, are visible only to their owner and the app's administration.** The one exception is the Instagram account, which appears on a listing page when its owner chooses to show it.

@@ -9,6 +9,25 @@ import Observation
 @MainActor
 @Observable
 final class ActivityComplaintViewModel {
+    /// Why the person is complaining. With a named reason the details are optional;
+    /// with "Other" they are required, so the admin always has something to act on.
+    enum Reason: String, CaseIterable, Identifiable {
+        case misleading, unsafe, inappropriate, scam, wrongInfo, other
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .misleading: L.t("معلومات مضللة", "Misleading information")
+            case .unsafe: L.t("نشاط غير آمن", "Unsafe activity")
+            case .inappropriate: L.t("محتوى غير لائق", "Inappropriate content")
+            case .scam: L.t("احتيال أو نصب", "Scam or fraud")
+            case .wrongInfo: L.t("سعر أو موقع خاطئ", "Wrong price or location")
+            case .other: L.t("سبب آخر", "Other")
+            }
+        }
+    }
+
+    /// The chosen reason; sending needs one.
+    var reason: Reason?
     var text = ""
     var isSending = false
     var errorMessage: String?
@@ -17,9 +36,9 @@ final class ActivityComplaintViewModel {
 
     /// The same lower limit as the other complaints (firestore.rules).
     static let minLength = 10
-    /// Leaves room for the activity's name when it has to go in the text (see `deliver`),
-    /// so the whole message stays under the database's 1000.
-    static let maxLength = 800
+    /// Leaves room for the reason line, and for the activity's name when it has to go in the text
+    /// (see `deliver`), so the whole message stays under the database's 1000.
+    static let maxLength = 760
 
     private let service = ExtrasService.shared
 
@@ -27,16 +46,22 @@ final class ActivityComplaintViewModel {
     /// Characters as the database counts them (an emoji or a letter with a mark counts as two).
     var length: Int { trimmed.utf16.count }
     var tooLong: Bool { length > Self.maxLength }
-    var canSend: Bool { length >= Self.minLength && !tooLong && !isSending }
+    var canSend: Bool {
+        reason != nil && !tooLong && !isSending
+            && (reason != .other || length >= Self.minLength)
+    }
 
-    /// Saves the complaint with the activity's id and name.
+    /// Saves the complaint with the activity's id and name. The reason opens the message text,
+    /// so it reaches the admin whichever database rules are live.
     func send(about item: Item, from user: AppUser) async {
-        guard canSend else { return }
+        guard let reason, canSend else { return }
         isSending = true
         errorMessage = nil
         defer { isSending = false }
+        var body = L.t("السبب: ", "Reason: ") + reason.title
+        if !trimmed.isEmpty { body += "\n\n" + trimmed }
         var message = FeedbackMessage(id: UUID().uuidString, userId: user.id, name: user.fullName,
-                                      role: user.type.rawValue, kind: .complaint, message: trimmed)
+                                      role: user.type.rawValue, kind: .complaint, message: body)
         message.activityId = item.id
         message.activityTitle = FeedbackMessage.clippedTitle(item.title)
         do {

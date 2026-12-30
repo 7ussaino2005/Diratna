@@ -73,4 +73,20 @@ final class ExtrasService {
             "repliedBy": uid, "repliedAt": FieldValue.serverTimestamp()
         ])
     }
+
+    /// Admin only: marks a new message as being looked at, so the sender sees movement.
+    func markUnderReview(_ id: String) async throws {
+        try await db.collection("feedback").document(id).updateData([
+            "status": FeedbackMessage.Status.review.rawValue
+        ])
+    }
+
+    /// Admin only: closes a complaint without action. A reply written before dismissing goes with it,
+    /// so the sender can read why.
+    func dismiss(_ id: String, by uid: String, reply: String) async throws {
+        var fields: [String: Any] = ["status": FeedbackMessage.Status.dismissed.rawValue,
+                                     "repliedBy": uid, "repliedAt": FieldValue.serverTimestamp()]
+        if !reply.isEmpty { fields["reply"] = reply }
+        try await db.collection("feedback").document(id).updateData(fields)
+    }
 }

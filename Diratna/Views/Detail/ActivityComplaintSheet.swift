@@ -59,13 +59,25 @@ struct ActivityComplaintSheet: View {
             }
 
             Section {
+                WrapLayout(spacing: 8) {
+                    ForEach(ActivityComplaintViewModel.Reason.allCases) { reasonChip($0) }
+                }
+            } header: {
+                Text(L.t("سبب الشكوى", "Reason"))
+            } footer: {
+                if viewModel.reason == nil {
+                    Text(L.t("اختر السبب الأقرب لمشكلتك.", "Pick the reason closest to your problem."))
+                }
+            }
+
+            Section {
                 TextField(L.t("مثلاً: السعر في المكان كان مختلفاً عن المكتوب، أو لم يحضر المنظّم في الموعد…",
                               "For example: the price at the place was different, or the organizer didn't turn up…"),
                           text: $viewModel.text, axis: .vertical)
                     .lineLimit(5...10)
                     .focused($writing)
             } header: {
-                Text(L.t("ما المشكلة؟", "What went wrong?"))
+                Text(L.t("التفاصيل", "Details"))
             } footer: {
                 HStack(alignment: .firstTextBaseline) {
                     Text(hint)
@@ -122,13 +134,32 @@ struct ActivityComplaintSheet: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
+    /// One tappable reason. The chips sit in one row that wraps, so the row itself must not be a button.
+    private func reasonChip(_ reason: ActivityComplaintViewModel.Reason) -> some View {
+        let on = viewModel.reason == reason
+        return Button {
+            viewModel.reason = reason
+        } label: {
+            Text(reason.title)
+                .font(.app(13, on ? .semibold : .regular))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(on ? Theme.teal : Theme.tealLight, in: Capsule())
+                .foregroundStyle(on ? .white : Theme.tealText)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
     private var hint: String {
         if viewModel.tooLong {
             return L.t("النص أطول من المسموح.", "The text is too long.")
         }
-        if viewModel.length < ActivityComplaintViewModel.minLength {
-            return L.t("اكتب \(ActivityComplaintViewModel.minLength) أحرف على الأقل.",
-                       "Write at least \(ActivityComplaintViewModel.minLength) characters.")
+        if viewModel.reason == .other && viewModel.length < ActivityComplaintViewModel.minLength {
+            return L.t("مع «سبب آخر» اكتب \(ActivityComplaintViewModel.minLength) أحرف على الأقل.",
+                       "With “Other”, write at least \(ActivityComplaintViewModel.minLength) characters.")
+        }
+        if viewModel.length == 0 {
+            return L.t("التفاصيل اختيارية، لكنها تساعد المشرف على التحقق.", "Details are optional, but they help the admin check.")
         }
         return L.t("اذكر ما حدث ومتى، ليسهل على المشرف التحقق.", "Say what happened and when, so the admin can check it.")
     }
