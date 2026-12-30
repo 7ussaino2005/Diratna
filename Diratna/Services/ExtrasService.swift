@@ -37,13 +37,19 @@ final class ExtrasService {
     // MARK: Complaints & suggestions
 
     /// Sends a new message. It starts as "new" with no reply.
+    /// Final polish: a complaint about an activity also saves the activity's id and name.
     func send(_ message: FeedbackMessage) async throws {
-        try await db.collection("feedback").document(message.id).setData([
+        var data: [String: Any] = [
             "userId": message.userId, "name": message.name, "role": message.role,
             "kind": message.kind.rawValue, "message": message.message,
             "status": FeedbackMessage.Status.new.rawValue, "reply": "",
             "createdAt": FieldValue.serverTimestamp()
-        ])
+        ]
+        if let activityId = message.activityId {
+            data["activityId"] = activityId
+            data["activityTitle"] = message.activityTitle ?? ""
+        }
+        try await db.collection("feedback").document(message.id).setData(data)
     }
 
     /// The messages this user sent, newest first.

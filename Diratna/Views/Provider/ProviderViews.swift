@@ -1533,7 +1533,7 @@ private struct MyListingCard: View {
     let fixType: UserType?
     @Environment(CatalogViewModel.self) private var catalog
     /// F9: the live listing, read when an approved listing is missing from the catalogue,
-    /// so the card can say it is paused or hidden instead of "live".
+    /// so the card can say it is hidden instead of "live".
     @State private var heldItem: Item?
 
     var body: some View {
@@ -1647,14 +1647,9 @@ private struct MyListingCard: View {
                 }
                 .buttonStyle(PrimaryButtonStyle(color: Theme.success))
             } else if let held = heldItem, held.hidden {
-                // Checked first: a removed listing stays hidden even while an older suspension is still running.
                 note(L.t("أخفت ديرتنا إعلانك حالياً. للاستفسار تواصل مع دعم ديرتنا.",
                          "Diratna has hidden your listing for now. Contact Diratna support with any questions."),
                      icon: "eye.slash.fill", color: Theme.dangerText)
-            } else if let held = heldItem, held.isSuspended, let until = held.suspendedUntil {
-                note(L.t("أوقفت ديرتنا إعلانك مؤقتاً حتى \(Fmt.day(until)) بعد مراجعة بلاغ. للاستفسار تواصل مع دعم ديرتنا.",
-                         "Diratna paused your listing until \(Fmt.day(until)) after reviewing a report. Contact Diratna support with any questions."),
-                     icon: "pause.circle.fill", color: Theme.goldText)
             } else {
                 note(L.t("إعلانك منشور في التطبيق.", "Your listing is live in the app."), icon: "checkmark.seal.fill", color: Theme.successText)
             }

@@ -587,49 +587,6 @@ enum SeedData {
         c.start = d(2026, 12, 20); c.end = d(2026, 12, 20); c.capacity = 15
         return [a, b, c]
     }()
-
-    // MARK: Final polish: sample reports for the admin's Reports list
-
-    /// Five realistic reports with different reasons and decisions, sent by sample accounts.
-    /// "Load demo data" adds the ones that are missing and keeps the admin's decisions on the rest.
-    static let sampleReports: [ActivityReport] = {
-        let now = Date()
-        func daysAgo(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
-        func report(_ itemId: String, arabic: Bool, reporter: Int, reason: ActivityReport.Reason, details: String,
-                    sentDaysAgo: Double, status: ActivityReport.Status = .pending,
-                    penalty: ActivityReport.Penalty = .none, decidedDaysAgo: Double? = nil) -> ActivityReport? {
-            guard let item = items.first(where: { $0.id == itemId }) else { return nil }
-            var report = ActivityReport(activityId: itemId, activityTitle: arabic ? item.titleAR : item.titleEN,
-                                        providerId: item.ownerId ?? "", reporterUserId: "sample-explorer-\(reporter)",
-                                        reason: reason, details: details)
-            report.createdAt = daysAgo(sentDaysAgo)
-            report.status = status
-            report.penalty = penalty
-            if let decidedDaysAgo {
-                report.reviewedBy = "sample-admin"
-                report.reviewedAt = daysAgo(decidedDaysAgo)
-            }
-            report.isSample = true
-            return report
-        }
-        return [
-            report("karting", arabic: false, reporter: 1, reason: .wrongInfo,
-                   details: "The listing says BD 8 for a 10-minute session, but at the counter they charged BD 12 and said the price in the app is old.",
-                   sentDaysAgo: 2),
-            report("jet-ski", arabic: false, reporter: 2, reason: .unsafe,
-                   details: "No life jackets were handed out to our group, and the instructor let a 12-year-old ride alone far from the beach.",
-                   sentDaysAgo: 0.6),
-            report("escape-rooms", arabic: false, reporter: 3, reason: .misleading,
-                   details: "The photos show a large themed room, but the room we got was much smaller and had almost no decorations.",
-                   sentDaysAgo: 8, status: .reviewed, decidedDaysAgo: 7),
-            report("food-festival", arabic: true, reporter: 4, reason: .scam,
-                   details: "تواصل معي شخص باسم المنظّم وطلب تحويل مبلغ التذاكر إلى حساب شخصي عبر بنفت بدلاً من الدفع داخل التطبيق.",
-                   sentDaysAgo: 12, status: .actionTaken, penalty: .warning, decidedDaysAgo: 11),
-            report("primark", arabic: true, reporter: 5, reason: .other,
-                   details: "صوت الموسيقى في الافتتاح كان مرتفعاً جداً، ولم يكن مناسباً للعائلات التي معها أطفال صغار.",
-                   sentDaysAgo: 5, status: .dismissed, decidedDaysAgo: 4),
-        ].compactMap { $0 }
-    }()
 }
 
 /// Sprint 4: a made-up activity provider or community host of a sample listing.

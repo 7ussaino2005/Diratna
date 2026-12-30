@@ -44,6 +44,28 @@ struct FeedbackMessage: Identifiable, Hashable {
     var status: Status = .new
     var reply: String = ""
     var createdAt: Date = Date()
+    /// Final polish: a complaint sent from an activity's page names that activity. Nil for other messages.
+    var activityId: String? = nil
+    var activityTitle: String? = nil
+
+    /// The longest activity name saved with a complaint, in the units firestore.rules count.
+    static let maxActivityTitle = 150
+
+    /// The activity's name cut to fit `maxActivityTitle`.
+    static func clippedTitle(_ title: String) -> String {
+        title.cut(toSize: maxActivityTitle)
+    }
+
+    /// The same complaint for database rules that don't know the activity fields yet: the activity's
+    /// name moves to the top of the text, so the admin still knows which activity it is about.
+    func withActivityInText() -> FeedbackMessage {
+        guard let activityTitle, !activityTitle.isEmpty else { return self }
+        var copy = self
+        copy.message = L.t("النشاط: ", "Activity: ") + activityTitle + "\n\n" + message
+        copy.activityId = nil
+        copy.activityTitle = nil
+        return copy
+    }
 
     /// Is the sender a shop or an organizer (not an explorer)?
     var fromOrganizer: Bool { role == UserType.provider.rawValue || role == UserType.host.rawValue }
@@ -62,5 +84,9 @@ struct FeedbackMessage: Identifiable, Hashable {
         status = Status(rawValue: d["status"] as? String ?? "") ?? .new
         reply = d["reply"] as? String ?? ""
         createdAt = (d["createdAt"] as? Timestamp)?.dateValue() ?? Date()
+        if let activityId = d["activityId"] as? String, !activityId.isEmpty {
+            self.activityId = activityId
+            activityTitle = d["activityTitle"] as? String ?? ""
+        }
     }
 }

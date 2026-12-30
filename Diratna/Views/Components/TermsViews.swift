@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The sections of the terms. Each action in the app points to its own section.
 enum TermsTopic: String, CaseIterable, Identifiable {
-    case account, booking, meetups, reviews, listings, points, reports, photos, privacy
+    case account, booking, meetups, reviews, listings, points, complaints, photos, privacy
 
     var id: String { rawValue }
 
@@ -16,7 +16,7 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .reviews: "star.bubble"
         case .listings: "storefront"
         case .points: "gift"
-        case .reports: "flag"
+        case .complaints: "exclamationmark.bubble"
         case .photos: "photo"
         case .privacy: "lock"
         }
@@ -30,7 +30,7 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .reviews: L.t("التعليقات", "Reviews")
         case .listings: L.t("المحلات والفعاليات والإعلانات", "Listings and ads")
         case .points: L.t("النقاط والمكافآت", "Points and rewards")
-        case .reports: L.t("البلاغات والعقوبات", "Reports and penalties")
+        case .complaints: L.t("الشكاوى والعقوبات", "Complaints and penalties")
         case .photos: L.t("الصور", "Photos")
         case .privacy: L.t("بياناتك", "Your data")
         }
@@ -88,13 +88,13 @@ enum TermsTopic: String, CaseIterable, Identifiable {
                  "Points and rewards are valid only within the app **and cannot be exchanged for cash**."),
              L.t("**يحق لديرتنا إزالة النقاط** التي يُحصل عليها بإساءة الاستخدام، مثل الحجوزات أو التقييمات الوهمية.",
                  "**Diratna may remove points** earned through abuse, such as fake bookings or fake reviews.")]
-        case .reports:
-            [L.t("**البلاغات سرية:** لا يطّلع عليها إلا إدارة ديرتنا، ولا تُكشف هوية المُبلِّغ للمنظّم ولا لأي مستخدم آخر.",
-                 "**Reports are confidential:** only the Diratna administration reads them, and the reporter's identity is never shown to the organizer or to other users."),
-             L.t("تراجع الإدارة كل بلاغ، وتُطبَّق العقوبات بشكل متدرّج: **الأولى إنذار، والثانية إيقاف الإعلان مؤقتاً، والثالثة أو الجسيمة حذف الإعلان** مع إمكانية إيقاف الحساب.",
-                 "Every report is reviewed, and penalties are applied step by step: **1st a warning, 2nd a temporary suspension of the listing, 3rd or serious: removal of the listing**, and the account may be suspended."),
-             L.t("**البلاغ الكاذب أو المسيء مخالفة لهذه الشروط** أيضاً.",
-                 "**A false or abusive report is also a violation** of these terms.")]
+        case .complaints:
+            [L.t("**يمكنكم تقديم شكوى عن أي نشاط** من صفحته، فتصل مباشرةً إلى إدارة ديرتنا، **ولا تُعرض على المنظّم ولا على أي مستخدم آخر**.",
+                 "**You can send a complaint about any activity** from its page. It goes straight to the Diratna administration **and is never shown to the organizer or to other users**."),
+             L.t("تراجع الإدارة كل شكوى وترد عليها في «الشكاوى والمقترحات» في ملفكم الشخصي، وعند ثبوت المخالفة تُطبَّق العقوبات بشكل متدرّج: **الأولى إنذار، والثانية إيقاف الإعلان مؤقتاً، والثالثة أو الجسيمة حذف الإعلان** مع إمكانية إيقاف الحساب.",
+                 "The administration reviews every complaint and replies in “Complaints & suggestions” in your profile. When a violation is confirmed, penalties are applied step by step: **1st a warning, 2nd a temporary suspension of the listing, 3rd or serious: removal of the listing**, and the account may be suspended."),
+             L.t("**الشكوى الكاذبة أو المسيئة مخالفة لهذه الشروط** أيضاً.",
+                 "**A false or abusive complaint is also a violation** of these terms.")]
         case .photos:
             [L.t("يُرجى رفع الصور التي تملكونها أو التي يحق لكم استخدامها فقط.",
                  "Please upload only photos that you own or are entitled to use."),

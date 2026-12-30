@@ -124,7 +124,7 @@ final class CatalogViewModel {
     /// Finds one item by its id.
     func item(id: String) -> Item? { items.first { $0.id == id } }
 
-    /// F9: one listing as it is saved, hidden or paused ones included (those are left out of `items`).
+    /// F9: one listing as it is saved, hidden ones included (those are left out of `items`).
     /// Nil when it is gone or can't be read.
     func savedItem(id: String) async -> Item? {
         try? await store.fetchItem(id: id)

@@ -16,8 +16,7 @@ struct ItemDetailView: View {
     @State private var viewModel = ReviewsViewModel()
     @State private var showBooking = false
     @State private var showReview = false
-    @State private var showReport = false
-    @State private var alreadyReported = false
+    @State private var showComplaint = false
 
     private var item: Item? { catalog.item(id: itemID) }
 
@@ -26,9 +25,9 @@ struct ItemDetailView: View {
     /// Sprint 4: organizers read the reviews but don't write them.
     private var mayReview: Bool { !isOrganizer }
 
-    /// Final polish: anyone signed in can report an activity, except its own organizer and admins
-    /// (admins act on listings directly).
-    private func mayReport(_ item: Item) -> Bool {
+    /// Final polish: anyone signed in can send a complaint about an activity, except its own
+    /// organizer and admins (admins act on listings directly).
+    private func mayComplain(_ item: Item) -> Bool {
         guard let user = session.user else { return false }
         return !user.isAdmin && item.ownerId != user.id
     }
@@ -111,6 +110,7 @@ struct ItemDetailView: View {
                     mapCard(item)
                     aiCard
                     reviewsCard(item)
+                    if mayComplain(item) { complaintRow }
                 }
                 .padding(.horizontal)
             }
@@ -133,31 +133,50 @@ struct ItemDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: "\(item.title) – \(item.place)") { Label(L.t("مشاركة", "Share"), systemImage: "square.and.arrow.up") }
             }
-            if mayReport(item) {
-                ToolbarItem(placement: .primaryAction) {
-                    let reported = ReportActivityViewModel.hasReported(item.id, uid: session.user?.id)
-                    Button {
-                        if reported { alreadyReported = true } else { showReport = true }
-                    } label: {
-                        Image(systemName: reported ? "flag.fill" : "flag")
-                    }
-                    .accessibilityLabel(reported ? L.t("أبلغت عن هذا النشاط", "You reported this activity")
-                                                 : L.t("الإبلاغ عن النشاط", "Report activity"))
-                }
-            }
         }
-        .sheet(isPresented: $showReport) { ReportActivitySheet(item: item) }
-        .alert(L.t("أبلغت عن هذا النشاط من قبل", "You already reported this activity"), isPresented: $alreadyReported) {
-            Button(L.t("حسناً", "OK")) {}
-        } message: {
-            Text(L.t("بلاغك لدى فريق ديرتنا وهو قيد المراجعة. شكراً لك.", "The Diratna team has your report and is reviewing it. Thank you."))
-        }
+        .sheet(isPresented: $showComplaint) { ActivityComplaintSheet(item: item) }
         .safeAreaInset(edge: .bottom) { bottomBar(item) }
         .sheet(isPresented: $showBooking) { BookingSheet(item: item) }
         .sheet(isPresented: $showReview) {
             WriteReviewSheet(item: item, viewModel: viewModel)
         }
         .task(id: item.id) { await viewModel.load(item) }
+    }
+
+    // MARK: Complaint
+
+    /// Final polish: the last thing on the page. It opens the complaint form, which sends the
+    /// complaint to the admin with this activity's name.
+    private var complaintRow: some View {
+        Button {
+            showComplaint = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.bubble")
+                    .font(.app(18))
+                    .foregroundStyle(Theme.dangerText)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.t("واجهتك مشكلة في هذا النشاط؟", "A problem with this activity?"))
+                        .font(.app(15, .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text(L.t("أرسل شكوى إلى إدارة ديرتنا، وسنرد عليك.", "Send a complaint to the Diratna team, and we'll reply."))
+                        .font(.app(12))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward")
+                    .font(.app(13, .semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .card()
+        .accessibilityLabel(L.t("تقديم شكوى عن هذا النشاط", "Send a complaint about this activity"))
+        .accessibilityHint(L.t("يرد عليك المشرف في الشكاوى والمقترحات", "The admin replies in Complaints and suggestions"))
     }
 
     // MARK: Info grid (date, time, price, ages, registration)

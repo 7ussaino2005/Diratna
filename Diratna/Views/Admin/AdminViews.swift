@@ -14,9 +14,6 @@ struct AdminDashboardView: View {
     /// Sprint 4: adding seats to full meetups, and what happened.
     @State private var confirmSeats = false
     @State private var seatsMessage: String?
-    /// F10: the reports, so the Reports row can show how many wait for a decision.
-    @State private var reports = AdminReportsViewModel()
-    private var pendingReports: Int { reports.count(.pending) }
 
     private var shown: [ListingRequest] {
         guard let filter else { return viewModel.requests }
@@ -53,13 +50,6 @@ struct AdminDashboardView: View {
                 NavigationLink { AdminAccountsView() } label: {
                     Label(L.t("الحسابات والصلاحيات", "Accounts & access"), systemImage: "person.2.fill")
                 }
-                // Final polish: confidential reports about activities, with the penalty decision.
-                NavigationLink { AdminReportsView() } label: {
-                    Label(L.t("البلاغات", "Reports"), systemImage: "flag.fill")
-                }
-                .badge(pendingReports)
-                .accessibilityHint(pendingReports > 0
-                                   ? L.t("بلاغات تنتظر القرار: \(pendingReports)", "\(pendingReports) waiting for a decision") : "")
                 // Sprint 4: complaints & suggestions from visitors and organizers, with replies.
                 NavigationLink { AdminFeedbackView() } label: {
                     Label(L.t("الشكاوى والمقترحات", "Complaints & suggestions"), systemImage: "bubble.left.and.text.bubble.right.fill")
@@ -156,9 +146,8 @@ struct AdminDashboardView: View {
         .font(.app(15))
         .navigationTitle(L.t("لوحة الإشراف", "Admin panel"))
         // The catalog loads too, so the full-meetups button counts seats that visitors took after sign-in.
-        // A failed read of the reports keeps the last number.
-        .task { await viewModel.load(); await catalog.load(); await reports.load() }
-        .refreshable { await viewModel.load(); await catalog.load(); await reports.load() }
+        .task { await viewModel.load(); await catalog.load() }
+        .refreshable { await viewModel.load(); await catalog.load() }
     }
 }
 

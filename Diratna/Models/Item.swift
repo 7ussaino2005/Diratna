@@ -55,8 +55,6 @@ struct Item: Identifiable, Hashable {
     var awaitingPayment: Bool = false
     // Sprint 4: the admin hid it from visitors ("Listings" tab). It can be shown again.
     var hidden: Bool = false
-    // Final polish: a temporary suspension after a report (the admin's penalty). Hidden from visitors until then.
-    var suspendedUntil: Date? = nil
     var ownerId: String? = nil        // the organizer who sent the request
     var requestId: String? = nil      // the request it was published from
     var organizerAR: String? = nil    // Sprint 4: who runs it (activity provider or community host)
@@ -66,8 +64,6 @@ struct Item: Identifiable, Hashable {
 
     // MARK: Localised accessors
     var title: String { L.t(titleAR, titleEN) }
-    /// Final polish: suspended after a report, until `suspendedUntil`. It comes back by itself after that.
-    var isSuspended: Bool { (suspendedUntil ?? .distantPast) > Date() }
     var area: String { L.t(areaAR, areaEN) }
     var organizer: String? { organizerAR.map { L.t($0, organizerEN ?? $0) } }
 
@@ -277,7 +273,6 @@ struct Item: Identifiable, Hashable {
         parkingPrice = (d["parkingPrice"] as? NSNumber)?.doubleValue ?? 0
         awaitingPayment = d["awaitingPayment"] as? Bool ?? false
         hidden = d["hidden"] as? Bool ?? false
-        suspendedUntil = (d["suspendedUntil"] as? Timestamp)?.dateValue()
         ownerId = d["ownerId"] as? String
         requestId = d["requestId"] as? String
         createdAt = (d["createdAt"] as? Timestamp)?.dateValue() ?? Date()
@@ -320,7 +315,6 @@ struct Item: Identifiable, Hashable {
         if parkingPrice > 0 { d["parkingPrice"] = parkingPrice }
         if awaitingPayment { d["awaitingPayment"] = true }
         if hidden { d["hidden"] = true }
-        if let suspendedUntil { d["suspendedUntil"] = Timestamp(date: suspendedUntil) }
         if let ownerId { d["ownerId"] = ownerId }
         if let requestId { d["requestId"] = requestId }
         if let organizerAR { d["organizerAR"] = organizerAR; d["organizerEN"] = organizerEN ?? organizerAR }

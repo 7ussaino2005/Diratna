@@ -254,6 +254,13 @@ struct FeedbackRow: View {
                     .background((message.status == .new ? Theme.gold : Theme.success).opacity(0.15), in: Capsule())
                     .foregroundStyle(message.status == .new ? Theme.goldText : Theme.successText)
             }
+            // Final polish: a complaint sent from an activity's page names the activity.
+            if let title = message.activityTitle, !title.isEmpty {
+                Label(L.t("النشاط: \(title)", "Activity: \(title)"), systemImage: "mappin.and.ellipse")
+                    .font(.app(13, .semibold))
+                    .foregroundStyle(Theme.tealText)
+                    .lineLimit(2)
+            }
             if showSender {
                 Text(L.line(message.name, message.fromOrganizer ? L.t("منظم", "Organizer") : L.t("مستكشف", "Explorer"),
                             Fmt.relative(message.createdAt)))
@@ -356,6 +363,7 @@ struct AdminFeedbackView: View {
 /// Admin: one message and the reply form. The reply is shown to the sender.
 struct AdminFeedbackReplyView: View {
     @Environment(SessionViewModel.self) private var session
+    @Environment(CatalogViewModel.self) private var catalog
     @Environment(\.dismiss) private var dismiss
     let message: FeedbackMessage
     let onSaved: () async -> Void
@@ -368,6 +376,7 @@ struct AdminFeedbackReplyView: View {
             Section {
                 FeedbackRow(message: message)
             }
+            if let activityId = message.activityId { activitySection(activityId) }
             Section {
                 TextField(L.t("مثال: شكراً، تحققنا من الأمر وتم حل المشكلة", "e.g. Thanks, we checked and it is fixed"),
                           text: $reply, axis: .vertical)
@@ -390,6 +399,36 @@ struct AdminFeedbackReplyView: View {
         .navigationTitle(message.kind.title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { reply = message.reply }
+    }
+
+    /// Final polish: the activity a complaint is about. It opens from here while it is shown in the app.
+    private func activitySection(_ activityId: String) -> some View {
+        Section(L.t("النشاط", "Activity")) {
+            if let item = catalog.item(id: activityId) {
+                NavigationLink {
+                    ItemDetailView(itemID: item.id)
+                } label: {
+                    HStack(spacing: 12) {
+                        ItemThumb(item: item, corner: 10)
+                            .frame(width: 48, height: 48)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title).font(.app(15, .semibold)).lineLimit(2)
+                            Text(L.line(item.category.title, item.area)).font(.app(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+                .accessibilityHint(L.t("يفتح صفحة النشاط", "Opens the activity's page"))
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(message.activityTitle ?? "").font(.app(15, .semibold))
+                    Text(L.t("هذا النشاط غير معروض في التطبيق الآن.", "This activity isn't shown in the app now."))
+                        .font(.app(12))
+                        .foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 
     private func save() async {
@@ -713,14 +752,14 @@ enum AppTexts {
         - **كل من يخالف ذلك يعرّض نفسه للمساءلة القانونية** وفقاً للأنظمة والقوانين المعمول بها في مملكة البحرين.
         - يترتب على المخالفة **إيقاف الحساب فوراً وإزالة الإعلانات المخالفة**، مع احتفاظ ديرتنا بحقها في **إبلاغ الجهات المختصة**.
 
-        9. الإبلاغ عن نشاط:
-        - يمكن لأي مستخدم الإبلاغ عن نشاط من صفحته عبر زر الإبلاغ، مع اختيار السبب: معلومات مضللة، أو نشاط غير آمن، أو محتوى غير لائق، أو احتيال، أو سعر أو موقع غير صحيح، أو سبب آخر مع شرح مختصر.
-        - **البلاغات سرية:** لا يطّلع عليها إلا إدارة ديرتنا، **ولا تُكشف هوية المُبلِّغ للمنظّم ولا لأي مستخدم آخر**.
-        - تراجع الإدارة كل بلاغ، وتتخذ بشأنه القرار المناسب وفقاً لهذه الشروط.
-        - **يُعدّ البلاغ الكاذب أو الكيدي أو المسيء مخالفةً لهذه الشروط**، وقد يترتب عليه اتخاذ إجراء بحق حساب صاحبه.
+        9. الشكاوى عن الأنشطة:
+        - يمكن لأي مستخدم **تقديم شكوى عن أي نشاط من صفحته**، مع شرح المشكلة باختصار.
+        - **الشكاوى سرية:** لا يطّلع عليها إلا إدارة ديرتنا، **ولا يُكشف اسم صاحب الشكوى للمنظّم ولا لأي مستخدم آخر**.
+        - تراجع الإدارة كل شكوى وتتخذ بشأنها الإجراء المناسب وفقاً لهذه الشروط، **وترد على صاحبها في «الشكاوى والمقترحات»** في ملفه الشخصي.
+        - **تُعدّ الشكوى الكاذبة أو الكيدية أو المسيئة مخالفةً لهذه الشروط**، وقد يترتب عليها اتخاذ إجراء بحق حساب صاحبها.
 
         10. المخالفات والعقوبات:
-        - تشمل المخالفات: المعلومات أو الأسعار أو المواقع غير الصحيحة أو المضللة، والأنشطة أو الإعلانات الوهمية، والأنشطة غير الآمنة، والمحتوى غير اللائق، والاحتيال أو طلب الدفع خارج التطبيق، والإساءة إلى الآخرين، والحجوزات أو التقييمات الوهمية، والبلاغات الكاذبة أو المسيئة.
+        - تشمل المخالفات: المعلومات أو الأسعار أو المواقع غير الصحيحة أو المضللة، والأنشطة أو الإعلانات الوهمية، والأنشطة غير الآمنة، والمحتوى غير اللائق، والاحتيال أو طلب الدفع خارج التطبيق، والإساءة إلى الآخرين، والحجوزات أو التقييمات الوهمية، والشكاوى الكاذبة أو المسيئة.
         - تُطبَّق العقوبات بشكل متدرّج: **المخالفة الأولى: إنذار**، **والثانية: إيقاف الإعلان مؤقتاً**، **والثالثة أو الجسيمة: حذف الإعلان مع إمكانية إيقاف الحساب**.
         - تُعدّ مخالفةً جسيمة كلُّ حالة احتيال، وكلُّ نشاط يعرّض سلامة الأشخاص للخطر.
         - يحق لإدارة ديرتنا **تقييد أي حساب أو إيقافه** عند مخالفة هذه الشروط.
@@ -782,14 +821,14 @@ enum AppTexts {
         - **Anyone who does so exposes themselves to legal liability** under the laws and regulations of the Kingdom of Bahrain.
         - Any violation also results in **immediate suspension of the account and removal of the violating listings**, and Diratna reserves the right to **report the matter to the competent authorities**.
 
-        9. Reporting an activity:
-        - Any user can report an activity from its page with the report button, choosing a reason: misleading information, an unsafe activity, inappropriate content, a scam or fraud, a wrong price or location, or another reason with a short explanation.
-        - **Reports are confidential:** only the Diratna administration reads them, **and the reporter's identity is never shown to the organizer or to other users**.
-        - The administration reviews every report and takes the appropriate decision under these terms.
-        - **A false, malicious or abusive report is itself a violation of these terms**, and may lead to measures against the reporter's account.
+        9. Complaints about an activity:
+        - Any user can **send a complaint about any activity from its page**, briefly explaining the problem.
+        - **Complaints are confidential:** only the Diratna administration reads them, **and the sender's name is never shown to the organizer or to other users**.
+        - The administration reviews every complaint, takes the appropriate action under these terms, **and replies to the sender in “Complaints & suggestions”** in their profile.
+        - **A false, malicious or abusive complaint is itself a violation of these terms**, and may lead to measures against the sender's account.
 
         10. Violations and penalties:
-        - Violations include: false or misleading information, prices or locations; fake activities or listings; unsafe activities; inappropriate content; scams or requests to pay outside the app; abuse of others; fake bookings or reviews; and false or abusive reports.
+        - Violations include: false or misleading information, prices or locations; fake activities or listings; unsafe activities; inappropriate content; scams or requests to pay outside the app; abuse of others; fake bookings or reviews; and false or abusive complaints.
         - Penalties are applied step by step: **first violation: a warning**; **second: a temporary suspension of the listing**; **third or serious: removal of the listing, and the account may be suspended**.
         - Any fraud, and any activity that puts people's safety at risk, counts as a serious violation.
         - Diratna may **restrict or suspend any account** that breaches these terms.
@@ -831,11 +870,11 @@ enum AppTexts {
         - نحرص في ديرتنا على **حماية خصوصيتكم وبياناتكم الشخصية**، وتوضح هذه السياسة البيانات التي نجمعها، وكيفية استخدامها وحفظها.
 
         2. البيانات التي نجمعها:
-        - **من جميع المستخدمين:** الاسم، واسم المستخدم، والبريد الإلكتروني، والمنطقة، والاهتمامات، ومن تخرجون برفقته عادةً، والصورة الشخصية، والحجوزات، والمحفوظات، والنقاط، والتقييمات، وسجل الهوايات، والشكاوى والبلاغات المرسلة.
+        - **من جميع المستخدمين:** الاسم، واسم المستخدم، والبريد الإلكتروني، والمنطقة، والاهتمامات، ومن تخرجون برفقته عادةً، والصورة الشخصية، والحجوزات، والمحفوظات، والنقاط، والتقييمات، وسجل الهوايات، والشكاوى المرسلة.
         - **من مقدمي الأنشطة ومنظمي التجمعات:** الاسم التجاري أو اسم المجتمع، والمنطقة، ورقم الهاتف، وحساب إنستغرام، ورقم السجل التجاري أو نبذة عن الخبرة.
 
         3. كيفية استخدام البيانات:
-        - نستخدم البيانات **لتشغيل خدمات التطبيق فقط**، مثل إدارة الحساب، وإتمام الحجوزات، واحتساب النقاط، ومراجعة الإعلانات والبلاغات.
+        - نستخدم البيانات **لتشغيل خدمات التطبيق فقط**، مثل إدارة الحساب، وإتمام الحجوزات، واحتساب النقاط، ومراجعة الإعلانات والشكاوى.
 
         4. حفظ البيانات:
         - تُحفظ بيانات الحساب والحجوزات في **Firebase**، والصور المرفوعة في **Cloudinary**.
@@ -844,7 +883,7 @@ enum AppTexts {
         5. الاطلاع على البيانات:
         - **بيانات مقدمي الأنشطة ومنظمي التجمعات، ومنها السجل التجاري، لا يطّلع عليها إلا صاحبها وإدارة التطبيق.** ويُستثنى من ذلك حساب إنستغرام، فيظهر في صفحة الإعلان إذا اختار صاحبه إظهاره.
         - يظهر **الاسم الأول فقط** مع التقييمات، **ولا يُعرض البريد الإلكتروني** للمستخدمين الآخرين داخل التطبيق.
-        - **البلاغات عن الأنشطة سرية:** لا يطّلع عليها إلا إدارة التطبيق، ولا تُكشف هوية المُبلِّغ للمنظّم ولا لأي مستخدم آخر.
+        - **الشكاوى عن الأنشطة سرية:** لا يطّلع عليها إلا إدارة التطبيق، ولا يُكشف اسم صاحب الشكوى للمنظّم ولا لأي مستخدم آخر.
 
         6. مشاركة البيانات:
         - **لا نبيع بياناتكم**، ولا نشاركها مع أي جهة إعلانية.
@@ -852,7 +891,7 @@ enum AppTexts {
         7. حقوقكم وحذف البيانات:
         - يمكنكم تحديث بياناتكم في أي وقت من ملفكم الشخصي.
         - يمكنكم **حذف حسابكم** في أي وقت من قسم «الحساب والأمان»، **ويُحذف معه ملفكم الشخصي واسم المستخدم وسجل الهوايات وبيانات الدخول**.
-        - تبقى الحجوزات والتقييمات وطلبات الإعلانات والشكاوى والبلاغات السابقة محفوظة لأغراض تشغيل التطبيق، وكذلك الصور المرفوعة على **Cloudinary**، ويمكنكم طلب حذفها بالتواصل معنا.
+        - تبقى الحجوزات والتقييمات وطلبات الإعلانات والشكاوى السابقة محفوظة لأغراض تشغيل التطبيق، وكذلك الصور المرفوعة على **Cloudinary**، ويمكنكم طلب حذفها بالتواصل معنا.
 
         8. التواصل:
         - يسعدنا استقبال استفساراتكم المتعلقة بالخصوصية عبر البريد الإلكتروني \(SupportContact.email) أو واتساب \(SupportContact.whatsAppLocal).
@@ -865,11 +904,11 @@ enum AppTexts {
         - At Diratna, we are committed to **protecting your privacy and personal data**. This policy explains what data we collect, and how we use and store it.
 
         2. Data we collect:
-        - **From all users:** name, username, email address, area, interests, who you usually go out with, profile photo, bookings, saved items, points, reviews, hobby log and the complaints and reports you send.
+        - **From all users:** name, username, email address, area, interests, who you usually go out with, profile photo, bookings, saved items, points, reviews, hobby log and the complaints you send.
         - **From Activity Providers and Community Hosts:** business or community name, area, phone number, Instagram account, and commercial registration number or a short note on experience.
 
         3. How we use the data:
-        - We use the data **only to operate the app's services**, such as managing accounts, completing bookings, calculating points and reviewing listings and reports.
+        - We use the data **only to operate the app's services**, such as managing accounts, completing bookings, calculating points and reviewing listings and complaints.
 
         4. Data storage:
         - Account and booking data are stored in **Firebase**, and uploaded photos in **Cloudinary**.
@@ -878,7 +917,7 @@ enum AppTexts {
         5. Access to data:
         - **The details of Activity Providers and Community Hosts, including the commercial registration, are visible only to their owner and the app's administration.** The one exception is the Instagram account, which appears on a listing page when its owner chooses to show it.
         - **Only your first name** appears with your reviews, **and your email address is not shown** to other users in the app.
-        - **Reports about activities are confidential:** only the app's administration reads them, and the reporter's identity is never shown to the organizer or to other users.
+        - **Complaints about activities are confidential:** only the app's administration reads them, and the sender's name is never shown to the organizer or to other users.
 
         6. Data sharing:
         - **We do not sell your data** or share it with any advertiser.
@@ -886,7 +925,7 @@ enum AppTexts {
         7. Your rights and data deletion:
         - You may update your details at any time from your profile.
         - You may **delete your account** at any time from “Account & security”. **This deletes your profile, username, hobby log and login.**
-        - Past bookings, reviews, listing requests, complaints and reports are kept for the app's records, as are photos uploaded to **Cloudinary**. You can ask us to delete them by contacting us.
+        - Past bookings, reviews, listing requests and complaints are kept for the app's records, as are photos uploaded to **Cloudinary**. You can ask us to delete them by contacting us.
 
         8. Contact:
         - We are happy to receive your privacy enquiries by email at \(SupportContact.email) or on WhatsApp at \(SupportContact.whatsAppShown).

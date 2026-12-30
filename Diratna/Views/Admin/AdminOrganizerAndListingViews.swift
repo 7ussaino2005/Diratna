@@ -756,9 +756,8 @@ struct AdminListingsView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent(L.t("المعروض", "Shown"), value: "\(items.filter { !$0.hidden && !$0.isSuspended }.count)")
+                LabeledContent(L.t("المعروض", "Shown"), value: "\(items.filter { !$0.hidden }.count)")
                 LabeledContent(L.t("المخفي", "Hidden"), value: "\(items.filter(\.hidden).count)")
-                LabeledContent(L.t("الموقوف مؤقتاً", "Suspended"), value: "\(items.filter { !$0.hidden && $0.isSuspended }.count)")
             }
             Section {
                 if shown.isEmpty && !loading {
@@ -780,11 +779,6 @@ struct AdminListingsView: View {
                                     .padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Theme.muted.opacity(0.15), in: Capsule())
                                     .foregroundStyle(Theme.muted)
-                            } else if item.isSuspended {
-                                Text(L.t("موقوف", "Suspended")).font(.app(11, .semibold))
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
-                                    .background(Theme.gold.opacity(0.15), in: Capsule())
-                                    .foregroundStyle(Theme.goldText)
                             }
                         }
                     }
@@ -823,7 +817,6 @@ private struct AdminEditItemView: View {
     @State private var placeEN: String
     @State private var price: String
     @State private var hidden: Bool
-    @State private var liftSuspension = false
     @State private var saving = false
     @State private var problem: String?
 
@@ -866,16 +859,6 @@ private struct AdminEditItemView: View {
             } footer: {
                 Text(L.t("الإعلان المخفي لا يظهر في التطبيق، وتبقى الحجوزات السابقة.", "A hidden listing isn't shown in the app; earlier bookings stay."))
             }
-            // Final polish: a temporary suspension from a report. It ends by itself, or the admin lifts it here.
-            if item.isSuspended, let until = item.suspendedUntil {
-                Section {
-                    Toggle(L.t("إلغاء الإيقاف المؤقت", "Lift the suspension"), isOn: $liftSuspension)
-                } header: {
-                    Text(L.t("موقوف حتى \(Fmt.day(until))", "Suspended until \(Fmt.day(until))"))
-                } footer: {
-                    Text(L.t("أُوقف الإعلان بعد بلاغ، ويعود تلقائياً في نهاية المدة.", "The listing was suspended after a report. It comes back by itself when the time ends."))
-                }
-            }
             Section {
                 Button {
                     Task { await save() }
@@ -906,10 +889,8 @@ private struct AdminEditItemView: View {
             "price": value,
             "hidden": hidden,
         ]
-        var update = fields
-        if liftSuspension { update["suspendedUntil"] = FirestoreService.removedField }
         do {
-            try await FirestoreService.shared.updateItem(id: item.id, fields: update)
+            try await FirestoreService.shared.updateItem(id: item.id, fields: fields)
             await onSaved()
             await catalog.load() // this phone's lists change at once; others when they reload (the rules stop bookings on hidden listings)
             dismiss()

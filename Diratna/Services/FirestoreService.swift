@@ -216,20 +216,16 @@ final class FirestoreService {
     func fetchItems() async throws -> [Item] {
         let snap = try await db.collection("items").getDocuments()
         // Sprint 4: a listing waiting for its organizer to pay is not shown to anyone yet,
-        // and a listing the admin hid is not shown to visitors. Final polish: nor is a suspended one.
-        return snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }
-            .filter { !$0.awaitingPayment && !$0.hidden && !$0.isSuspended }
+        // and a listing the admin hid is not shown to visitors.
+        return snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }.filter { !$0.awaitingPayment && !$0.hidden }
     }
 
-    /// Final polish (admin reports): one listing as it is saved, hidden or suspended ones included.
+    /// F9: one listing as it is saved, hidden ones included (`fetchItems` leaves those out).
     func fetchItem(id: String) async throws -> Item? {
         let snap = try await db.collection("items").document(id).getDocument()
         guard let data = snap.data() else { return nil }
         return Item(id: snap.documentID, data: data)
     }
-
-    /// Put in `updateItem` fields to remove a field, for example "suspendedUntil" when lifting a suspension.
-    nonisolated static var removedField: Any { FieldValue.delete() }
 
     /// Sprint 4 (demo, admins): every full meetup gets `extra` free seats (its capacity becomes the people who
     /// joined plus `extra`), so people can join it again. Hidden and unpaid listings are left out.
@@ -298,9 +294,6 @@ final class FirestoreService {
             batch.setData(request.data, forDocument: db.collection("requests").document(request.id))
         }
         try await batch.commit()
-        // Final polish: sample reports for the admin's Reports list. Kept apart, so the demo data
-        // still loads while the database rules for reports are not published yet.
-        _ = try? await ReportService.shared.uploadSamples(SeedData.sampleReports)
     }
 
     // MARK: Reviews
