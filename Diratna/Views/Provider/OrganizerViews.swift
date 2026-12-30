@@ -60,6 +60,7 @@ struct AddListingTab: View {
     var onSent: () -> Void = {}
 
     @Environment(SessionViewModel.self) private var session
+    @Environment(\.dismiss) private var dismiss
     /// A new id gives an empty form after each listing that was sent.
     @State private var formID = UUID()
 
@@ -69,6 +70,9 @@ struct AddListingTab: View {
                 SubmitRequestView(type: user.type, onSent: {
                     formID = UUID()
                     onSent()
+                    // Final polish: this page is pushed from Profile or Home now, so after
+                    // "OK" the person goes back instead of staying on a wiped form.
+                    dismiss()
                 })
                 .id(formID)
             } else {

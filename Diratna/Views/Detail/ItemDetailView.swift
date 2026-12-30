@@ -139,13 +139,16 @@ struct ItemDetailView: View {
         .ignoresSafeArea(edges: .top)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await session.toggleSaved(item) }
-                } label: {
-                    Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
+            // Final polish: everyone saves listings — except their own, like booking and reviews.
+            if !ownsItem(item) {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await session.toggleSaved(item) }
+                    } label: {
+                        Image(systemName: session.isSaved(item) ? "bookmark.fill" : "bookmark")
+                    }
+                    .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
                 }
-                .accessibilityLabel(session.isSaved(item) ? L.t("إزالة من المحفوظات", "Remove from saved") : L.t("حفظ", "Save"))
             }
             ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: "\(item.title) – \(item.place)") { Label(L.t("مشاركة", "Share"), systemImage: "square.and.arrow.up") }

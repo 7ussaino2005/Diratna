@@ -10,7 +10,9 @@ struct HostShortcutCard: View {
 
     var body: some View {
         if let type = session.user?.type, type == .provider || type == .host {
-            NavigationLink { SubmitRequestView(type: type) } label: {
+            // Final polish: through the gate, so an unverified organizer reads why
+            // instead of a form that can never send.
+            NavigationLink { AddListingTab() } label: {
                 HStack(spacing: 14) {
                     Image(systemName: type.icon)
                         .font(.title3)
