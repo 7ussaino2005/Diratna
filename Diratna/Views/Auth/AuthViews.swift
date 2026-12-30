@@ -115,13 +115,16 @@ struct LoginView: View {
     @State private var showForgot = false
 
     var body: some View {
-        // No scrolling when the page fits the screen. It scrolls only when it cannot fit
-        // (a small phone, large text, or the keyboard is open).
-        ViewThatFits(in: .vertical) {
-            form
-            ScrollView { form }
+        // One copy of the form, centred when it fits. It scrolls only when it cannot fit (a small
+        // phone, large text, or the keyboard is open). Switching between two copies of the form
+        // (as ViewThatFits did) made the field lose its keyboard as soon as the keyboard opened.
+        GeometryReader { proxy in
+            ScrollView {
+                form.frame(minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { WavesBackground() }
         .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]).appLayoutDirection() }
         .onAppear { session.errorMessage = nil }
