@@ -1343,12 +1343,14 @@ struct InfoPageView: View {
         L.t("الصور من Wikimedia Commons:", "Photos from Wikimedia Commons:") + """
 
         Zairon (CC BY-SA 4.0)
+        cassiearmisten (CC BY 2.0)
+        Alawadhi3000 (CC BY-SA 3.0)
         Think Heritage / Melanie Münzner (CC BY-SA 1.0)
         Gabby Canonizado (CC BY 2.0)
         Abdulla Al Muhairi (CC BY 2.0)
         Wikiklrsc (CC BY-SA 3.0)
         Ahmed Ali (CC BY 3.0)
-        """
+        """ + L.t("\nوبقية الصور من Unsplash وPexels (رخصة مجانية).", "\nOther photos are from Unsplash and Pexels (free licence).")
     }
 
     private var text: String {

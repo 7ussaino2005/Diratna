@@ -265,14 +265,13 @@ struct ItemDetailView: View {
     private var aiCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles")
+                Image(systemName: "text.quote")
                     .foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(LinearGradient(colors: [Theme.teal, Color(hex: 0x7B5BC4)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 9))
+                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading) {
-                    Text(L.t("ملخص الآراء بالذكاء الاصطناعي", "AI review summary")).font(.app(15, .bold))
-                    Text(AISummaryService.isModelAvailable ? "Apple Intelligence" : L.t("ملخص تلقائي", "Automatic summary"))
+                    Text(L.t("خلاصة التقييمات", "Review highlights")).font(.app(15, .bold))
+                    Text(L.t("من تقييمات الزوّار", "From visitors' reviews"))
                         .font(.app(11)).foregroundStyle(Theme.muted)
                 }
             }

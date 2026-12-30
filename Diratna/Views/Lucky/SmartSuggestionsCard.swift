@@ -18,7 +18,7 @@ struct SmartSuggestionsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(L.t("اقتراحات ذكية", "Smart suggestions"), systemImage: "sparkles")
+            Label(L.t("اقتراحات ذكية", "Smart suggestions"), systemImage: "lightbulb.max.fill")
                 .font(.app(16, .bold)).foregroundStyle(Theme.tealText)
             Text(L.t("اكتب ما ترغب فيه، وسنعرض لك ما يناسبك.", "Type what you feel like and we'll show what fits."))
                 .font(.app(13)).foregroundStyle(Theme.muted)

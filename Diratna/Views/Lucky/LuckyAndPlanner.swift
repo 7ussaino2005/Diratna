@@ -120,7 +120,7 @@ struct LuckyPickView: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if viewModel.picked != nil {
-                        Label(L.t("اخترناه لك", "Picked for you"), systemImage: "sparkles")
+                        Label(L.t("اخترناه لك", "Picked for you"), systemImage: "star.fill")
                             .font(.app(12, .bold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(Theme.goldGradient, in: Capsule())
@@ -160,9 +160,9 @@ struct LuckyPickView: View {
     private func reasonCard(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "lightbulb.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(LinearGradient(colors: [Color(hex: 0x4F6BD8), Color(hex: 0x8E5BD0)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 8))
                 Text(L.t("لماذا هذا؟", "Why this?")).font(.app(15, .bold))
             }
             Text(viewModel.reason).font(.app(14)).lineSpacing(4)
@@ -242,7 +242,7 @@ struct PlannerView: View {
                         }
                     }
                 } label: {
-                    Label(buttonTitle, systemImage: viewModel.plan.isEmpty ? "wand.and.stars" : "arrow.triangle.2.circlepath")
+                    Label(buttonTitle, systemImage: viewModel.plan.isEmpty ? "map.fill" : "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(GoldButtonStyle())
                 .disabled(viewModel.noneLeft || !viewModel.canPlan)
@@ -576,9 +576,9 @@ struct PlannerView: View {
     private var whyBox: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "lightbulb.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 26, height: 26)
-                    .background(LinearGradient(colors: [Color(hex: 0x4F6BD8), Color(hex: 0x8E5BD0)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
                 Text(L.t("لماذا هذه الخطة؟", "Why this plan?")).font(.app(14, .bold))
             }
@@ -587,10 +587,6 @@ struct PlannerView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.opacity)
                 .animation(.easeInOut, value: viewModel.summary)
-            if viewModel.summaryByAI {
-                Text(L.t("صاغها Apple Intelligence", "Written by Apple Intelligence"))
-                    .font(.app(10)).foregroundStyle(Theme.muted)
-            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
