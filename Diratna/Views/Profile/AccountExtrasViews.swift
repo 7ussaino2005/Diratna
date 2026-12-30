@@ -256,7 +256,8 @@ struct FeedbackRow: View {
             }
             // Final polish: a complaint sent from an activity's page names the activity.
             if let title = message.activityTitle, !title.isEmpty {
-                Label(L.t("النشاط: \(title)", "Activity: \(title)"), systemImage: "mappin.and.ellipse")
+                // The marks keep a title in the other language (or ending in a bracket) in its own order.
+                Label(L.t("النشاط: \u{2068}\(title)\u{2069}", "Activity: \u{2068}\(title)\u{2069}"), systemImage: "mappin.and.ellipse")
                     .font(.app(13, .semibold))
                     .foregroundStyle(Theme.tealText)
                     .lineLimit(2)
@@ -367,9 +368,16 @@ struct AdminFeedbackReplyView: View {
     @Environment(\.dismiss) private var dismiss
     let message: FeedbackMessage
     let onSaved: () async -> Void
-    @State private var reply = ""
+    @State private var reply: String
     @State private var saving = false
     @State private var problem: String?
+
+    init(message: FeedbackMessage, onSaved: @escaping () async -> Void) {
+        self.message = message
+        self.onSaved = onSaved
+        // Set once, so a reply being typed stays when the admin opens the activity and comes back.
+        _reply = State(initialValue: message.reply)
+    }
 
     var body: some View {
         Form {
@@ -398,7 +406,6 @@ struct AdminFeedbackReplyView: View {
         .font(.app(15))
         .navigationTitle(message.kind.title)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { reply = message.reply }
     }
 
     /// Final polish: the activity a complaint is about. It opens from here while it is shown in the app.

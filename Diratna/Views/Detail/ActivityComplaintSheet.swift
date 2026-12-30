@@ -29,14 +29,14 @@ struct ActivityComplaintSheet: View {
             .toolbar {
                 if !viewModel.sent {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(L.t("إلغاء", "Cancel")) { dismiss() }.disabled(viewModel.isSending)
+                        // Stays on while sending: offline, the send waits for the internet and must not trap the user.
+                        Button(L.t("إلغاء", "Cancel")) { dismiss() }
                     }
                 }
             }
         }
         .font(.app(15))
         .appLayoutDirection()
-        .interactiveDismissDisabled(viewModel.isSending)
     }
 
     // MARK: Form

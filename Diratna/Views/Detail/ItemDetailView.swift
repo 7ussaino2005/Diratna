@@ -171,11 +171,11 @@ struct ItemDetailView: View {
                     .foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+            .card()
+            .contentShape(Rectangle()) // the whole card can be tapped, its padding too
         }
         .buttonStyle(.plain)
-        .card()
-        .accessibilityLabel(L.t("تقديم شكوى عن هذا النشاط", "Send a complaint about this activity"))
+        .accessibilityLabel(L.t("واجهتك مشكلة في هذا النشاط؟ أرسل شكوى", "A problem with this activity? Send a complaint"))
         .accessibilityHint(L.t("يرد عليك المشرف في الشكاوى والمقترحات", "The admin replies in Complaints and suggestions"))
     }
 

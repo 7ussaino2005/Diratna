@@ -58,10 +58,13 @@ struct FeedbackMessage: Identifiable, Hashable {
 
     /// The same complaint for database rules that don't know the activity fields yet: the activity's
     /// name moves to the top of the text, so the admin still knows which activity it is about.
+    /// Both fields are always cleared, so the second try never repeats a refused write.
     func withActivityInText() -> FeedbackMessage {
-        guard let activityTitle, !activityTitle.isEmpty else { return self }
         var copy = self
-        copy.message = L.t("النشاط: ", "Activity: ") + activityTitle + "\n\n" + message
+        if let activityTitle, !activityTitle.isEmpty {
+            // The marks keep a title in the other language (or ending in a bracket) in its own order.
+            copy.message = L.t("النشاط: ", "Activity: ") + "\u{2068}\(activityTitle)\u{2069}" + "\n\n" + message
+        }
         copy.activityId = nil
         copy.activityTitle = nil
         return copy
