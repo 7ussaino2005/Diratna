@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(CatalogViewModel.self) private var catalog
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var heroIndex = 0
     @State private var showPlanner = false
     /// F2: who the outings are for (kids, women, seniors, families). Empty = everything.
@@ -76,6 +77,7 @@ struct HomeView: View {
                 section(.activities)
                 section(.courses)
                 section(.gatherings)
+                MeetupWeekLink().padding(.horizontal)
             }
             .padding(.bottom, 24)
         }
@@ -100,12 +102,12 @@ struct HomeView: View {
             if catalog.isLoading {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 160)
             } else if let error = catalog.errorMessage {
-                EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل البيانات", "Couldn't load the data"), message: error)
-                Button(L.t("حاول مرة ثانية", "Try again")) { Task { await catalog.load() } }
+                EmptyStateView(icon: "wifi.exclamationmark", title: L.t("تعذّر تحميل البيانات", "Couldn't load the data"), message: error)
+                Button(L.t("حاول مرة أخرى", "Try again")) { Task { await catalog.load() } }
                     .buttonStyle(PrimaryButtonStyle())
             } else {
-                EmptyStateView(icon: "tray", title: L.t("ما في شي للحين", "Nothing here yet"),
-                               message: L.t("ارجع لنا بعدين", "Please check back later"))
+                EmptyStateView(icon: "tray", title: L.t("لا يوجد شيء هنا بعد", "Nothing here yet"),
+                               message: L.t("يُرجى العودة لاحقاً", "Please check back later"))
                 if session.user?.isAdmin == true {
                     Button(L.t("تحميل البيانات التجريبية", "Load demo data")) { Task { await catalog.seedDemoData() } }
                         .buttonStyle(PrimaryButtonStyle())
@@ -156,36 +158,26 @@ struct HomeView: View {
 
     // MARK: AI cards
 
+    /// The cards that open the planner and "Pick for me": side by side, or one above the other
+    /// at the largest text sizes, so the titles never squeeze.
     private var aiCards: some View {
-        HStack(spacing: 12) {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
+                                                         : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Button { showPlanner = true } label: {
-                aiCard(icon: "sparkles", title: L.t("خطط طلعتك", "Plan your outing"),
-                       subtitle: L.t("نرتب لك اليوم كامل", "We'll plan your day"), color: Theme.tealDark)
+                FeatureCard(title: L.t("خطّط نزهتك", "Plan your outing"),
+                            subtitle: L.t("نرتّب لك يومك كاملاً", "We'll plan your day"),
+                            colors: [Theme.teal, Theme.tealDark]) { PlanRouteArt() }
             }
             NavigationLink { LuckyPickView() } label: {
-                aiCard(icon: "dice", title: L.t("محتار؟ نختار لك", "Can't decide? We'll pick"),
-                       subtitle: L.t("مع السبب", "And tell you why"), color: Color(hex: 0x15282B))
+                FeatureCard(title: L.t("محتار؟ نختار لك", "Can't decide? We'll pick"),
+                            subtitle: L.t("مع السبب", "And tell you why"),
+                            colors: [Color(hex: 0x1F3B40), Color(hex: 0x15282B)]) { PickDeckArt() }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .fixedSize(horizontal: false, vertical: true) // Both cards get the same height
         .padding(.horizontal)
-    }
-
-    /// One of the two cards that open the planner and "Pick for me".
-    private func aiCard(icon: String, title: String, subtitle: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(Theme.gold)
-                .frame(width: 40, height: 40)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            Text(title).font(.app(14, .semibold)).multilineTextAlignment(.leading)
-            Text(subtitle).font(.app(11)).opacity(0.75)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: 130, maxHeight: .infinity, alignment: .topLeading)
-        .padding(14)
-        .background(color, in: RoundedRectangle(cornerRadius: 20))
     }
 
     // MARK: Category sections
@@ -210,5 +202,145 @@ struct HomeView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Planner and "Pick for me" cards
+
+/// One of the two Home cards: a picture made of real photos on top, then the title, the subtitle and an arrow.
+/// The text sits on the darker bottom of the card, so it stays easy to read.
+private struct FeatureCard<Art: View>: View {
+    let title: String
+    let subtitle: String
+    /// Top and bottom colour of the card.
+    let colors: [Color]
+    @ViewBuilder let art: Art
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            art
+                .frame(maxWidth: .infinity)
+                .frame(height: 88)
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.app(15, .bold))
+                    Text(subtitle).font(.app(12)).opacity(0.85)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "arrow.forward") // Points the other way in Arabic
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color(hex: 0x0A3E43))
+                    .frame(width: 30, height: 30)
+                    .background(Theme.gold, in: Circle())
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // A faint edge keeps the dark card apart from the dark background in Dark mode.
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 1))
+        .compositingGroup() // one shadow around the card, not one for each photo and label
+        .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// Planner card: three stops of a day out (a fort, a café, an evening in Muharraq) on a dashed route.
+/// The route is the same from both sides, so it also reads well right to left in Arabic.
+private struct PlanRouteArt: View {
+    private let photos = ["arad_fort", "fereej_cafe", "muharraq_nights"]
+    /// The outer photos are smaller, which leaves room to see the route between them.
+    private let outerSize: CGFloat = 38
+    private let middleSize: CGFloat = 46
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(photos.enumerated()), id: \.offset) { index, name in
+                if index > 0 { Spacer(minLength: 4) }
+                stop(name, isMiddle: index == 1)
+            }
+        }
+        .padding(.horizontal, 2)
+        .frame(maxHeight: .infinity)
+        .background { route }
+    }
+
+    /// One round photo. The middle one sits higher and carries the destination pin.
+    private func stop(_ name: String, isMiddle: Bool) -> some View {
+        Image(name).resizable().scaledToFill()
+            .frame(width: isMiddle ? middleSize : outerSize, height: isMiddle ? middleSize : outerSize)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+            .overlay(alignment: .topTrailing) {
+                if isMiddle {
+                    Image(systemName: "mappin")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x0A3E43))
+                        .frame(width: 20, height: 20)
+                        .background(Theme.gold, in: Circle())
+                        .padding(.top, -4).padding(.trailing, -4)
+                }
+            }
+            .offset(y: isMiddle ? -14 : 8)
+    }
+
+    /// The dashed line under the photos: it starts and ends at the outer photos and peaks at the middle one.
+    private var route: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width, middle = proxy.size.height / 2
+            let edge = 2 + outerSize / 2
+            Path { path in
+                path.move(to: CGPoint(x: edge, y: middle + 8))
+                // A curve's middle point is halfway between its ends and its control point: here 14 points up.
+                path.addQuadCurve(to: CGPoint(x: width - edge, y: middle + 8),
+                                  control: CGPoint(x: width / 2, y: middle - 36))
+            }
+            .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 4]))
+        }
+    }
+}
+
+/// "Pick for me" card: three photo cards fanned out like a deck, with the dice on the one in front.
+private struct PickDeckArt: View {
+    var body: some View {
+        ZStack {
+            card("horse_riding_detail").rotationEffect(.degrees(-13)).offset(x: -36, y: 8)
+            card("kids_waterpark").rotationEffect(.degrees(13)).offset(x: 36, y: 8)
+            card("food_festival")
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "dice.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x0A3E43))
+                        .frame(width: 26, height: 26)
+                        .background(Theme.gold, in: Circle())
+                        .overlay(Circle().strokeBorder(Color(hex: 0x15282B), lineWidth: 2))
+                        .padding(.bottom, -8).padding(.trailing, -8)
+                }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func card(_ name: String) -> some View {
+        Image(name).resizable().scaledToFill()
+            .frame(width: 56, height: 72)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white, lineWidth: 2))
+            .shadow(color: .black.opacity(0.3), radius: 5, y: 3)
+    }
+}
+
+/// The cards shrink a little while pressed, like the app's buttons.
+private struct PressableCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

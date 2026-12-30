@@ -24,10 +24,10 @@ final class FirestoreService {
 
         var errorDescription: String? {
             switch self {
-            case .notEnoughSeats: L.t("ما في مقاعد كافية", "There aren't enough seats left")
-            case .alreadyReviewed: L.t("كتبت رأيك في هالمكان من قبل", "You already reviewed this")
-            case .rewardNotAvailable: L.t("هالمكافأة مو متوفرة عندك", "You don't have this reward")
-            case .notEnoughPoints: L.t("نقاطك ما تكفي", "You don't have enough points")
+            case .notEnoughSeats: L.t("لا توجد مقاعد كافية", "There aren't enough seats left")
+            case .alreadyReviewed: L.t("سبق أن كتبت رأيك في هذا المكان", "You already reviewed this")
+            case .rewardNotAvailable: L.t("هذه المكافأة غير متوفرة لديك", "You don't have this reward")
+            case .notEnoughPoints: L.t("نقاطك لا تكفي", "You don't have enough points")
             }
         }
     }
@@ -60,6 +60,50 @@ final class FirestoreService {
     /// Updates only the given profile fields, so points and role are never overwritten.
     func updateUser(uid: String, fields: [String: Any]) async throws {
         try await db.collection("users").document(uid).updateData(fields)
+    }
+
+    /// Sprint 4: deletes the signed-in user's own data in one batch: the hobby log, the username and
+    /// the profile. Bookings, reviews and listing requests stay. firestore.rules allow it for the owner only.
+    func deleteProfile(uid: String, username: String) async throws {
+        let userRef = db.collection("users").document(uid)
+        let hobbies = try await userRef.collection("hobbies").getDocuments()
+        let batch = db.batch()
+        for entry in hobbies.documents { batch.deleteDocument(entry.reference) }
+        if !username.isEmpty { batch.deleteDocument(db.collection("usernames").document(username)) }
+        batch.deleteDocument(userRef)
+        try await batch.commit()
+    }
+
+    // MARK: Organizer verification (Sprint 4)
+
+    /// Admin: approves an organizer, or rejects them with a reason. firestore.rules check the admin,
+    /// the server time and that only these fields change.
+    func setOrganizerReview(uid: String, approved: Bool, reason: String, adminId: String) async throws {
+        var fields: [String: Any] = ["orgStatus": approved ? "approved" : "rejected",
+                                     "orgAt": FieldValue.serverTimestamp(),
+                                     "orgBy": adminId,
+                                     "orgReason": FieldValue.delete()]
+        if !approved { fields["orgReason"] = reason }
+        try await updateUser(uid: uid, fields: fields)
+    }
+
+    /// Final polish: the admin gives an account another type (explorer, provider or host).
+    /// firestore.rules hold the same limits: never the admin's own account, never an admin's
+    /// account, and never to admin. Becoming an organizer starts a fresh verification (pending);
+    /// becoming an explorer clears the old one. Keep equal to `setsRole()` in firestore.rules.
+    func setRole(uid: String, to role: UserType, adminId: String) async throws {
+        var fields: [String: Any] = ["role": role.rawValue,
+                                     "orgAt": FieldValue.serverTimestamp(),
+                                     "orgBy": adminId,
+                                     "orgReason": FieldValue.delete()]
+        fields["orgStatus"] = role.isOrganizer ? "pending" : FieldValue.delete()
+        try await updateUser(uid: uid, fields: fields)
+    }
+
+    /// Organizer: saves the activity details and sends them to the admin for review again.
+    func resubmitOrganizer(uid: String, details: [String: Any]) async throws {
+        try await updateUser(uid: uid, fields: ["details": details, "orgStatus": "pending",
+                                                "orgReason": FieldValue.delete(), "orgAt": FieldValue.serverTimestamp()])
     }
 
     /// Is this username already used by someone?
@@ -184,7 +228,45 @@ final class FirestoreService {
     /// Loads every published item.
     func fetchItems() async throws -> [Item] {
         let snap = try await db.collection("items").getDocuments()
+        // Sprint 4: a listing waiting for its organizer to pay is not shown to anyone yet,
+        // and a listing the admin hid is not shown to visitors.
+        return snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }.filter { !$0.awaitingPayment && !$0.hidden }
+    }
+
+    /// F9: one listing as it is saved, hidden ones included (`fetchItems` leaves those out).
+    func fetchItem(id: String) async throws -> Item? {
+        let snap = try await db.collection("items").document(id).getDocument()
+        guard let data = snap.data() else { return nil }
+        return Item(id: snap.documentID, data: data)
+    }
+
+    /// Sprint 4 (demo, admins): every full meetup gets `extra` free seats (its capacity becomes the people who
+    /// joined plus `extra`), so people can join it again. Hidden and unpaid listings are left out.
+    /// Returns how many meetups changed. firestore.rules let admins update items.
+    func addSeatsToFullMeetups(extra: Int) async throws -> Int {
+        let snap = try await db.collection("items").getDocuments()
+        let full = snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }
+            .filter { $0.category == .gatherings && $0.isFull && !$0.hidden && !$0.awaitingPayment }
+        guard !full.isEmpty else { return 0 }
+        let batch = db.batch()
+        for item in full {
+            batch.updateData(["capacity": item.joined + extra], forDocument: db.collection("items").document(item.id))
+        }
+        try await batch.commit()
+        return full.count
+    }
+
+    /// Admin ("Listings" tab): every live listing, hidden ones included, newest first.
+    func fetchAllItems() async throws -> [Item] {
+        let snap = try await db.collection("items").getDocuments()
         return snap.documents.compactMap { Item(id: $0.documentID, data: $0.data()) }
+            .filter { !$0.awaitingPayment }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// Admin: changes some fields of a listing, for example its name, place, price or `hidden`.
+    func updateItem(id: String, fields: [String: Any]) async throws {
+        try await db.collection("items").document(id).updateData(fields)
     }
 
     /// Uploads the demo data (admins only). Ratings are calculated from the demo reviews,
@@ -197,7 +279,13 @@ final class FirestoreService {
         for demoItem in SeedData.items {
             if oldItems.contains(demoItem.id) {
                 var changes = demoItem.data
-                for field in ["joined", "rating", "reviewCount", "createdAt"] { changes[field] = nil }
+                // capacity stays too: "Open seats in full meetups" raises it live, and a
+                // re-upload must not shrink it back under the already-joined count.
+                for field in ["joined", "rating", "reviewCount", "createdAt", "capacity"] { changes[field] = nil }
+                // A field removed from the demo data (like an old end date) is removed in Firestore too.
+                if demoItem.start == nil { changes["start"] = FieldValue.delete() }
+                if demoItem.end == nil { changes["end"] = FieldValue.delete() }
+                if demoItem.priceNoteAR == nil { changes["priceNoteAR"] = FieldValue.delete(); changes["priceNoteEN"] = FieldValue.delete() }
                 batch.updateData(changes, forDocument: db.collection("items").document(demoItem.id))
                 continue
             }
@@ -252,6 +340,26 @@ final class FirestoreService {
         }
     }
 
+    /// Sprint 4 (points history): the user's own reviews on the given places, with their dates.
+    /// The review id is the user id, so each place is one read, all at the same time.
+    /// A place without a review, or one that cannot be read, is left out.
+    /// A read that fails (for example offline) throws, so its points are never shown as "earlier points".
+    func ownReviews(uid: String, itemIds: [String]) async throws -> [(itemId: String, date: Date?)] {
+        let refs = itemIds.map { ($0, db.collection("items").document($0).collection("reviews").document(uid)) }
+        return try await withThrowingTaskGroup(of: (String, Bool, Date?).self) { group in
+            for (itemId, ref) in refs {
+                group.addTask {
+                    let snap = try await ref.getDocument()
+                    guard snap.exists else { return (itemId, false, nil) }
+                    return (itemId, true, (snap.data()?["createdAt"] as? Timestamp)?.dateValue())
+                }
+            }
+            var found: [(itemId: String, date: Date?)] = []
+            for try await (itemId, exists, date) in group where exists { found.append((itemId, date)) }
+            return found
+        }
+    }
+
     // MARK: Bookings
 
     /// Saves a booking, takes the seats, uses the reward and adds points, all in one transaction.
@@ -290,6 +398,14 @@ final class FirestoreService {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
+    /// Final polish: every booking payment, newest first, for the admin payments screen.
+    /// Needs the published rules to let admins read bookings; until then Firestore refuses it.
+    func fetchAllBookings() async throws -> [Booking] {
+        let snap = try await db.collection("bookings").getDocuments()
+        return snap.documents.compactMap { Booking(id: $0.documentID, data: $0.data()) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
     // MARK: Listing requests (shops & admin)
 
     /// Saves a new request, or replaces a rejected one after the shop fixed it.
@@ -311,18 +427,45 @@ final class FirestoreService {
     }
 
     /// Publishes the item and marks the request as approved in one step.
-    func approve(requestId: String, publishing item: Item) async throws {
+    /// Sprint 4: with a price above 0 the item is saved hidden and the request waits for the organizer to pay.
+    /// With 0 (free) it goes live straight away, as before.
+    func approve(requestId: String, publishing item: Item, fee: Double = 0) async throws {
+        var item = item
+        item.awaitingPayment = fee > 0
         let batch = db.batch()
         batch.setData(item.data, forDocument: db.collection("items").document(item.id))
-        batch.updateData(["status": ListingRequest.Status.approved.rawValue, "reason": FieldValue.delete()],
+        let status: ListingRequest.Status = fee > 0 ? .priced : .approved
+        batch.updateData(["status": status.rawValue, "fee": fee,
+                          "reason": FieldValue.delete(), "declinedFee": FieldValue.delete()],
                          forDocument: db.collection("requests").document(requestId))
         try await batch.commit()
     }
 
     /// Rejects a request and saves the reason for the shop.
+    /// Sprint 4: also removes the hidden item of an earlier price the organizer did not accept.
     func reject(requestId: String, reason: String) async throws {
-        try await db.collection("requests").document(requestId)
-            .updateData(["status": ListingRequest.Status.rejected.rawValue, "reason": reason])
+        let batch = db.batch()
+        batch.deleteDocument(db.collection("items").document("req-" + requestId))
+        batch.updateData(["status": ListingRequest.Status.rejected.rawValue, "reason": reason],
+                         forDocument: db.collection("requests").document(requestId))
+        try await batch.commit()
+    }
+
+    /// Sprint 4: the organizer pays the price (demo payment) and the listing goes live.
+    /// The method and the amount are saved with the time, for the admin's income page and audits.
+    func payAndPublish(_ request: ListingRequest, method: BookingViewModel.Payment) async throws {
+        let batch = db.batch()
+        batch.updateData(["awaitingPayment": false], forDocument: db.collection("items").document(request.itemID))
+        batch.updateData(["status": ListingRequest.Status.approved.rawValue, "paidAt": FieldValue.serverTimestamp(),
+                          "paymentMethod": method.rawValue, "paidAmount": request.fee],
+                         forDocument: db.collection("requests").document(request.id))
+        try await batch.commit()
+    }
+
+    /// Sprint 4: the price does not suit the organizer, so the request goes back to the admin.
+    func declinePrice(_ request: ListingRequest) async throws {
+        try await db.collection("requests").document(request.id)
+            .updateData(["status": ListingRequest.Status.pending.rawValue, "declinedFee": request.fee])
     }
 
     // MARK: Helper
@@ -331,6 +474,13 @@ final class FirestoreService {
     nonisolated static func isPermissionDenied(_ error: Error) -> Bool {
         let nsError = error as NSError
         return nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.permissionDenied.rawValue
+    }
+
+    /// The server can't be reached (no internet, or Firestore is down for a moment).
+    nonisolated static func isUnavailable(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        return nsError.domain == NSURLErrorDomain
+            || (nsError.domain == FirestoreErrorDomain && nsError.code == FirestoreErrorCode.unavailable.rawValue)
     }
 
     /// Runs a Firestore transaction and lets us use normal Swift `throw` inside it.

@@ -14,7 +14,10 @@ final class SessionViewModel {
     enum Phase: Equatable { case loading, signedOut, verifyEmail, onboarding, signedIn, blocked }
 
     var phase: Phase = .loading
+    /// Sprint 4: true once the splash has been on screen for 3.5 seconds, so it is never cut short.
+    var splashFinished = false
     var user: AppUser?
+
     var bookings: [Booking] = []
     var errorMessage: String?
     var isBusy = false
@@ -29,9 +32,25 @@ final class SessionViewModel {
     /// Restores the saved session when the app opens, so the user stays logged in.
     func bootstrap() async {
         guard phase == .loading else { return } // the view is rebuilt when the language changes
-        try? await Task.sleep(for: .seconds(1.2)) // keep the splash visible briefly
-        guard let uid = auth.currentUID,
-              let loaded = try? await store.fetchUser(uid: uid) else {
+        // Sprint 4: the splash stays on screen for 3.5 seconds while the saved session loads behind it.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3.5))
+            self?.splashFinished = true
+        }
+        guard let uid = auth.currentUID else {
+            phase = .signedOut
+            return
+        }
+        let loaded: AppUser?
+        do {
+            loaded = try await store.fetchUser(uid: uid)
+        } catch {
+            phase = .signedOut
+            return
+        }
+        guard let loaded else {
+            // The profile is gone. If this phone was deleting this account, the login is deleted too.
+            await finishDeletedLogin(uid: uid)
             phase = .signedOut
             return
         }
@@ -51,29 +70,66 @@ final class SessionViewModel {
 
     // MARK: Login / sign-up
 
-    /// Logs in with a username **or** an email.
+    /// Logs in with an email or a username, and a password. A username is looked up to find its email.
+    /// After 5 wrong passwords, login to that account stops for 15 minutes (LoginLimiter).
     func login(identifier: String, password: String) async {
         errorMessage = nil
         let id = identifier.trimmingCharacters(in: .whitespaces).lowercased()
         guard !id.isEmpty, !password.isEmpty else {
-            errorMessage = L.t("اكتب اسم المستخدم وكلمة المرور", "Enter your username and password")
+            errorMessage = L.t("اكتب البريد أو اسم المستخدم، وكلمة المرور", "Enter your email or username, and your password")
             return
         }
         isBusy = true
         defer { isBusy = false }
-        do {
-            var email = id
-            if !id.contains("@") {
+        var email = id
+        if !id.contains("@") {
+            let notFound = L.t("لم نجد اسم المستخدم هذا. تأكد منه، أو سجّل الدخول ببريدك الإلكتروني.",
+                               "We couldn't find this username. Check it, or log in with your email.")
+            // A username is 3-20 of a-z, 0-9, _ and . so anything else is not looked up.
+            guard id.range(of: "^[a-z0-9_.]{3,20}$", options: .regularExpression) != nil else {
+                errorMessage = notFound
+                return
+            }
+            do {
                 guard let found = try await store.email(forUsername: id) else {
-                    errorMessage = L.t("ما في حساب بهالاسم. تأكد منه أو سجّل حساب جديد",
-                                       "No account with that username. Check it or sign up")
+                    errorMessage = notFound
                     return
                 }
-                email = found
+                email = found.lowercased()
+            } catch {
+                errorMessage = AuthService.message(for: error)
+                return
             }
-            let uid = try await auth.signIn(email: email, password: password)
+        }
+        // The lock follows the account's email, whether the username or the email was typed.
+        if let until = LoginLimiter.lockedUntil(email) {
+            errorMessage = LoginLimiter.lockedMessage(until: until)
+            return
+        }
+        do {
+            let uid: String
+            do {
+                uid = try await auth.signIn(email: email, password: password)
+            } catch where AuthService.isWrongLogin(error) {
+                let left = LoginLimiter.recordFailure(email)
+                if left == 0, let until = LoginLimiter.lockedUntil(email) {
+                    errorMessage = LoginLimiter.lockedMessage(until: until)
+                } else {
+                    errorMessage = AuthService.message(for: error) + "\n" + LoginLimiter.triesLeftMessage(left)
+                }
+                return
+            }
+            LoginLimiter.clear(email)
             guard let loaded = try await store.fetchUser(uid: uid) else {
-                errorMessage = L.t("ما لقينا بيانات الحساب", "Account data not found")
+                // Sprint 4: an account deleted part way on this phone is finished now; otherwise ask for help.
+                if await finishDeletedLogin(uid: uid) {
+                    errorMessage = L.t("تم حذف هذا الحساب. يمكنك إنشاء حساب من جديد بالبريد الإلكتروني نفسه.",
+                                       "This account was deleted. You can sign up again with the same email.")
+                } else {
+                    try? auth.signOut()
+                    errorMessage = L.t("لم نجد بيانات الحساب. تواصل معنا عبر \(SupportContact.email)",
+                                       "Account data not found. Contact us at \(SupportContact.email)")
+                }
                 return
             }
             user = loaded
@@ -90,29 +146,26 @@ final class SessionViewModel {
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
-        let username = form.username.trimmingCharacters(in: .whitespaces).lowercased()
         let email = form.email.trimmingCharacters(in: .whitespaces).lowercased()
         do {
-            if try await store.isUsernameTaken(username) {
-                errorMessage = L.t("اسم المستخدم مأخوذ، جرّب غيره", "Username is taken, try another")
-                return false
-            }
             let uid = try await auth.signUp(email: email, password: form.password)
             var newUser = AppUser(id: uid,
                                   firstName: form.firstName.trimmingCharacters(in: .whitespaces),
                                   lastName: form.lastName.trimmingCharacters(in: .whitespaces),
-                                  username: username,
-                                  email: email,
-                                  phone: form.phone.filter(\.isNumber))
+                                  username: "",
+                                  email: email)
             newUser.type = form.type
             do {
+                newUser.username = try await freeUsername(prefix: "member", from: uid)
                 try await store.createUser(newUser)
             } catch {
                 await auth.deleteCurrentUser() // don't leave an account without a profile
                 throw error
             }
-            try? await auth.sendEmailVerification()
+            // F1: the verification screen waits a minute after this email before offering to resend it.
+            if (try? await auth.sendEmailVerification()) != nil { VerifyEmailViewModel.rememberSent(uid: uid) }
             user = newUser
+            await saveFirstDetails(form.details)
             phase = .verifyEmail
             watchAccount()
             return true
@@ -127,7 +180,8 @@ final class SessionViewModel {
     /// Signs in with an Apple ID. The first time, it also creates the Diratna profile.
     /// - Parameter type: the account type to use when the profile is new
     ///   (chosen on the sign-up screen; Explorer when the button is on the login screen).
-    func signInWithApple(_ outcome: Swift.Result<ASAuthorization, Error>, as type: UserType = .explorer) async {
+    func signInWithApple(_ outcome: Swift.Result<ASAuthorization, Error>, as type: UserType = .explorer,
+                         details: AccountDetails? = nil) async {
         errorMessage = nil
         let authorization: ASAuthorization
         switch outcome {
@@ -139,7 +193,7 @@ final class SessionViewModel {
                 return // closing Apple's sheet is not a mistake, so show nothing
             case .unknown:
                 // iOS reports "unknown" (code 1000) when no Apple ID is signed in on the device.
-                errorMessage = L.t("تأكد إنك مسجّل دخول بحساب Apple في إعدادات الجهاز، وبعدين حاول مرة ثانية",
+                errorMessage = L.t("تأكد من تسجيل الدخول بحساب Apple في إعدادات الجهاز، ثم حاول مرة أخرى",
                                    "Make sure an Apple ID is signed in on this device, then try again")
             default:
                 errorMessage = error.localizedDescription
@@ -153,7 +207,7 @@ final class SessionViewModel {
             let result = try await AppleSignInService.shared.signIn(with: authorization)
             try await finishSocialSignIn(provider: "Apple", usernamePrefix: "apple",
                                          uid: result.uid, email: result.email,
-                                         firstName: result.firstName, lastName: result.lastName, as: type)
+                                         firstName: result.firstName, lastName: result.lastName, as: type, details: details)
         } catch {
             errorMessage = AuthService.message(for: error)
         }
@@ -161,7 +215,7 @@ final class SessionViewModel {
 
     /// Signs in with a Google account. The first time, it also creates the Diratna profile.
     /// - Parameter type: the account type to use when the profile is new (see `signInWithApple`).
-    func signInWithGoogle(as type: UserType = .explorer) async {
+    func signInWithGoogle(as type: UserType = .explorer, details: AccountDetails? = nil) async {
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
@@ -169,7 +223,7 @@ final class SessionViewModel {
             let result = try await GoogleSignInService.shared.signIn()
             try await finishSocialSignIn(provider: "Google", usernamePrefix: "google",
                                          uid: result.uid, email: result.email,
-                                         firstName: result.firstName, lastName: result.lastName, as: type)
+                                         firstName: result.firstName, lastName: result.lastName, as: type, details: details)
         } catch let error where GoogleSignInService.isCancellation(error) {
             return // closing Google's sheet is not a mistake, so show nothing
         } catch {
@@ -181,7 +235,8 @@ final class SessionViewModel {
     /// a returning user continues as usual, a new user gets a Diratna profile.
     private func finishSocialSignIn(provider: String, usernamePrefix: String,
                                     uid: String, email: String,
-                                    firstName: String, lastName: String, as type: UserType) async throws {
+                                    firstName: String, lastName: String, as type: UserType,
+                                    details: AccountDetails?) async throws {
         // Returning user: load the profile and continue as usual.
         if let existing = try await store.fetchUser(uid: uid) {
             user = existing
@@ -199,8 +254,7 @@ final class SessionViewModel {
                               firstName: firstName.isEmpty ? L.t("مستكشف", "Explorer") : firstName,
                               lastName: lastName,
                               username: username,
-                              email: email,
-                              phone: "")
+                              email: email)
         newUser.type = type == .admin ? .explorer : type // nobody becomes admin from sign-up
         do {
             try await store.createUser(newUser)
@@ -209,11 +263,27 @@ final class SessionViewModel {
             throw error
         }
         user = newUser
+        if let details { await saveFirstDetails(details) }
         phase = .onboarding // Apple and Google already verified the email, so go straight to interests
         watchAccount()
     }
 
-    /// Makes a username like `apple_3f9k2x1a` or `google_7hd2k9qa` that follows the username rules
+    /// Saves the sign-up answers of a new account. The account already exists, so a failure
+    /// does not undo it: the next screens say it, and "Edit profile" can save them again.
+    private func saveFirstDetails(_ details: AccountDetails) async {
+        guard let current = user else { return }
+        let clean = details.cleaned(for: current.type)
+        guard clean != AccountDetails() else { return }
+        do {
+            try await store.updateUser(uid: current.id, fields: ["details": clean.data])
+            user?.details = clean
+        } catch {
+            errorMessage = L.t("حسابك جاهز، لكن لم تُحفظ بعض بياناتك. يمكنك إضافتها من تعديل الملف الشخصي.",
+                               "Your account is ready, but some details were not saved. You can add them in Edit profile.")
+        }
+    }
+
+    /// Makes the hidden, unique id each account needs in the database, like `member_3f9k2x1a`. It follows the username rules
     /// (lowercase letters, digits, `_` and `.`, 3–20 characters) and is not taken yet.
     private func freeUsername(prefix: String, from uid: String) async throws -> String {
         let base = prefix + "_" + uid.lowercased().filter { $0.isLetter || $0.isNumber }.prefix(8)
@@ -227,20 +297,15 @@ final class SessionViewModel {
     }
 
     /// Checks with Firebase whether the user opened the link in the email.
-    func checkEmailVerified() async -> Bool {
-        let verified = await auth.reloadVerified()
+    func checkEmailVerified() async throws -> Bool {
+        let verified = try await auth.reloadVerified()
         if verified, phase != .blocked { phase = .onboarding } // F10: a ban that arrived meanwhile stays
         return verified
     }
 
-    /// Sends the verification email again and returns a message for the user.
-    func resendVerification() async -> String {
-        do {
-            try await auth.sendEmailVerification()
-            return L.t("أرسلنا الرابط مرة ثانية", "We sent the link again")
-        } catch {
-            return AuthService.message(for: error)
-        }
+    /// Sends the verification email again. The screen shows the message (VerifyEmailViewModel).
+    func resendVerification() async throws {
+        try await auth.sendEmailVerification()
     }
 
     /// Lets the demo continue without opening the email.
@@ -260,13 +325,13 @@ final class SessionViewModel {
         }
     }
 
-    /// Sends a password reset link and returns a message for the user.
-    func resetPassword(email: String) async -> String {
+    /// Sends a password reset link. Returns whether it was sent and a message for the user.
+    func resetPassword(email: String) async -> (sent: Bool, message: String) {
         do {
-            try await auth.sendPasswordReset(to: email.trimmingCharacters(in: .whitespaces))
-            return L.t("أرسلنا لك رابط تغيير كلمة المرور على إيميلك", "We sent a password reset link to your email")
+            try await auth.sendPasswordReset(to: email.trimmingCharacters(in: .whitespaces).lowercased())
+            return (true, L.t("أرسلنا رابط تغيير كلمة المرور إلى بريدك الإلكتروني", "We sent a password reset link to your email"))
         } catch {
-            return AuthService.message(for: error)
+            return (false, AuthService.message(for: error))
         }
     }
 
@@ -274,14 +339,77 @@ final class SessionViewModel {
     func logout() {
         do {
             try auth.signOut()
-            watcher?.cancel()
-            watcher = nil
-            user = nil
-            bookings = []
-            phase = .signedOut
+            clearSession()
         } catch {
             errorMessage = AuthService.message(for: error)
         }
+    }
+
+    /// Forgets everything about the signed-in account on this phone.
+    private func clearSession() {
+        watcher?.cancel()
+        watcher = nil
+        user = nil
+        bookings = []
+        phase = .signedOut
+    }
+
+    // MARK: Delete account (Sprint 4)
+
+    /// Deletes this account: the hobby log, the username and the profile in Firestore, then the Firebase login.
+    /// Bookings and reviews stay, so seat counts and ratings don't change. An admin account can't be deleted here.
+    /// Returns false and sets `errorMessage` when something stops it.
+    func deleteAccount(password: String) async -> Bool {
+        guard let current = user, !current.isAdmin else { return false }
+        errorMessage = nil
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            // Check the password first, so a wrong one deletes nothing.
+            if auth.usesPassword {
+                try await auth.reauthenticate(password: password)
+            } else if !auth.signedInRecently {
+                errorMessage = L.t("لأمان حسابك، سجّل الخروج والدخول مرة أخرى، ثم احذف الحساب.",
+                                   "For your safety, log out and in again, then delete the account.")
+                return false
+            }
+            watcher?.cancel()
+            watcher = nil
+            // Remembered until the Firebase login is deleted too, so a delete that is cut short
+            // (the app closes, or Firebase refuses) is finished at the next start or login on this phone.
+            UserDefaults.standard.set(current.id, forKey: Self.pendingDeleteKey)
+            try await store.deleteProfile(uid: current.id, username: current.username)
+        } catch {
+            UserDefaults.standard.removeObject(forKey: Self.pendingDeleteKey) // nothing was deleted
+            errorMessage = FirestoreService.isPermissionDenied(error)
+                ? L.t("رفضت قاعدة البيانات الحذف. يجب نشر قواعد firestore.rules الجديدة أولاً.",
+                      "The database refused to delete it. The new firestore.rules must be published first.")
+                : AuthService.message(for: error)
+            if watcher == nil { watchAccount() }
+            return false
+        }
+        // The profile is gone. Now the login; if Firebase refuses, the next start or login on this phone finishes it.
+        if (try? await auth.deleteAccount()) != nil {
+            UserDefaults.standard.removeObject(forKey: Self.pendingDeleteKey)
+        }
+        try? auth.signOut()
+        clearSession()
+        return true
+    }
+
+    /// Remembers the account this phone is deleting, until its Firebase login is deleted too.
+    private static let pendingDeleteKey = "pendingLoginDelete"
+
+    /// A login whose profile this phone deleted, but whose own delete was cut short. Deletes the login
+    /// and signs out. Returns true when the login was deleted; false when this phone wasn't deleting
+    /// this account, or Firebase refused again.
+    @discardableResult
+    private func finishDeletedLogin(uid: String) async -> Bool {
+        guard UserDefaults.standard.string(forKey: Self.pendingDeleteKey) == uid else { return false }
+        let deleted = (try? await auth.deleteAccount()) != nil
+        if deleted { UserDefaults.standard.removeObject(forKey: Self.pendingDeleteKey) }
+        try? auth.signOut()
+        return deleted
     }
 
     // MARK: Profile
@@ -296,7 +424,7 @@ final class SessionViewModel {
 
     /// Shown when a restricted account reaches a step that is switched off for it.
     static var restrictedMessage: String {
-        L.t("حسابك مقيّد، فهالخطوة موقوفة", "Your account is restricted, so this step is switched off")
+        L.t("حسابك مقيّد، لذا هذه الخطوة معطّلة", "Your account is restricted, so this step is switched off")
     }
 
     /// Follows the signed-in profile live, so a restriction or a ban by an admin
@@ -318,19 +446,48 @@ final class SessionViewModel {
         }
     }
 
-    /// Saves the edited name and phone. Returns false if it failed.
-    func updateProfile(firstName: String, lastName: String, phone: String) async -> Bool {
+    /// Saves the edited name and account details. Returns false if something was not saved.
+    func updateProfile(firstName: String, lastName: String, details: AccountDetails) async -> Bool {
         guard let uid = user?.id else { return false }
         errorMessage = nil
         do {
-            try await store.updateUser(uid: uid, fields: ["firstName": firstName, "lastName": lastName, "phone": phone])
+            try await store.updateUser(uid: uid, fields: ["firstName": firstName, "lastName": lastName])
             user?.firstName = firstName
             user?.lastName = lastName
-            user?.phone = phone
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+        // Saved on its own, so the name is kept even if the database refuses the details.
+        guard let current = user else { return false }
+        let clean = details.cleaned(for: current.type)
+        // A rejected organizer can send their details for review again, even without changing them.
+        let resend = current.type.isOrganizer && current.organizerReview.status == .rejected
+        guard clean != current.details || resend else { return true }
+        do {
+            if current.type.isOrganizer, needsNewReview(old: current.details, new: clean, review: current.organizerReview) {
+                // Changed activity details (or a rejected organizer fixing them) go back to the admin.
+                try await store.resubmitOrganizer(uid: uid, details: clean.data)
+                user?.organizerReview = OrganizerReview()
+            } else {
+                try await store.updateUser(uid: uid, fields: ["details": clean.data])
+            }
+            user?.details = clean
             return true
         } catch {
             errorMessage = error.localizedDescription
             return false
+        }
+    }
+
+    /// A rejected organizer always sends their fixed details again. An approved one goes back to review
+    /// when the activity type, the name, the CR or the note changes (not the mobile, area or Instagram).
+    private func needsNewReview(old: AccountDetails, new: AccountDetails, review: OrganizerReview) -> Bool {
+        switch review.status {
+        case .rejected: return true
+        case .pending: return false
+        case .approved:
+            return old.focus != new.focus || old.name != new.name || old.registration != new.registration || old.bio != new.bio
         }
     }
 
@@ -346,7 +503,7 @@ final class SessionViewModel {
             user?.photoURL = url
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.photoProblem(error)
             return false
         }
     }
@@ -360,9 +517,23 @@ final class SessionViewModel {
             user?.photoURL = nil
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = Self.photoProblem(error)
             return false
         }
+    }
+
+    /// F6: a clear message for a photo that couldn't be uploaded, saved or removed (never a raw system error).
+    private static func photoProblem(_ error: Error) -> String {
+        if (error as NSError).domain == NSURLErrorDomain {
+            return L.t("تعذّر الاتصال. تحقّق من الإنترنت ثم حاول مرة أخرى.",
+                       "Couldn't connect. Check your internet and try again.")
+        }
+        if FirestoreService.isPermissionDenied(error) {
+            return L.t("رفضت قاعدة البيانات حفظ الصورة. حاول مرة أخرى لاحقاً.",
+                       "The database refused to save the photo. Please try again later.")
+        }
+        if let upload = error as? CloudinaryService.UploadError { return upload.errorDescription ?? "" }
+        return L.t("تعذّر حفظ الصورة. حاول مرة أخرى.", "The photo couldn't be saved. Please try again.")
     }
 
     // MARK: Rewards
@@ -422,17 +593,20 @@ final class SessionViewModel {
     }
 
     /// Creates a booking, uses the chosen reward as a discount and earns 50 points.
-    func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?) async -> Booking? {
+    func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?, parking: Double = 0) async -> Booking? {
         guard let uid = user?.id else { return nil }
         guard user?.canAct == true else { errorMessage = Self.restrictedMessage; return nil }
         errorMessage = nil
         let subtotal = item.price * Double(people)
         let discount = reward?.discount(on: subtotal) ?? 0
         var booking = Booking(id: UUID().uuidString, userId: uid, itemId: item.id, itemTitle: item.title,
-                              date: date, time: time, people: people, total: subtotal - discount)
+                              date: date, time: time, people: people, total: subtotal - discount + parking)
         booking.discount = discount
+        booking.parking = parking
         booking.payment = payment
         booking.rewardId = reward?.id
+        booking.referenceCode = Booking.makeReference(id: booking.id)
+        booking.userName = "\(user?.firstName ?? "") \(user?.lastName ?? "")".trimmingCharacters(in: .whitespaces)
         do {
             try await store.book(booking)
             bookings.insert(booking, at: 0)
@@ -453,7 +627,7 @@ enum SocialSignInError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noEmail(let provider):
-            L.t("\(provider) ما أعطانا بريدك، جرّب التسجيل بالبريد الإلكتروني",
+            L.t("لم يشارك \(provider) بريدك الإلكتروني، يُرجى إنشاء حساب بالبريد الإلكتروني بدلاً من ذلك",
                 "\(provider) did not share an email, please sign up with email instead")
         }
     }

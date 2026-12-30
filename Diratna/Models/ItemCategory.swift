@@ -21,10 +21,10 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .events: L.t("مهرجانات وحفلات ومعارض", "Festivals, concerts and exhibitions")
-        case .activities: L.t("كورة، تنس، خيل، بحر وصحراء", "Football, tennis, horses, sea and desert")
+        case .activities: L.t("كرة القدم، تنس، خيل، بحر وصحراء", "Football, tennis, horses, sea and desert")
         case .courses: L.t("طبخ، مهارات البيت، إسعافات", "Cooking, home skills, first aid")
-        case .openings: L.t("محلات، مطاعم وكافيهات", "Shops, restaurants and cafés")
-        case .gatherings: L.t("يمعات دورية، الرسوم حق الباص بس", "Regular meetups, fee covers the bus only")
+        case .openings: L.t("محلات، مطاعم ومقاهٍ", "Shops, restaurants and cafés")
+        case .gatherings: L.t("تجمعات دورية، والرسوم للحافلة فقط", "Regular meetups, fee covers the bus only")
         }
     }
 
@@ -71,11 +71,11 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     /// Cover photo of the category card.
     var photo: String {
         switch self {
-        case .events: "wonder_festival"
-        case .activities: "bahrain_fort_hero"
-        case .courses: "cake_decorating"
+        case .events: "food_festival"
+        case .activities: "horse_riding_detail"
+        case .courses: "kids_pottery"
         case .openings: "fereej_cafe"
-        case .gatherings: "beach_group_meetup"
+        case .gatherings: "elders_meetup"
         }
     }
 
@@ -88,13 +88,24 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var unit: String {
+    /// "39 activities" or «39 نشاطاً»: the number with the word in the form that number needs.
+    func countText(_ count: Int) -> String {
         switch self {
-        case .events: L.t("فعالية", "events")
-        case .activities: L.t("نشاط", "activities")
-        case .courses: L.t("دورة", "courses")
-        case .openings: L.t("محل", "places")
-        case .gatherings: L.t("تجمع", "meetups")
+        case .events:
+            L.t(L.arabicCount(count, one: "فعالية واحدة", two: "فعاليتان", few: "فعاليات", many: "فعالية"),
+                L.plural(count, "event", "events"))
+        case .activities:
+            L.t(L.arabicCount(count, one: "نشاط واحد", two: "نشاطان", few: "أنشطة", many: "نشاطاً", hundreds: "نشاط"),
+                L.plural(count, "activity", "activities"))
+        case .courses:
+            L.t(L.arabicCount(count, one: "دورة واحدة", two: "دورتان", few: "دورات", many: "دورة"),
+                L.plural(count, "course", "courses"))
+        case .openings:
+            L.t(L.arabicCount(count, one: "محل واحد", two: "محلان", few: "محلات", many: "محلاً", hundreds: "محل"),
+                L.plural(count, "place", "places"))
+        case .gatherings:
+            L.t(L.arabicCount(count, one: "تجمع واحد", two: "تجمعان", few: "تجمعات", many: "تجمعاً", hundreds: "تجمع"),
+                L.plural(count, "meetup", "meetups"))
         }
     }
 
@@ -102,14 +113,15 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
     var subTypes: [SubType] {
         switch self {
         case .activities:
-            [.init(id: "football", ar: "كورة", en: "Football", icon: "soccerball"),
+            [.init(id: "football", ar: "كرة القدم", en: "Football", icon: "soccerball"),
              .init(id: "tennis", ar: "تنس", en: "Tennis", icon: "tennisball"),
              .init(id: "horse", ar: "ركوب الخيل", en: "Horse riding", icon: "figure.equestrian.sports"),
-             .init(id: "bike", ar: "سياكل", en: "Cycling", icon: "bicycle"),
-             .init(id: "adventure", ar: "مغامرات وطلعات", en: "Adventures", icon: "tent"),
+             .init(id: "bike", ar: "ركوب الدراجات", en: "Cycling", icon: "bicycle"),
+             .init(id: "adventure", ar: "مغامرات ورحلات", en: "Adventures", icon: "tent"),
              .init(id: "heritage", ar: "تراث", en: "Heritage", icon: "building.columns")]
         case .courses:
-            [.init(id: "cooking", ar: "طبخ وحلويات", en: "Cooking & sweets", icon: "frying.pan"),
+            [.init(id: "sea", ar: "بحر وغوص", en: "Sea & Diving", icon: "water.waves"),
+             .init(id: "cooking", ar: "طبخ وحلويات", en: "Cooking & sweets", icon: "frying.pan"),
              .init(id: "home", ar: "مهارات البيت", en: "Home skills", icon: "wrench.and.screwdriver"),
              .init(id: "safety", ar: "إسعافات وسلامة", en: "First aid & safety", icon: "cross.case")]
         default: []
@@ -132,7 +144,7 @@ enum Audience: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: L.t("للكل", "Everyone")
+        case .all: L.t("للجميع", "Everyone")
         case .kids: L.t("للأطفال", "Kids")
         case .adults: L.t("للكبار", "Adults")
         }

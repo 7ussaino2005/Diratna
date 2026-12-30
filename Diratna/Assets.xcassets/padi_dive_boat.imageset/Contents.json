@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "padi_dive_boat.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

@@ -3,6 +3,8 @@
 import SwiftUI
 
 /// Item picture: the Cloudinary photo, a photo from the app, or a drawing with the item's symbol.
+/// Every screen (Home, Search, Details, Bookings, Saved) uses this view, so an item always shows the
+/// same picture everywhere. A photo added to the app as "item_<id>" is picked up by itself.
 /// The photo is an overlay, so a wide photo is cropped and never stretches the card.
 struct ItemThumb: View {
     let item: Item
@@ -25,16 +27,50 @@ struct ItemThumb: View {
             .accessibilityHidden(true)
     }
 
-    /// The real photo, when the item has one.
+    /// The organizer's photo from the internet, or the photo from the app.
     @ViewBuilder
     private var photo: some View {
         if let urlString = item.imageURL, let url = URL(string: urlString) {
             AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() }
+                switch phase {
+                case .success(let image): image.resizable().scaledToFill()
+                case .failure: appPhoto // the photo did not load: the app's picture instead of an empty box
+                default: ProgressView().tint(item.category.tint)
+                }
             }
-        } else if let name = item.photoName {
+        } else {
+            appPhoto
+        }
+    }
+
+    /// The item's picture inside the app; with none, the drawing underneath shows.
+    @ViewBuilder
+    private var appPhoto: some View {
+        if let name = Self.appPhotoName(for: item) {
             Image(name).resizable().scaledToFill()
         }
+    }
+
+    /// The item's picture inside the app: its own photo, a photo added for it as "item_<id>" (which
+    /// replaces a drawing such as "illustration_kayak"), then its drawing. Nil when there is none.
+    static func appPhotoName(for item: Item) -> String? {
+        if let name = item.photoName, !name.hasPrefix("illustration_"), AppAsset.exists(name) { return name }
+        let own = "item_" + item.id
+        if AppAsset.exists(own) { return own }
+        if let name = item.photoName, AppAsset.exists(name) { return name }
+        return nil
+    }
+}
+
+/// Remembers which photos are in the app's asset catalog, so each name is looked up only once.
+enum AppAsset {
+    private static var known: [String: Bool] = [:]
+
+    static func exists(_ name: String) -> Bool {
+        if let answer = known[name] { return answer }
+        let answer = UIImage(named: name) != nil
+        known[name] = answer
+        return answer
     }
 }
 
@@ -231,11 +267,18 @@ struct SectionHeader<Destination: View>: View {
             Text(title).font(.app(18, .bold)).foregroundStyle(Theme.ink)
             Spacer()
             NavigationLink(destination: destination) {
-                Text(L.t("عرض الكل", "See all"))
-                    .font(.app(13))
-                    .underline()
-                    .frame(minHeight: 44)
-                    .foregroundStyle(Theme.muted)
+                HStack(spacing: 4) {
+                    Text(L.t("عرض الكل", "See all"))
+                        .font(.app(13, .semibold))
+                    Image(systemName: "chevron.forward")
+                        .font(.app(11, .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.tealText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background(Theme.tealLight, in: Capsule())
+                .frame(minHeight: 44)
             }
         }
         .padding(.horizontal)
@@ -311,34 +354,47 @@ struct Chip: View {
     }
 }
 
-/// Coloured page header used for category screens.
+/// Page header of a category screen: the category's cover photo fading into its colour, with how many listings
+/// it has, its name and what it covers. Final polish: a real photo in place of the flat colour and the large symbol.
 struct CategoryHeader: View {
     let category: ItemCategory
     let count: Int
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: category.icon)
-                .font(.system(size: 24))
-                .foregroundStyle(category.tint)
-                .frame(width: 52, height: 52)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(category.title).font(.app(24, .bold))
-                Text(L.line("\(count) \(category.unit)", category.subtitle)).font(.app(12)).opacity(0.85)
-            }
-            Spacer()
+        VStack(alignment: .leading, spacing: 6) {
+            Label(category.countText(count), systemImage: category.icon)
+                .font(.app(12, .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.black.opacity(0.32), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
+            Text(category.title)
+                .font(.app(28, .bold))
+            Text(category.subtitle)
+                .font(.app(13, .medium))
+                .opacity(0.92)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .bottomLeading)
         .padding(18)
-        .background(alignment: .bottomTrailing) {
-            Image(systemName: category.icon)
-                .font(.system(size: 130, weight: .ultraLight))
-                .foregroundStyle(category.tint.opacity(0.15))
-                .offset(x: 20, y: 30)
+        .background {
+            // The photo is cropped to the header and fades into the category colour, so the white text is easy to read.
+            Color.clear
+                .overlay { Image(category.photo).resizable().scaledToFill() }
+                .overlay {
+                    LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0),
+                                           .init(color: .black.opacity(0.3), location: 0.45),
+                                           .init(color: category.color.opacity(0.96), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .clipped()
+                .allowsHitTesting(false)
         }
-        .background(category.color)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: category.color.opacity(0.28), radius: 14, y: 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.line(category.title, category.countText(count), category.subtitle, separator: L.t("، ", ", ")))
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

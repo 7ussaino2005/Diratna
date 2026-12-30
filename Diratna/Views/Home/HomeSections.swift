@@ -10,7 +10,9 @@ struct HostShortcutCard: View {
 
     var body: some View {
         if let type = session.user?.type, type == .provider || type == .host {
-            NavigationLink { SubmitRequestView(type: type) } label: {
+            // Final polish: through the gate, so an unverified organizer reads why
+            // instead of a form that can never send.
+            NavigationLink { AddListingTab() } label: {
                 HStack(spacing: 14) {
                     Image(systemName: type.icon)
                         .font(.title3)
@@ -18,7 +20,7 @@ struct HostShortcutCard: View {
                         .frame(width: 48, height: 48)
                         .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 14))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(type == .host ? L.t("نظّم تجمع جديد", "Organize a new meetup")
+                        Text(type == .host ? L.t("نظّم تجمّعاً جديداً", "Organize a new meetup")
                                            : L.t("أضف نشاطك في ديرتنا", "Add your activity to Diratna"))
                             .font(.app(15, .semibold)).foregroundStyle(Theme.ink)
                         Text(L.t("نراجع الطلب ونبلغك بالنتيجة", "We review it and let you know"))
@@ -96,7 +98,7 @@ struct AudienceFilter: View {
         }
         .sensoryFeedback(.selection, trigger: selected)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(L.t("لمن الطلعة", "Who is it for"))
+        .accessibilityLabel(L.t("لمن النزهة", "Who is it for"))
     }
 
     private func chip(_ title: String, icon: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -120,8 +122,8 @@ struct AudienceFilter: View {
 struct AudienceEmpty: View {
     var body: some View {
         EmptyStateView(icon: "line.3.horizontal.decrease.circle",
-                       title: L.t("ما في شي بهالاختيار الحين", "Nothing matches right now"),
-                       message: L.t("جرّب تغيّر الفلتر", "Try a different filter"))
+                       title: L.t("لا يوجد ما يطابق اختيارك حالياً", "Nothing matches right now"),
+                       message: L.t("جرّب تغيير خيارات التصفية", "Try a different filter"))
             .padding(.horizontal)
     }
 }
@@ -163,8 +165,8 @@ struct RecommendedRow: View {
                     Label(showTopRated ? L.t("الأعلى تقييماً", "Top rated") : L.t("مقترحة لك", "Recommended for you"),
                           systemImage: showTopRated ? "star.square" : "heart.text.square")
                         .font(.app(18, .bold)).foregroundStyle(Theme.ink)
-                    Text(showTopRated ? L.t("اللي عجب الناس أكثر", "What people liked most")
-                                      : L.t("من الأشياء اللي تحبها", "Based on what you enjoy"))
+                    Text(showTopRated ? L.t("ما أعجب الناس أكثر", "What people liked most")
+                                      : L.t("من الأشياء التي تحبها", "Based on what you enjoy"))
                         .font(.app(12)).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal)
@@ -192,7 +194,7 @@ struct SeniorsCorner: View {
                         .background(Theme.gold.opacity(0.25), in: RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L.t("ركن كبار السن", "Seniors' Corner")).font(.app(18, .bold)).foregroundStyle(Theme.ink)
-                        Text(L.t("طلعات هادئة وسهلة لأهلنا الكبار", "Calm, easy outings for our elders"))
+                        Text(L.t("نزهات هادئة وسهلة لكبارنا", "Calm, easy outings for our elders"))
                             .font(.app(12)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 8)
@@ -233,8 +235,8 @@ struct EasyReadToggle: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L.t("خط أكبر", "Bigger text"))
-        .accessibilityValue(easyRead ? L.t("مفعّل", "On") : L.t("مطفّأ", "Off"))
-        .accessibilityHint(L.t("يكبّر الخط في كل التطبيق", "Makes text bigger across the app"))
+        .accessibilityValue(easyRead ? L.t("مفعّل", "On") : L.t("غير مفعّل", "Off"))
+        .accessibilityHint(L.t("يكبّر الخط في التطبيق كله", "Makes text bigger across the app"))
     }
 }
 

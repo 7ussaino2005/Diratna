@@ -64,12 +64,12 @@ final class MeetupWeekViewModel {
             let date = try await MeetupReminderService.add(for: meetup)
             reminderIDs.insert(meetup.id)
             let time = MeetupReminderService.clockText(date)
-            message = L.t("بنذكرك \(Fmt.fullDay(date)) الساعة \(time)", "We'll remind you on \(Fmt.fullDay(date)) at \(time)")
+            message = L.t("سنذكّرك يوم \(Fmt.fullDay(date)) الساعة \(time)", "We'll remind you on \(Fmt.fullDay(date)) at \(time)")
         } catch MeetupReminderService.ReminderError.tooLate {
-            message = L.t("التجمع قريب وايد، ما يمدي نذكرك", "This meetup is too soon for a reminder")
+            message = L.t("موعد التجمع قريب جداً، ولا يتسع الوقت لتذكيرك", "This meetup is too soon for a reminder")
         } catch MeetupReminderService.ReminderError.notAllowed {
             needsSettings = true
-            message = L.t("الإشعارات مقفلة. شغّلها من الإعدادات.", "Notifications are off. Turn them on in Settings.")
+            message = L.t("الإشعارات معطّلة. فعّلها من الإعدادات.", "Notifications are off. Turn them on in Settings.")
         } catch {
             message = error.localizedDescription
         }

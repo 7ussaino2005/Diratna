@@ -17,6 +17,7 @@ struct ProviderDashboardView: View {
             .compactMap { request in catalog.item(id: request.itemID).map { (request, $0) } }
     }
     private var pending: [ListingRequest] { viewModel.requests.filter { $0.status == .pending } }
+    private var priced: [ListingRequest] { viewModel.requests.filter { $0.status == .priced } }
     private var rejected: [ListingRequest] { viewModel.requests.filter { $0.status == .rejected } }
 
     private var seatsBooked: Int { live.reduce(0) { $0 + $1.item.joined } }
@@ -45,14 +46,27 @@ struct ProviderDashboardView: View {
                     }
                 }
 
+                // Sprint 4: accepted by the admin, waiting for the organizer to pay.
+                if !priced.isEmpty {
+                    section(L.t("تنتظر دفعك", "Waiting for your payment"), icon: "creditcard.fill") {
+                        ForEach(priced) { request in
+                            VStack(alignment: .leading, spacing: 10) {
+                                RequestRow(request: request)
+                                PriceOfferActions(request: request, viewModel: viewModel)
+                            }
+                            .cardStyle()
+                        }
+                    }
+                }
+
                 if !rejected.isEmpty {
-                    section(L.t("تحتاج تعديل", "Needs fixing"), icon: "exclamationmark.triangle.fill") {
+                    section(L.t("تحتاج إلى تعديل", "Needs fixing"), icon: "exclamationmark.triangle.fill") {
                         ForEach(rejected) { request in
                             VStack(alignment: .leading, spacing: 10) {
                                 RequestRow(request: request)
                                 if let type = session.user?.type, type.requestKinds.contains(request.kind) {
                                     NavigationLink { SubmitRequestView(type: type, editing: request) } label: {
-                                        Label(L.t("عدّل وأرسل مرة ثانية", "Fix and resubmit"), systemImage: "pencil")
+                                        Label(L.t("عدّل وأرسل مرة أخرى", "Fix and resubmit"), systemImage: "pencil")
                                             .font(.app(14, .semibold))
                                             .frame(maxWidth: .infinity, minHeight: 44)
                                             .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 12))
@@ -74,16 +88,16 @@ struct ProviderDashboardView: View {
 
                 if viewModel.requests.isEmpty && !viewModel.isLoading {
                     EmptyStateView(icon: viewModel.errorMessage == nil ? "tray" : "wifi.exclamationmark",
-                                   title: viewModel.errorMessage == nil ? L.t("ما عندك نشاطات للحين", "No listings yet")
-                                                                        : L.t("ما قدرنا نحمّل نشاطاتك", "Couldn't load your listings"),
-                                   message: viewModel.errorMessage ?? L.t("أضف أول نشاط لك وفريق ديرتنا يراجعه",
+                                   title: viewModel.errorMessage == nil ? L.t("ليس لديك إعلانات بعد", "No listings yet")
+                                                                        : L.t("تعذّر تحميل إعلاناتك", "Couldn't load your listings"),
+                                   message: viewModel.errorMessage ?? L.t("أضف إعلانك الأول، وسيراجعه فريق ديرتنا",
                                                                           "Add your first listing and the Diratna team will review it"))
                 }
             }
             .padding(.bottom, 28)
         }
         .background(Theme.bg)
-        .navigationTitle(L.t("نشاطاتي", "My listings"))
+        .navigationTitle(L.t("إعلاناتي", "My listings"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { Task { await reload() } } // also runs when coming back from the form
         .refreshable {
@@ -104,15 +118,15 @@ struct ProviderDashboardView: View {
                     .frame(width: 46, height: 46)
                     .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("أهلاً \(session.user?.firstName ?? "")", "Hello, \(session.user?.firstName ?? "")"))
+                    Text(L.t("مرحباً \(session.user?.firstName ?? "")", "Hello, \(session.user?.firstName ?? "")"))
                         .font(.app(20, .bold))
-                    Text(L.t("هذي نشاطاتك في ديرتنا", "Here's how your listings are doing"))
+                    Text(L.t("هذه إعلاناتك في ديرتنا", "Here's how your listings are doing"))
                         .font(.app(13)).opacity(0.85)
                 }
             }
             if let type = session.user?.type {
                 NavigationLink { SubmitRequestView(type: type) } label: {
-                    Label(type == .host ? L.t("أضف تجمع جديد", "Add a new meetup") : L.t("أضف نشاط جديد", "Add a new listing"),
+                    Label(type == .host ? L.t("أضف تجمّعاً جديداً", "Add a new meetup") : L.t("أضف إعلاناً جديداً", "Add a new listing"),
                           systemImage: "plus.circle.fill")
                         .font(.app(15, .semibold))
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -144,9 +158,14 @@ struct ProviderDashboardView: View {
                 tile("hourglass", "\(pending.count)", L.t("قيد المراجعة", "Under review"), Theme.goldText)
             }
             GridRow {
+                // Sprint 4: accepted listings that wait for the organizer to pay before they go live.
+                tile("creditcard.fill", "\(priced.count)", L.t("ينتظر الدفع", "Waiting for payment"), Theme.tealText)
                 tile("person.2.fill", "\(seatsBooked)", L.t("مقاعد محجوزة", "Seats booked"), Theme.tealText)
+            }
+            GridRow {
                 tile("star.fill", averageRating.map { String(format: "%.1f", $0) } ?? "–",
                      L.t("متوسط التقييم", "Average rating"), Theme.goldText)
+                    .gridCellColumns(2)
             }
         }
         .padding(.horizontal)
@@ -203,24 +222,25 @@ private struct LiveListingCard: View {
                 HStack(alignment: .top) {
                     Text(item.title).font(.app(15, .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
                     Spacer(minLength: 6)
-                    Text(item.hasEnded ? L.t("انتهى", "Ended") : item.isFull ? L.t("مكتمل", "Full") : L.t("منشور", "Live"))
+                    // Sprint 4: no "Ended" badge – listings renew themselves (see Item.renewIfEnded).
+                    Text(item.isFull ? L.t("مكتمل", "Full") : L.t("منشور", "Live"))
                         .font(.app(10, .bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .foregroundStyle(item.hasEnded ? Theme.muted : item.isFull ? Theme.dangerText : Theme.successText)
-                        .background((item.hasEnded ? Theme.muted : item.isFull ? Theme.danger : Theme.success).opacity(0.12), in: Capsule())
+                        .foregroundStyle(item.isFull ? Theme.dangerText : Theme.successText)
+                        .background((item.isFull ? Theme.danger : Theme.success).opacity(0.12), in: Capsule())
                 }
                 Label(item.place, systemImage: "mappin").font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1)
                 if item.hasSeatLimit {
                     ProgressView(value: Double(item.joined), total: Double(max(item.capacity, 1)))
                         .tint(item.isFull ? Theme.danger : Theme.teal)
-                    Text(L.t("\(item.joined) من \(item.capacity) مقعد محجوز", "\(item.joined) of \(item.capacity) seats booked"))
+                    Text(L.t("المقاعد المحجوزة: \(item.joined) من \(item.capacity)", "\(item.joined) of \(item.capacity) seats booked"))
                         .font(.app(11)).foregroundStyle(Theme.muted)
                 }
                 HStack(spacing: 4) {
                     Image(systemName: "star.fill").foregroundStyle(Theme.gold)
                     Text(item.reviewCount > 0
-                         ? L.line(String(format: "%.1f", item.rating), L.t("\(item.reviewCount) تقييم", L.plural(item.reviewCount, "review", "reviews")))
-                         : L.t("ما في تقييمات للحين", "No reviews yet"))
+                         ? L.line(String(format: "%.1f", item.rating), L.t("التقييمات: \(item.reviewCount)", L.plural(item.reviewCount, "review", "reviews")))
+                         : L.t("لا توجد تقييمات بعد", "No reviews yet"))
                 }
                 .font(.app(11)).foregroundStyle(Theme.muted)
             }

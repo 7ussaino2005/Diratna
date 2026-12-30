@@ -12,12 +12,16 @@ enum UserType: String, CaseIterable, Identifiable {
     /// The types people can choose when they sign up. Admin is only set in the Firebase console.
     static let signUpChoices: [UserType] = [.explorer, .provider, .host]
 
+    /// Sprint 4: Activity Providers and Community Hosts both organize, so they add listings
+    /// after the admin checks their details.
+    var isOrganizer: Bool { self == .provider || self == .host }
+
     var title: String {
         switch self {
         case .explorer: L.t("مستكشف", "Explorer")
-        case .provider: L.t("مقدم أنشطة", "Activity Provider")
-        case .host: L.t("منظم تجمعات", "Community Host")
-        case .admin: L.t("أدمن", "Admin")
+        case .provider: L.t("مقدّم أنشطة", "Activity Provider")
+        case .host: L.t("منظّم تجمعات", "Community Host")
+        case .admin: L.t("مشرف", "Admin")
         }
     }
 
@@ -43,7 +47,7 @@ enum UserType: String, CaseIterable, Identifiable {
     var requestKinds: [ListingRequest.Kind] {
         switch self {
         case .explorer: []
-        case .provider: [.shop, .event, .course, .ad]
+        case .provider: [.shop, .event, .activity, .course, .ad]
         case .host: [.gathering, .event]
         case .admin: ListingRequest.Kind.allCases
         }

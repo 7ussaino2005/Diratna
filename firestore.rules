@@ -62,10 +62,66 @@ service cloud.firestore {
       // F10: a banned account changes nothing. A restricted account can still edit its profile and
       // its saved items, but it cannot earn or spend points. Only an admin changes the access.
       allow update: if (isOwner(uid) && !banned(resource.data)
-          && (editsProfile()
+          && (editsProfile() || resubmitsOrganizer()
               || (!limited(resource.data)
                   && (redeems() || earnsFromBooking(uid) || earnsFromReview(uid) || earnsFromHobby(uid)))))
-        || setsAccess(uid);
+        || setsAccess(uid) || reviewsOrganizer(uid) || setsRole(uid);
+
+      // Sprint 4: anyone can delete their own account (the app deletes the hobby log and the
+      // username in the same batch). The admin account is not deleted from the app.
+      allow delete: if isOwner(uid) && resource.data.role != 'admin';
+
+      // Sprint 4: an admin verifies an organizer's activity details, or rejects them with a reason
+      // the organizer can read. Only these fields change, the time comes from the server and the
+      // admin's id is saved. Keep equal to FirestoreService.setOrganizerReview.
+      function reviewsOrganizer(uid) {
+        let after = request.resource.data;
+        let reason = after.get('orgReason', '');
+        return isAdmin()
+          && request.auth.uid != uid
+          && resource.data.role in ['provider', 'host']
+          && changed().hasOnly(['orgStatus', 'orgReason', 'orgAt', 'orgBy'])
+          && after.orgStatus in ['approved', 'rejected']
+          && after.orgAt == request.time
+          && after.orgBy == request.auth.uid
+          && (after.orgStatus == 'approved'
+              ? !('orgReason' in after)
+              : reason is string && reason.size() >= 3 && reason.size() <= 300);
+      }
+
+      // Final polish: only an admin moves an account between explorer, provider and host —
+      // never their own account, never an admin's, and never to admin. Becoming an organizer
+      // starts a fresh verification (pending); becoming an explorer clears the old one. The time
+      // comes from the server and the admin's id is saved. Keep equal to FirestoreService.setRole.
+      function setsRole(uid) {
+        let after = request.resource.data;
+        return isAdmin()
+          && request.auth.uid != uid
+          && resource.data.role != 'admin'
+          && after.role in ['user', 'provider', 'host']
+          && after.role != resource.data.role
+          && changed().hasOnly(['role', 'orgStatus', 'orgReason', 'orgAt', 'orgBy'])
+          && after.orgAt == request.time
+          && after.orgBy == request.auth.uid
+          && (after.role == 'user'
+              ? (!('orgStatus' in after) && !('orgReason' in after))
+              : (after.orgStatus == 'pending' && !('orgReason' in after)));
+      }
+
+      // Sprint 4: an organizer sends changed or fixed activity details back to the admin.
+      // The status can only go back to 'pending' (never 'approved'), and the old reason is removed.
+      // Keep equal to FirestoreService.resubmitOrganizer.
+      function resubmitsOrganizer() {
+        let after = request.resource.data;
+        let photo = after.get('photoURL', '');
+        return resource.data.role in ['provider', 'host']
+          && changed().hasOnly(['firstName', 'lastName', 'photoURL', 'details', 'orgStatus', 'orgReason', 'orgAt'])
+          && (photo == '' || onCloudinary(photo))
+          && after.orgStatus == 'pending'
+          && !('orgReason' in after)
+          && after.orgAt == request.time
+          && validDetails(after.get('details', {}));
+      }
 
       // F10: an admin restricts, bans or restores another account. Admin accounts and the admin's
       // own account cannot be changed. The time comes from the server and the admin's id is saved,
@@ -101,8 +157,37 @@ service cloud.firestore {
       // Sprint 4 (F7): the profile photo is a plain profile field, and only a Cloudinary address is accepted.
       function editsProfile() {
         let photo = request.resource.data.get('photoURL', '');
-        return changed().hasOnly(['firstName', 'lastName', 'phone', 'interests', 'saved', 'photoURL'])
-          && (photo == '' || onCloudinary(photo));
+        return changed().hasOnly(['firstName', 'lastName', 'interests', 'saved', 'photoURL', 'details'])
+          && (photo == '' || onCloudinary(photo))
+          && (!changed().hasAny(['details'])
+              || (validDetails(request.resource.data.get('details', {})) && keepsVerifiedDetails()));
+      }
+
+      // Sprint 4: a verified organizer who changes the activity type, name, CR or description must
+      // send them back to the admin (resubmitsOrganizer), so that change is refused here.
+      // The mobile, area and Instagram can change without a new review.
+      function keepsVerifiedDetails() {
+        let before = resource.data.get('details', {});
+        let after = request.resource.data.get('details', {});
+        return resource.data.get('orgStatus', 'pending') != 'approved'
+          || (before.get('focus', '') == after.get('focus', '')
+              && before.get('name', '') == after.get('name', '')
+              && before.get('registration', '') == after.get('registration', '')
+              && before.get('bio', '') == after.get('bio', ''));
+      }
+
+      // The answers each account type gives at sign-up (AccountDetails.swift): short texts.
+      // Sprint 4: organizers also give a mobile number, an Instagram account (optional) and a description.
+      function validDetails(d) {
+        return d is map
+          && d.keys().hasOnly(['area', 'name', 'focus', 'registration', 'mobile', 'instagram', 'bio'])
+          && d.get('area', '') is string && d.get('area', '').size() <= 40
+          && d.get('name', '') is string && d.get('name', '').size() <= 120
+          && d.get('focus', '') is string && d.get('focus', '').size() <= 20
+          && d.get('registration', '') is string && d.get('registration', '').matches('^[0-9-]{0,15}$')
+          && d.get('mobile', '') is string && d.get('mobile', '').matches('^[0-9+]{0,16}$')
+          && d.get('instagram', '') is string && d.get('instagram', '').size() <= 40
+          && d.get('bio', '') is string && d.get('bio', '').size() <= 300;
       }
 
       // Today in Bahrain (UTC+3, no daylight saving) as "2026-12-25", from the server clock.
@@ -230,6 +315,8 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
         && getAfter(userPath(request.auth.uid)).data.username == username;
+      // Sprint 4: removed together with the account that owns it (delete account).
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ---------- Items ----------
@@ -237,7 +324,18 @@ service cloud.firestore {
       // F10: a banned account cannot open the catalogue.
       allow read: if signedIn() && !banned(myAccount());
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || addsRating(itemId) || takesSeats(itemId);
+      allow update: if isAdmin() || addsRating(itemId) || takesSeats(itemId) || paidByOwner();
+
+      // Sprint 4: the organizer's payment makes their hidden, priced listing visible,
+      // together with their request turning to approved in the same write.
+      function paidByOwner() {
+        return signedIn()
+          && resource.data.get('ownerId', '') == request.auth.uid
+          && resource.data.get('awaitingPayment', false) == true
+          && changed().hasOnly(['awaitingPayment'])
+          && request.resource.data.awaitingPayment == false
+          && getAfter(/databases/$(database)/documents/requests/$(resource.data.requestId)).data.status == 'approved';
+      }
 
       // Seats change only together with a new booking for the same number of people.
       function takesSeats(itemId) {
@@ -282,7 +380,8 @@ service cloud.firestore {
 
     // ---------- Bookings: cannot be changed after they are made ----------
     match /bookings/{bookingId} {
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      // Final polish: the admin payments screen lists every booking payment.
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if signedIn()
         && mayAct() // F10: a restricted or banned account cannot book
         && request.resource.data.userId == request.auth.uid
@@ -292,13 +391,19 @@ service cloud.firestore {
         && validItem(request.resource.data);
 
       // The item is bookable, its seats are taken and the price is right.
+      // Sprint 4: a private parking spot (one car) is added only if the item offers one, at its price.
       function validItem(booking) {
         let before = get(itemPath(booking.itemId)).data;
         let after = getAfter(itemPath(booking.itemId)).data;
         let subtotal = before.price * booking.people;
+        let parking = booking.get('parking', 0);
+        // Sprint 4: a listing the admin hid, or one still waiting for the organizer's payment, can't be booked.
         return before.bookable == true
+          && before.get('hidden', false) == false
+          && before.get('awaitingPayment', false) == false
           && (before.capacity == 0 || after.joined == before.joined + booking.people)
-          && near(booking.total + booking.discount, subtotal)
+          && (parking == 0 || (before.get('parkingPrice', 0) > 0 && near(parking, before.get('parkingPrice', 0))))
+          && near(booking.total + booking.discount, subtotal + parking)
           && booking.total >= 0
           && near(booking.discount, expectedDiscount(booking.get('rewardId', ''), before.category, subtotal));
       }
@@ -320,7 +425,36 @@ service cloud.firestore {
       allow create: if isAdmin() || ownPending();
       // Shops can fix a rejected request. Admins can only change the decision.
       allow update: if (resource.data.ownerId == request.auth.uid && resource.data.status == 'rejected' && ownPending())
-        || (isAdmin() && (changed().hasOnly(['status', 'reason']) || resource.data.ownerId == 'seed-owner'));
+        || (isAdmin() && (changed().hasOnly(['status', 'reason', 'fee', 'declinedFee']) || resource.data.ownerId == 'seed-owner')
+            && (request.resource.data.status != 'priced' || request.resource.data.get('fee', 0) > 0))
+        || paysPrice(requestId)
+        || declinesPrice();
+
+      // Sprint 4: the organizer pays the admin's price (demo payment), and the item becomes visible in the same write.
+      // The payment method and the amount are saved with it for the admin's income page and audits.
+      // Older app builds send neither, so both are optional; when sent, they must be one of the app's
+      // methods and exactly the price the admin set.
+      function paysPrice(requestId) {
+        return signedIn() && mayAct()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'priced'
+          && changed().hasOnly(['status', 'paidAt', 'paymentMethod', 'paidAmount'])
+          && request.resource.data.status == 'approved'
+          && request.resource.data.paidAt == request.time
+          && request.resource.data.get('paymentMethod', 'applePay') in ['applePay', 'benefitPay', 'card']
+          && request.resource.data.get('paidAmount', resource.data.fee) == resource.data.fee
+          && getAfter(itemPath('req-' + requestId)).data.awaitingPayment == false;
+      }
+
+      // Sprint 4: "the price does not suit me" sends it back to the admin with the price that was turned down.
+      function declinesPrice() {
+        return signedIn()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'priced'
+          && changed().hasOnly(['status', 'declinedFee'])
+          && request.resource.data.status == 'pending'
+          && request.resource.data.declinedFee == resource.data.fee;
+      }
 
       function ownPending() {
         return signedIn()
@@ -328,6 +462,8 @@ service cloud.firestore {
           && request.resource.data.status == 'pending'
           && !('reason' in request.resource.data)
           && mayAct() // F10: a restricted or banned account cannot send or resend a listing
+          // Sprint 4: an organizer sends listings only after the admin verified their details.
+          && (myRole() == 'admin' || myAccount().get('orgStatus', 'pending') == 'approved')
           && maySend(request.resource.data.kind)
           && honestListing(request.resource.data);
       }
@@ -344,16 +480,71 @@ service cloud.firestore {
           && (photos.size() < 4 || onCloudinary(photos[3]))
           && (photos.size() < 5 || onCloudinary(photos[4]))
           && (!('logoURL' in data) || onCloudinary(data.logoURL))
-          && (!('confirmedAt' in data) || data.confirmedAt == request.time);
+          && (!('confirmedAt' in data) || data.confirmedAt == request.time)
+          // Sprint 4: an Instagram account name, and the type the listing shows under.
+          && (!('instagram' in data) || (data.instagram is string && data.instagram.matches('[A-Za-z0-9._]{1,30}')))
+          && (!('subType' in data) || (data.subType is string && data.subType.size() <= 20));
       }
 
       // Explorers cannot send requests. Keep equal to UserType.requestKinds.
       function maySend(kind) {
         let role = myRole();
         return role == 'admin'
-          || (role == 'provider' && kind in ['shop', 'event', 'course', 'ad'])
+          || (role == 'provider' && kind in ['shop', 'event', 'activity', 'course', 'ad'])
           || (role == 'host' && kind in ['gathering', 'event']);
       }
+    }
+    // ---------- Sprint 4: complaints & suggestions ----------
+    // Explorers, providers and hosts send a message; only they and the admin can read it.
+    // Only the admin replies, and a reply marks the message as answered.
+    match /feedback/{id} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && !banned(myAccount())
+        && request.resource.data.keys().hasOnly(['userId', 'name', 'role', 'kind', 'message', 'status', 'reply', 'createdAt',
+                                                 'activityId', 'activityTitle'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.kind in ['complaint', 'suggestion']
+        && request.resource.data.status == 'new'
+        && request.resource.data.reply == ''
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && aboutActivity(request.resource.data);
+      // Final polish: the report flow adds "review" (being looked at) and "dismissed" (closed
+      // without action). A status-only move to "review" changes nothing else; a reply is only
+      // checked when it changes, so a dismissal may go out without one — but "done" (resolved)
+      // always needs a reply on the document, since the app never resolves silently.
+      allow update: if isAdmin()
+        && changed().hasOnly(['reply', 'status', 'repliedBy', 'repliedAt'])
+        && request.resource.data.status in ['done', 'review', 'dismissed']
+        && (request.resource.data.status != 'done' || request.resource.data.reply.size() > 0)
+        && (!('reply' in changed())
+            || (request.resource.data.reply is string
+                && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 1000))
+        && (!('repliedBy' in changed()) || request.resource.data.repliedBy == request.auth.uid)
+        && (!('repliedAt' in changed()) || request.resource.data.repliedAt == request.time);
+
+      // Final polish: a complaint sent from an activity's page names an activity that exists.
+      // Other messages have neither field. Keep equal to Models/Feedback.swift.
+      function aboutActivity(d) {
+        return (!('activityId' in d) && !('activityTitle' in d))
+          || (d.kind == 'complaint'
+              && d.activityId is string && d.activityId.size() > 0 && d.activityId.size() <= 200
+              && d.activityTitle is string && d.activityTitle.size() > 0 && d.activityTitle.size() <= 150
+              && exists(itemPath(d.activityId)));
+      }
+    }
+
+    // ---------- Sprint 4: terms of use that the admin can edit ----------
+    match /settings/{doc} {
+      allow read: if true;
+      allow create, update: if isAdmin() && doc == 'terms'
+        && request.resource.data.keys().hasOnly(['ar', 'en', 'updatedBy', 'updatedAt'])
+        && request.resource.data.ar is string && request.resource.data.ar.size() >= 20 && request.resource.data.ar.size() <= 8000
+        && request.resource.data.en is string && request.resource.data.en.size() >= 20 && request.resource.data.en.size() <= 8000
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && doc == 'terms';
     }
   }
 }

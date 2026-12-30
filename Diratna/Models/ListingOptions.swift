@@ -29,7 +29,7 @@ enum AdPlacement: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .home: L.t("بانر الرئيسية", "Home banner")
+        case .home: L.t("لافتة الصفحة الرئيسية", "Home banner")
         case .category: L.t("مميز في القسم", "Featured in category")
         }
     }

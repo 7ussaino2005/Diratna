@@ -20,9 +20,9 @@ enum AccountStatus: String, CaseIterable, Identifiable {
     /// One line that tells the admin what the status means.
     var detail: String {
         switch self {
-        case .active: L.t("يستخدم التطبيق كامل", "Uses the whole app")
-        case .restricted: L.t("يتصفح ويحفظ بس", "Can only browse and save")
-        case .banned: L.t("ما يقدر يستخدم التطبيق", "Cannot use the app")
+        case .active: L.t("يستخدم التطبيق كاملاً", "Uses the whole app")
+        case .restricted: L.t("يتصفح ويحفظ فقط", "Can only browse and save")
+        case .banned: L.t("لا يمكنه استخدام التطبيق", "Cannot use the app")
         }
     }
 
@@ -44,7 +44,7 @@ enum AccountStatus: String, CaseIterable, Identifiable {
                            L.t("إرسال طلبات الإعلانات", "Sending listings for review"),
                            L.t("استبدال المكافآت", "Redeeming rewards"),
                            L.t("كسب النقاط", "Earning points")]
-        case .banned: [L.t("كل شي: التطبيق يعرض رسالة الحظر بس", "Everything: the app only shows the ban notice")]
+        case .banned: [L.t("كل شيء: يعرض التطبيق رسالة الحظر فقط", "Everything: the app only shows the ban notice")]
         }
     }
 }
@@ -60,7 +60,7 @@ enum AccessReason: String, CaseIterable, Identifiable {
         switch self {
         case .fakeListing: L.t("إعلانات مضللة أو غير صحيحة", "Fake or misleading listings")
         case .abusiveReview: L.t("تقييمات مسيئة", "Abusive or offensive reviews")
-        case .spam: L.t("سبام أو طلبات متكررة", "Spam or repeated requests")
+        case .spam: L.t("محتوى مزعج أو طلبات متكررة", "Spam or repeated requests")
         case .noShow: L.t("حجوزات بدون حضور", "Booking and not showing up")
         case .terms: L.t("مخالفة شروط الاستخدام", "Breaking the terms of use")
         }
@@ -76,8 +76,8 @@ enum RestrictionLength: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .week: L.t("7 أيام", "7 days")
-        case .month: L.t("30 يوم", "30 days")
-        case .open: L.t("لين أرفعه", "Until I lift it")
+        case .month: L.t("30 يوماً", "30 days")
+        case .open: L.t("حتى أرفعه", "Until I lift it")
         }
     }
 

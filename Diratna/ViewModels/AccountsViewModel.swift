@@ -27,7 +27,7 @@ final class AccountsViewModel {
         } catch {
             // The usual reason for a refusal here: the database still has the rules from before F10.
             errorMessage = FirestoreService.isPermissionDenied(error)
-                ? L.t("قاعدة البيانات رفضت الطلب. يمكن قواعدها مو محدّثة للحين.",
+                ? L.t("رفضت قاعدة البيانات الطلب. ربما لم تُحدَّث قواعدها بعد.",
                       "The database refused this request. Its rules may not be updated yet.")
                 : error.localizedDescription
         }
@@ -36,29 +36,48 @@ final class AccountsViewModel {
     /// How many accounts have this status right now.
     func count(_ status: AccountStatus) -> Int { accounts.filter { $0.status == status }.count }
 
-    /// The accounts that match the filter and the search text (name, username or email).
+    /// The accounts that match the filter and the search text (name, business or community name, or email).
     var shown: [AppUser] {
-        var text = search.trimmingCharacters(in: .whitespaces).lowercased()
-        if text.hasPrefix("@") { text.removeFirst() } // the rows show "@username", so people type it that way
+        let text = search.trimmingCharacters(in: .whitespaces).lowercased()
         return accounts.filter { account in
             if let filter, account.status != filter { return false }
             if text.isEmpty { return true }
             return account.fullName.lowercased().contains(text)
-                || account.username.contains(text)
+                || account.details.name.lowercased().contains(text)
                 || account.email.lowercased().contains(text)
         }
     }
 
     func account(id: String) -> AppUser? { accounts.first { $0.id == id } }
 
-    /// The username of the admin who set a status, for "Set by".
-    func username(ofAdmin uid: String?) -> String? { accounts.first { $0.id == uid }?.username }
+    /// The name of the admin who set a status, for "Set by".
+    func name(ofAdmin uid: String?) -> String? { accounts.first { $0.id == uid }?.fullName }
 
     /// Admin accounts cannot be restricted, and nobody changes their own access.
     /// Keep equal to `setsAccess()` in firestore.rules.
     func canManage(_ account: AppUser, by admin: AppUser?) -> Bool {
         guard let admin, admin.isAdmin else { return false }
         return account.id != admin.id && !account.isAdmin
+    }
+
+    /// Final polish: gives an account another type, then updates the list. The same people rule
+    /// as access changes: only an admin, never themselves, never another admin — and never to admin.
+    /// Keep equal to `setsRole()` in firestore.rules. Returns false if it failed.
+    func setRole(_ account: AppUser, to role: UserType, by admin: AppUser?) async -> Bool {
+        guard let admin, canManage(account, by: admin), role != .admin, role != account.type else { return false }
+        errorMessage = nil
+        do {
+            try await store.setRole(uid: account.id, to: role, adminId: admin.id)
+            if let index = accounts.firstIndex(where: { $0.id == account.id }) {
+                accounts[index].type = role
+                // The same state FirestoreService.setRole wrote: organizers wait for verification.
+                accounts[index].organizerReview = OrganizerReview()
+            }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 
     /// Restricts, bans or restores an account, then updates the list. Returns false if it failed.

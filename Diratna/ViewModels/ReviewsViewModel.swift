@@ -14,13 +14,18 @@ final class ReviewsViewModel {
 
     private let store = FirestoreService.shared
 
+    /// True when the last load failed, so an empty list means "unknown", not "no reviews yet".
+    var loadFailed = false
+
     /// Loads the reviews, then asks for a summary.
     func load(_ item: Item) async {
         do {
             reviews = try await store.fetchReviews(itemId: item.id)
             summary = await AISummaryService.summarize(reviews: reviews, itemTitle: item.title)
+            loadFailed = false
         } catch {
-            summary = L.t("ما قدرنا نحمّل التعليقات", "Couldn't load the reviews")
+            loadFailed = true
+            summary = L.t("تعذّر تحميل التعليقات", "Couldn't load the reviews")
         }
     }
 

@@ -2,9 +2,21 @@
 
 import SwiftUI
 
-/// The five tabs of the app. iPad can also show them as a sidebar.
+/// The tabs of the app. Final polish: everyone explores with the same tabs — visitors, the admin
+/// and organizers alike. An organizer's work tools (listings, dashboard) live on their Profile,
+/// and the admin panel on the admin's Profile. iPad can also show the tabs as a sidebar.
 struct MainTabView: View {
-    /// Identifies each tab.
+    @Environment(SessionViewModel.self) private var session
+
+    var body: some View {
+        VisitorTabs()
+            // Another account starts on its first tab.
+            .id(session.user?.id)
+    }
+}
+
+/// Everyone: browse, pick, book and keep points.
+private struct VisitorTabs: View {
     enum TabID: Hashable { case home, categories, pick, bookings, profile }
     @State private var selection: TabID = .home
 
@@ -16,7 +28,7 @@ struct MainTabView: View {
             Tab(L.t("الأقسام", "Categories"), systemImage: "square.grid.2x2", value: TabID.categories) {
                 NavigationStack { CategoriesView().appDestinations() }
             }
-            Tab(L.t("اختار لي", "Pick for me"), systemImage: "dice", value: TabID.pick) {
+            Tab(L.t("اختر لي", "Pick for me"), systemImage: "dice", value: TabID.pick) {
                 NavigationStack { LuckyPickView().appDestinations() }
             }
             Tab(L.t("حجوزاتي", "Bookings"), systemImage: "calendar", value: TabID.bookings) {

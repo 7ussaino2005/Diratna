@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             FirebaseApp.configure()
         }
         FontLoader.registerFonts()
+        // Photos from the internet (Cloudinary listings and profile photos) are kept on the phone,
+        // so scrolling back through a list shows them at once instead of downloading them again.
+        URLCache.shared = URLCache(memoryCapacity: 50 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024)
         return true
     }
 }

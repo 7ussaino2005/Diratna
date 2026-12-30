@@ -10,7 +10,7 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             Color("SplashBackground")
-            Image("SplashLogo").accessibilityLabel("Diratna")
+            Image("SplashLogo").accessibilityLabel(L.t("ديرتنا", "Diratna"))
         }
         .ignoresSafeArea()
     }
@@ -40,6 +40,8 @@ struct AuthField: View {
     var error: String? = nil
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType? = nil
+    /// F1: names start with a capital letter on their own; emails and passwords never do.
+    var capitalization: TextInputAutocapitalization = .never
     var ltr = false
     var onEditingEnded: () -> Void = {}
 
@@ -62,13 +64,13 @@ struct AuthField: View {
                 .font(.app(15))
                 .keyboardType(keyboard)
                 .textContentType(contentType)
-                .textInputAutocapitalization(.never)
+                .textInputAutocapitalization(capitalization)
                 .autocorrectionDisabled()
                 .environment(\.layoutDirection, ltr ? .leftToRight : direction)
                 .focused($focused)
                 if secure {
                     Button { reveal.toggle() } label: {
-                        Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(reveal ? Theme.tealText : Theme.muted)
+                        Image(systemName: reveal ? "eye" : "eye.slash").foregroundStyle(reveal ? Theme.tealText : Theme.muted)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel(reveal ? L.t("إخفاء كلمة المرور", "Hide password") : L.t("إظهار كلمة المرور", "Show password"))
@@ -105,7 +107,7 @@ struct AuthFlowView: View {
 
 // MARK: - Login
 
-/// Log in with a username or an email (F1).
+/// Log in with an email and a password (F1).
 struct LoginView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var identifier = ""
@@ -113,84 +115,128 @@ struct LoginView: View {
     @State private var showForgot = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                HStack { Spacer(); LanguageSwitch() }
-                Image("Logo")
-                    .resizable().scaledToFit()
-                    .frame(width: 130)
-                    .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
-                    .padding(.top, 10)
-                Text(L.t("أهلاً فيك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
-                Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",
-                         "Log in to explore events, places and experiences in Bahrain"))
-                    .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-
-                AuthField(title: L.t("اسم المستخدم أو البريد الإلكتروني", "Username or email"), icon: "person",
-                          text: $identifier,
-                          keyboard: .emailAddress, contentType: .username, ltr: true)
-                AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $password, secure: true,
-                          error: session.errorMessage, contentType: .password, ltr: true)
-
-                HStack {
-                    Spacer()
-                    Button { showForgot = true } label: {
-                        Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).frame(minHeight: 44)
-                    }
-                    .font(.app(13, .semibold))
-                }
-
-                Button {
-                    Task { await session.login(identifier: identifier, password: password) }
-                } label: {
-                    if session.isBusy { ProgressView().tint(.white) } else { Text(L.t("تسجيل الدخول", "Log in")) }
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(session.isBusy)
-
-                SocialSignInButtons()
-
-                HStack(spacing: 4) {
-                    Text(L.t("ما عندك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
-                    NavigationLink(L.t("سجّل الحين", "Sign up"), value: "signup").fontWeight(.semibold)
-                }
-                .font(.app(14))
-                .padding(.top, 8)
+        // One copy of the form, centred when it fits. It scrolls only when it cannot fit (a small
+        // phone, large text, or the keyboard is open). Switching between two copies of the form
+        // (as ViewThatFits did) made the field lose its keyboard as soon as the keyboard opened.
+        GeometryReader { proxy in
+            ScrollView {
+                form.frame(minHeight: proxy.size.height)
             }
-            .padding(24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .background { WavesBackground() }
         .sheet(isPresented: $showForgot) { ForgotPasswordSheet().presentationDetents([.medium]).appLayoutDirection() }
         .onAppear { session.errorMessage = nil }
     }
+
+    private var form: some View {
+        VStack(spacing: 10) {
+            HStack { Spacer(); LanguageSwitch() }
+            Image("Logo")
+                .resizable().scaledToFit()
+                .frame(width: 105)
+                .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
+            Text(L.t("أهلاً بك في ديرتنا", "Welcome to Diratna")).font(.app(24, .bold))
+            Text(L.t("سجّل دخولك واكتشف الفعاليات والأماكن والتجارب في البحرين",
+                     "Log in to explore events, places and experiences in Bahrain"))
+                .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+
+            AuthField(title: L.t("البريد أو اسم المستخدم", "Email or username"), icon: "person.crop.circle",
+                      text: $identifier,
+                      keyboard: .emailAddress, contentType: .username, ltr: true)
+            AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $password, secure: true,
+                      error: session.errorMessage, contentType: .password, ltr: true)
+
+            HStack {
+                Spacer()
+                Button { showForgot = true } label: {
+                    Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).frame(minHeight: 44)
+                }
+                .font(.app(13, .semibold))
+            }
+
+            Button {
+                Task { await session.login(identifier: identifier, password: password) }
+            } label: {
+                if session.isBusy { ProgressView().tint(.white) } else { Text(L.t("تسجيل الدخول", "Log in")) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(session.isBusy)
+
+            SocialSignInButtons()
+
+            HStack(spacing: 4) {
+                Text(L.t("ليس لديك حساب؟", "Don't have an account?")).foregroundStyle(Theme.muted)
+                NavigationLink(L.t("إنشاء حساب", "Sign up"), value: "signup").fontWeight(.semibold)
+            }
+            .font(.app(14))
+            .padding(.top, 8)
+            TermsNote(L.t("باستخدامك ديرتنا توافق على الشروط.", "By using Diratna you accept the terms."), topic: .account)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
 }
 
-/// Sends a password reset link.
+/// Sends a password reset link. It can be sent again after 60 seconds.
 struct ForgotPasswordSheet: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var email = ""
     @State private var message: String?
+    @State private var sent = false
+    /// When the last link was sent, for the 60-second wait.
+    @State private var sentAt: Date?
+    @State private var sending = false
+
+    private static let resendSeconds = 60
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
             Text(L.t("نسيت كلمة المرور؟", "Forgot password?")).font(.app(20, .bold))
-            Text(L.t("اكتب بريدك ونرسل لك رابط تغيير كلمة المرور", "Enter your email and we'll send you a reset link"))
+            Text(L.t("اكتب بريدك الإلكتروني وسنرسل لك رابط تغيير كلمة المرور", "Enter your email and we'll send you a reset link"))
                 .font(.app(14)).foregroundStyle(Theme.muted)
             AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $email, keyboard: .emailAddress, ltr: true)
-            if let message { Text(message).font(.app(13)).foregroundStyle(Theme.tealText) }
-            Button(L.t("أرسل الرابط", "Send link")) {
-                Task { message = await session.resetPassword(email: email) }
+            if let message {
+                Text(message).font(.app(13)).foregroundStyle(sent ? Theme.tealText : Theme.dangerText)
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: !email.isEmpty))
-            .disabled(email.isEmpty)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let wait = secondsLeft(at: context.date)
+                Button {
+                    Task { await send() }
+                } label: {
+                    if sending { ProgressView().tint(.white) }
+                    else if wait > 0 { Text(L.t("يمكنك إعادة الإرسال بعد \(L.arabicCount(wait, one: "ثانية واحدة", two: "ثانيتين", few: "ثوانٍ", many: "ثانية"))",
+                                               "You can resend in \(wait) s")).monospacedDigit() }
+                    else { Text(sentAt == nil ? L.t("أرسل الرابط", "Send link") : L.t("أعد إرسال الرابط", "Send the link again")) }
+                }
+                .buttonStyle(PrimaryButtonStyle(enabled: !email.isEmpty && wait == 0 && !sending))
+                .disabled(email.isEmpty || wait > 0 || sending)
+            }
             }
             .padding(24)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background(Theme.bg)
+    }
+
+    private func secondsLeft(at now: Date) -> Int {
+        guard let sentAt else { return 0 }
+        return max(0, Self.resendSeconds - Int(now.timeIntervalSince(sentAt)))
+    }
+
+    private func send() async {
+        sending = true
+        let result = await session.resetPassword(email: email)
+        sending = false
+        sent = result.sent
+        message = result.message
+        if result.sent { sentAt = Date() }
     }
 }
 
@@ -200,32 +246,48 @@ struct ForgotPasswordSheet: View {
 struct SignupView: View {
     @Environment(SessionViewModel.self) private var session
     @State private var form = SignupForm()
+    @State private var showTerms = false
+    @State private var showPrivacy = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 StepIndicator(step: 1)
                 Text(L.t("أنشئ حسابك", "Create your account")).font(.app(24, .bold)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                Text(L.t("انضم لديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
+                Text(L.t("انضم إلى ديرتنا وابدأ رحلتك في البحرين", "Join Diratna and start your journey across Bahrain"))
                     .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
 
                 UserTypePicker(selection: $form.type)
+                    .onChange(of: form.type) { old, new in
+                        // The new type has other questions, so start them without old answers or errors.
+                        // The area stays, and between Activity Provider and Community Host so do the
+                        // mobile and Instagram.
+                        var fresh = AccountDetails()
+                        fresh.area = form.details.area
+                        if old.isOrganizer && new.isOrganizer {
+                            fresh.mobile = form.details.mobile
+                            fresh.instagram = form.details.instagram
+                        }
+                        form.details = fresh
+                        form.touched.subtract(SignupForm.organizerFields)
+                    }
 
                 HStack(alignment: .top, spacing: 10) {
                     AuthField(title: L.t("الاسم الأول", "First name"), icon: "person", text: $form.firstName,
-                              error: form.visibleError(.firstName), contentType: .givenName) { form.touched.insert(.firstName) }
+                              error: form.visibleError(.firstName), contentType: .givenName, capitalization: .words) { form.touched.insert(.firstName) }
                     AuthField(title: L.t("اسم العائلة", "Last name"), icon: "person", text: $form.lastName,
-                              error: form.visibleError(.lastName), contentType: .familyName) { form.touched.insert(.lastName) }
+                              error: form.visibleError(.lastName), contentType: .familyName, capitalization: .words) { form.touched.insert(.lastName) }
                 }
-                AuthField(title: L.t("اسم المستخدم", "Username"), icon: "at", text: $form.username,
-                          error: form.visibleError(.username), contentType: .username, ltr: true) { form.touched.insert(.username) }
-                    .onChange(of: form.username) { _, new in form.username = new.lowercased().replacingOccurrences(of: " ", with: "") }
-                Text(L.t("حروف إنجليزية صغيرة وأرقام و _ و . بس، من 3 إلى 20", "Lowercase letters, numbers, _ and . only, 3–20 characters"))
-                    .font(.app(11)).foregroundStyle(Theme.muted)
                 AuthField(title: L.t("البريد الإلكتروني", "Email"), icon: "envelope", text: $form.email,
                           error: form.visibleError(.email), keyboard: .emailAddress, contentType: .emailAddress, ltr: true) { form.touched.insert(.email) }
-                AuthField(title: L.t("رقم الجوال (+973)", "Mobile (+973)"), icon: "phone", text: $form.phone,
-                          error: form.visibleError(.phone), keyboard: .numberPad, contentType: .telephoneNumber, ltr: true) { form.touched.insert(.phone) }
+                AccountDetailsFields(type: form.type, details: $form.details,
+                                     nameError: form.visibleError(.orgName),
+                                     areaError: form.visibleError(.area),
+                                     focusError: form.visibleError(.focus),
+                                     mobileError: form.visibleError(.mobile),
+                                     instagramError: form.visibleError(.instagram),
+                                     registrationError: form.visibleError(.registration),
+                                     bioError: form.visibleError(.bio)) { form.touched.insert(.orgName) }
                 AuthField(title: L.t("كلمة المرور", "Password"), icon: "key", text: $form.password, secure: true,
                           error: form.visibleError(.password), contentType: .newPassword, ltr: true) { form.touched.insert(.password) }
 
@@ -235,11 +297,23 @@ struct SignupView: View {
                           error: form.visibleError(.confirm), contentType: .newPassword, ltr: true) { form.touched.insert(.confirm) }
 
                 Toggle(isOn: $form.acceptedTerms) {
-                    Text(L.t("أوافق على الشروط والأحكام", "I agree to the terms and conditions")).font(.app(13))
+                    Text(L.t("أوافق على شروط الاستخدام وسياسة الخصوصية", "I agree to the terms of use and the privacy policy")).font(.app(13))
                 }
-                NavigationLink(L.t("اقرأ الشروط", "Read the terms")) { InfoPageView(kind: .terms) }
-                    .font(.app(13, .semibold))
-                    .frame(minHeight: 44)
+                .onChange(of: form.acceptedTerms) { form.touched.insert(.terms) }
+                HStack(spacing: 16) {
+                    Button { showTerms = true } label: {
+                        Label(L.t("اقرأ الشروط", "Read the terms"), systemImage: "doc.text")
+                            .font(.app(13, .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .sheet(isPresented: $showTerms) { TermsSheet(focus: form.type.isOrganizer ? .listings : .account) }
+                    Button { showPrivacy = true } label: {
+                        Label(L.t("اقرأ سياسة الخصوصية", "Read the privacy policy"), systemImage: "lock.shield")
+                            .font(.app(13, .semibold))
+                            .frame(minHeight: 44)
+                    }
+                    .sheet(isPresented: $showPrivacy) { PrivacySheet() }
+                }
                 if let e = form.visibleError(.terms) {
                     Text(e).font(.app(12)).foregroundStyle(Theme.dangerText)
                 }
@@ -259,12 +333,25 @@ struct SignupView: View {
                 .disabled(session.isBusy)
 
                 // Apple and Google fill in the name and email; the type chosen above still applies.
-                SocialSignInButtons(type: form.type)
+                SocialSignInButtons(type: form.type, details: form.details)
+                    .disabled(!form.canUseSocial)
+                    .opacity(form.canUseSocial ? 1 : 0.4)
+                if !form.canUseSocial {
+                    Text(form.acceptedTerms
+                         ? L.t("املأ بيانات نشاطك أعلاه للمتابعة بـ Apple أو Google.", "Fill in your activity details above to continue with Apple or Google.")
+                         : L.t("وافق على الشروط وسياسة الخصوصية أعلاه للمتابعة بـ Apple أو Google.", "Accept the terms and the privacy policy above to continue with Apple or Google."))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
+                TermsNote(L.t("المتابعة بـ Apple أو Google تعني موافقتك على الشروط.", "Continuing with Apple or Google means you accept the terms."),
+                          topic: .account)
             }
             .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.errorMessage = nil }
@@ -381,111 +468,398 @@ struct FlowLayout: Layout {
 
 // MARK: - Verify email
 
-/// Waits for the user to open the link Firebase sent by email.
+/// F1: "Check your email" after sign-up. Shows the address, opens the Mail app, checks the link,
+/// resends it once a minute, and lets the person start again with another email.
 struct VerifyEmailView: View {
     @Environment(SessionViewModel.self) private var session
-    @State private var message: String?
-    @State private var checking = false
+    @Environment(\.openURL) private var openURL
+    @State private var viewModel = VerifyEmailViewModel()
+    @State private var showChangeEmail = false
+
+    private var email: String { session.user?.email ?? "" }
 
     var body: some View {
         ScrollView {
-        VStack(spacing: 16) {
-            StepIndicator(step: 2)
-            Image(systemName: "envelope.badge")
-                .font(.system(size: 40))
-                .foregroundStyle(Theme.tealText)
-                .frame(width: 84, height: 84)
-                .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 26))
-                .padding(.top, 30)
-            Text(L.t("تأكيد البريد الإلكتروني", "Verify your email")).font(.app(24, .bold))
-            Text(L.t("أرسلنا رابط تأكيد على", "We sent a verification link to"))
-                .font(.app(14)).foregroundStyle(Theme.muted)
-            Text(session.user?.email ?? "").font(.app(15, .semibold))
-            Text(L.t("افتح الإيميل واضغط الرابط، بعدين ارجع هني.", "Open the email, tap the link, then come back here."))
-                .font(.app(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            if let message { Text(message).font(.app(13)).foregroundStyle(Theme.goldText).multilineTextAlignment(.center) }
-            Button {
-                Task {
-                    checking = true
-                    let verified = await session.checkEmailVerified()
-                    if !verified {
-                        message = L.t("للحين ما تأكد البريد", "Email not verified yet")
-                    }
-                    checking = false
+            VStack(spacing: 18) {
+                StepIndicator(step: 2)
+                Image("Logo")
+                    .resizable().scaledToFit()
+                    .frame(width: 84)
+                    .accessibilityLabel(L.t("شعار ديرتنا", "Diratna logo"))
+                    .padding(.top, 6)
+                envelope
+                VStack(spacing: 8) {
+                    Text(L.t("تحقّق من بريدك الإلكتروني", "Check your email"))
+                        .font(.app(24, .bold))
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(L.t("أرسلنا رابط التأكيد إلى", "We sent a verification link to"))
+                        .font(.app(14)).foregroundStyle(Theme.muted)
+                    emailChip
+                    Text(L.t("اضغط على الرابط في الرسالة لتأكيد حسابك، ثم عُد إلى هنا وتابع.",
+                             "Tap the link in the email to verify your account, then come back here and continue."))
+                        .font(.app(14)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            } label: {
-                if checking { ProgressView().tint(.white) } else { Text(L.t("أكدت بريدي", "I've verified")) }
+                if let notice = viewModel.notice {
+                    VerifyNotice(notice: notice)
+                        .transition(.opacity)
+                }
+                VStack(spacing: 12) {
+                    Button(action: openMail) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "envelope.open.fill").accessibilityHidden(true)
+                            Text(L.t("فتح تطبيق البريد", "Open Mail app"))
+                        }
+                        .font(.app(16, .semibold))
+                        .foregroundStyle(Theme.tealText)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        Task { await viewModel.checkVerified(session) }
+                    } label: {
+                        if viewModel.isChecking {
+                            ProgressView().tint(.white)
+                                .accessibilityLabel(L.t("جارٍ التحقق", "Checking"))
+                        } else {
+                            Text(L.t("أكّدت بريدي، متابعة", "I've verified, continue"))
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(viewModel.isChecking)
+                }
+                resendButton
+                Text(L.t("لم تجد الرسالة؟ تحقّق من مجلد الرسائل غير المرغوب فيها.", "Can't find it? Check your spam or junk folder."))
+                    .font(.app(12)).foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                Divider().padding(.vertical, 2)
+                Button(L.t("البريد غير صحيح؟ غيّره", "Wrong email? Change it")) { showChangeEmail = true }
+                    .font(.app(14, .semibold))
+                    .foregroundStyle(Theme.tealText)
+                    .frame(minHeight: 44)
+                HStack(spacing: 28) {
+                    Button(L.t("لاحقاً", "Later")) { session.skipVerification() }
+                        .foregroundStyle(Theme.muted)
+                    Button(L.t("تسجيل الخروج", "Log out")) { session.logout() }
+                        .foregroundStyle(Theme.muted)
+                }
+                .font(.app(13))
+                .frame(minHeight: 44)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            Button(L.t("إعادة إرسال الرابط", "Resend link")) { Task { message = await session.resendVerification() } }
-                .font(.app(14, .semibold))
-                .frame(minHeight: 44)
-            Button(L.t("بعدين", "Later")) { session.skipVerification() }
-                .font(.app(13)).foregroundStyle(Theme.muted)
-                .frame(minHeight: 44)
-            Button(L.t("تسجيل الخروج", "Log out")) { session.logout() }
-                .font(.app(13)).frame(minHeight: 44)
+            .padding(24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .animation(.easeOut(duration: 0.2), value: viewModel.notice)
         }
-        .padding(24)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
+        .onAppear { viewModel.start(uid: session.user?.id) }
+        // VoiceOver reads each new message (sent, not verified yet, a problem) as it appears.
+        .onChange(of: viewModel.notice) { _, notice in
+            if let notice { AccessibilityNotification.Announcement(notice.text).post() }
+        }
+        .sheet(isPresented: $showChangeEmail) {
+            ChangeEmailSheet(email: email, viewModel: viewModel)
+        }
+    }
+
+    // MARK: Parts
+
+    private var envelope: some View {
+        ZStack(alignment: .topTrailing) {
+            Image(systemName: "envelope.fill")
+                .font(.system(size: 38))
+                .foregroundStyle(Theme.tealText)
+                .frame(width: 92, height: 92)
+                .background(Theme.tealLight, in: Circle())
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(.white, Theme.gold)
+                .offset(x: 2, y: -2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var emailChip: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "at").font(.app(13, .semibold)).accessibilityHidden(true)
+            Text(email).font(.app(15, .semibold)).lineLimit(1).truncationMode(.middle)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+        .environment(\.layoutDirection, .leftToRight) // an email address always reads left to right
+        .accessibilityLabel(L.t("البريد: \(email)", "Email: \(email)"))
+    }
+
+    /// "Resend email", or the seconds left before it can be sent again.
+    private var resendButton: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let wait = viewModel.secondsLeft(at: context.date)
+            Button {
+                Task { await viewModel.resend(session) }
+            } label: {
+                if viewModel.isResending {
+                    ProgressView()
+                } else if wait > 0 {
+                    Text(L.t("يمكنك إعادة الإرسال بعد \(L.arabicCount(wait, one: "ثانية واحدة", two: "ثانيتين", few: "ثوانٍ", many: "ثانية"))",
+                             "You can resend in \(wait)s"))
+                        .monospacedDigit()
+                } else {
+                    Text(L.t("لم تصلك الرسالة؟ أعد الإرسال", "Didn't get it? Resend email"))
+                }
+            }
+            .font(.app(14, .semibold))
+            .foregroundStyle(wait > 0 ? Theme.muted : Theme.tealText)
+            .frame(minHeight: 44)
+            .disabled(wait > 0 || viewModel.isResending)
+        }
+    }
+
+    private func openMail() {
+        guard let url = URL(string: "message://") else { return }
+        openURL(url) { accepted in
+            if !accepted {
+                viewModel.notice = .warning(L.t("تعذّر فتح تطبيق البريد. يُرجى فتح تطبيق بريدك الإلكتروني بنفسك.",
+                                                "Couldn't open the Mail app. Please open your email app yourself."))
+            }
+        }
+    }
+}
+
+/// A message above the buttons: sent (teal), not verified yet (gold) or a problem (red).
+private struct VerifyNotice: View {
+    let notice: VerifyEmailViewModel.Notice
+
+    private var style: (icon: String, text: String, color: Color, fill: Color) {
+        switch notice {
+        case .info(let text): ("checkmark.circle.fill", text, Theme.tealText, Theme.teal)
+        case .warning(let text): ("hourglass", text, Theme.goldText, Theme.gold)
+        case .problem(let text): ("exclamationmark.triangle.fill", text, Theme.dangerText, Theme.danger)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: style.icon).accessibilityHidden(true)
+            Text(style.text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.app(13, .semibold))
+        .foregroundStyle(style.color)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(style.fill.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Wrong email?": removes the new, unverified account after checking the password, so the person
+/// can sign up again with the right email. Logging out instead keeps the account.
+private struct ChangeEmailSheet: View {
+    let email: String
+    let viewModel: VerifyEmailViewModel
+
+    @Environment(SessionViewModel.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(L.t("لاستخدام بريد آخر، يُحذف هذا الحساب غير المؤكَّد (\(email))، ثم يمكنك إنشاء حساب جديد بالبريد الصحيح.",
+                             "To use a different email, this unverified account (\(email)) is removed. You can then sign up again with the right email."))
+                        .font(.app(14))
+                }
+                Section {
+                    SecureField(L.t("كلمة المرور", "Password"), text: $password)
+                        .textContentType(.password)
+                        .submitLabel(.done)
+                } header: {
+                    Text(L.t("أكّد بكلمة المرور", "Confirm with your password"))
+                } footer: {
+                    if let problem = viewModel.changeEmailProblem {
+                        Text(problem).foregroundStyle(Theme.dangerText)
+                    }
+                }
+                Section {
+                    Button(role: .destructive) {
+                        Task { await remove() }
+                    } label: {
+                        if viewModel.isChangingEmail {
+                            ProgressView().frame(maxWidth: .infinity)
+                        } else {
+                            Text(L.t("حذف الحساب والتسجيل من جديد", "Remove and sign up again")).frame(maxWidth: .infinity)
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .disabled(password.isEmpty || viewModel.isChangingEmail)
+                }
+                Section {
+                    Button(L.t("تسجيل الخروج فقط", "Just log out")) { session.logout() }
+                        .frame(minHeight: 44)
+                        .disabled(viewModel.isChangingEmail)
+                } footer: {
+                    Text(L.t("تسجيل الخروج يُبقي الحساب، ويمكنك تأكيده لاحقاً.", "Logging out keeps the account; you can verify it later."))
+                }
+            }
+            .font(.app(15))
+            .navigationTitle(L.t("تغيير البريد", "Change email"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.t("إلغاء", "Cancel")) { dismiss() }.disabled(viewModel.isChangingEmail)
+                }
+            }
+        }
+        .appLayoutDirection()
+        .interactiveDismissDisabled(viewModel.isChangingEmail)
+        .onAppear { viewModel.changeEmailProblem = nil }
+        .onChange(of: viewModel.changeEmailProblem) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
+    }
+
+    /// On success the session signs out and the app goes back to the start, which closes this sheet.
+    private func remove() async {
+        _ = await viewModel.changeEmail(session, password: password)
     }
 }
 
 // MARK: - Interests (onboarding)
 
-/// The user picks the categories they like.
+/// The user picks the categories they like, on photo cards.
 struct InterestsView: View {
     @Environment(SessionViewModel.self) private var session
-    @State private var selected: Set<String> = [ItemCategory.events.rawValue]
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var selected: Set<ItemCategory> = []
+    @State private var saving = false
+
+    /// Two columns, or one when the text is very large.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: textSize.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 12) {
                 StepIndicator(step: 3)
-                Text(L.t("هلا \(session.user?.firstName ?? "")! شنو تحب؟", "Hi \(session.user?.firstName ?? "")! What do you enjoy?"))
-                    .font(.app(22, .bold)).frame(maxWidth: .infinity)
-                Text(L.t("اختار شي واحد أو أكثر عشان نقترح لك أشياء تناسبك", "Choose one or more so we can suggest things for you"))
-                    .font(.app(14)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                ForEach(ItemCategory.allCases) { category in
-                    let on = selected.contains(category.rawValue)
-                    Button {
-                        if on { selected.remove(category.rawValue) } else { selected.insert(category.rawValue) }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: category.icon)
-                                .foregroundStyle(category.tint)
-                                .frame(width: 50, height: 50)
-                                .background(category.color, in: RoundedRectangle(cornerRadius: 15))
-                            VStack(alignment: .leading) {
-                                Text(category.title).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
-                                Text(category.subtitle).font(.app(12)).foregroundStyle(Theme.muted)
-                            }
-                            Spacer()
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                .font(.title2).foregroundStyle(on ? Theme.tealText : Theme.muted)
-                        }
-                        .padding(14)
-                        .background(on ? Theme.tealLight : Theme.card, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? Theme.teal : Theme.line, lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                Text(L.t("مرحباً \(session.user?.firstName ?? "")! ماذا تحب؟", "Hi \(session.user?.firstName ?? "")! What do you enjoy?"))
+                    .font(.app(24, .bold)).multilineTextAlignment(.center)
+                Text(L.t("اختر شيئاً واحداً أو أكثر لنقترح عليك أشياء تناسبك", "Choose one or more so we can suggest things for you"))
+                    .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .padding(.bottom, 6)
+                card(.events, height: 150)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(ItemCategory.allCases.filter { $0 != .events }) { card($0, height: 170) }
                 }
-                if let error = session.errorMessage { Text(error).font(.app(13)).foregroundStyle(Theme.dangerText) }
-                Button(L.t("يلا نبدأ", "Let's go")) {
-                    Task { await session.saveInterests(Array(selected)) }
-                }
-                .buttonStyle(PrimaryButtonStyle(enabled: !selected.isEmpty))
-                .disabled(selected.isEmpty)
-                .padding(.top, 8)
             }
-            .padding(24)
+            .padding(20)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        // Sprint 4: the screen only scrolls when it is taller than the phone (for example with big text).
+        .scrollBounceBehavior(.basedOnSize)
         .background { WavesBackground() }
+        .safeAreaInset(edge: .bottom) { startBar }
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private func card(_ category: ItemCategory, height: CGFloat) -> some View {
+        InterestCard(category: category, isOn: selected.contains(category), height: height) {
+            withAnimation(.snappy) {
+                if selected.contains(category) { selected.remove(category) } else { selected.insert(category) }
+            }
+        }
+    }
+
+    /// Stays on screen, so the button is never hidden under the cards.
+    private var startBar: some View {
+        VStack(spacing: 6) {
+            if let error = session.errorMessage {
+                Text(error).font(.app(12)).foregroundStyle(Theme.dangerText).multilineTextAlignment(.center)
+            }
+            Button {
+                Task {
+                    saving = true
+                    await session.saveInterests(ItemCategory.allCases.filter(selected.contains).map(\.rawValue))
+                    saving = false
+                }
+            } label: {
+                if saving {
+                    ProgressView().tint(.white)
+                } else {
+                    Text(selected.isEmpty ? L.t("اختر قسماً واحداً على الأقل", "Choose at least one")
+                                          : L.t("لنبدأ (\(selected.count))", "Let's go (\(selected.count))"))
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle(enabled: !selected.isEmpty))
+            .disabled(selected.isEmpty || saving)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+}
+
+/// A category photo that can be switched on and off.
+struct InterestCard: View {
+    let category: ItemCategory
+    let isOn: Bool
+    let height: CGFloat
+    let action: () -> Void
+
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Image(systemName: category.icon)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(category.tint)
+                        .frame(width: 40, height: 40)
+                        .background(category.color, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    Spacer()
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.white, isOn ? Theme.teal : .white)
+                        .shadow(color: .black.opacity(0.4), radius: 3)
+                }
+                Spacer(minLength: 10)
+                Text(category.title).font(.app(18, .bold)).minimumScaleFactor(0.8)
+                Text(category.subtitle).font(.app(11, .medium)).opacity(0.95).lineLimit(3)
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white)
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay { Image(category.photo).resizable().scaledToFill() }
+                    .overlay {
+                        // Dark enough at the bottom for white text on any photo.
+                        LinearGradient(colors: [.black.opacity(0.05), category.color.opacity(0.45), .black.opacity(0.85)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .clipped()
+            }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(isOn ? Theme.teal : .clear, lineWidth: 4) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(category.title)
+        .accessibilityHint(category.subtitle)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
     }
 }

@@ -20,20 +20,20 @@ struct FavouriteExperienceCard: View {
             if let entry = viewModel.favourite {
                 filled(entry)
             } else if viewModel.hasLoaded {
-                invitation(L.t("اختر أحلى نشاط سويته واكتب رأيك، ويطلع هنا", "Pick the best activity you did and write your opinion. It shows here.")) {
+                invitation(L.t("اختر أفضل نشاط قمت به واكتب رأيك، وسيظهر هنا", "Pick the best activity you did and write your opinion. It shows here.")) {
                     Button(L.t("اختر", "Pick")) { picking = true }
                         .font(.app(13, .semibold))
                         .buttonStyle(.borderedProminent).tint(Theme.teal)
                 }
             } else if viewModel.loadFailed && !viewModel.isLoading {
                 // Not "no favourite yet": the log could not be read, so there is nothing to pick from.
-                invitation(L.t("ما قدرنا نحمّل سجل هواياتك", "Your hobby log couldn't be loaded")) {
-                    Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
+                invitation(L.t("تعذّر تحميل سجل هواياتك", "Your hobby log couldn't be loaded")) {
+                    Button(L.t("حاول مرة أخرى", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
                         .font(.app(13, .semibold))
                         .buttonStyle(.bordered)
                 }
             } else {
-                invitation(L.t("نحمّل سجل هواياتك…", "Loading your hobby log…")) { ProgressView() }
+                invitation(L.t("جارٍ تحميل سجل هواياتك…", "Loading your hobby log…")) { ProgressView() }
             }
         }
         .sheet(isPresented: $picking) { FavouritePickerSheet(viewModel: viewModel) }
@@ -66,13 +66,13 @@ struct FavouriteExperienceCard: View {
                     Spacer()
                     Menu {
                         Button { removeProblem = nil; editing = entry } label: { Label(L.t("عدّل رأيي", "Edit my opinion"), systemImage: "pencil") }
-                        Button { removeProblem = nil; picking = true } label: { Label(L.t("اختر تجربة ثانية", "Choose another"), systemImage: "arrow.2.squarepath") }
+                        Button { removeProblem = nil; picking = true } label: { Label(L.t("اختر تجربة أخرى", "Choose another"), systemImage: "arrow.2.squarepath") }
                         Button(role: .destructive) {
                             Task {
                                 let removed = await viewModel.removeFavourite(uid: session.user?.id)
                                 removeProblem = removed ? nil : viewModel.errorMessage
                             }
-                        } label: { Label(L.t("شيل من البروفايل", "Remove from profile"), systemImage: "star.slash") }
+                        } label: { Label(L.t("إزالة من الملف الشخصي", "Remove from profile"), systemImage: "star.slash") }
                     } label: {
                         Label(L.t("تعديل", "Edit"), systemImage: "ellipsis.circle")
                             .font(.app(13, .semibold)).foregroundStyle(Theme.tealText)
@@ -94,7 +94,7 @@ struct FavouriteExperienceCard: View {
                 .clipped()
             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 4) {
-                Label(L.t("أحلى تجربة", "My favourite experience"), systemImage: "star.fill")
+                Label(L.t("أفضل تجربة", "My favourite experience"), systemImage: "star.fill")
                     .font(.app(11, .bold)).foregroundStyle(Theme.gold)
                 Text(item?.title ?? entry.title).font(.app(18, .bold)).foregroundStyle(.white)
             }
@@ -109,7 +109,7 @@ struct FavouriteExperienceCard: View {
         HStack(spacing: 14) {
             Image(systemName: "star.circle").font(.system(size: 30)).foregroundStyle(Theme.gold)
             VStack(alignment: .leading, spacing: 3) {
-                Text(L.t("أحلى تجربة", "My favourite experience")).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
+                Text(L.t("أفضل تجربة", "My favourite experience")).font(.app(15, .semibold)).foregroundStyle(Theme.ink)
                 Text(text).font(.app(12)).foregroundStyle(Theme.muted)
             }
             Spacer()
@@ -167,7 +167,7 @@ struct FavouritePickerSheet: View {
         NavigationStack {
             List {
                 if viewModel.entries.isEmpty && bookingsToAdd.isEmpty {
-                    Text(L.t("احجز أو سجّل نشاط أول، وبعدين اختر أحلى تجربة", "Book or log an activity first, then pick your favourite"))
+                    Text(L.t("احجز أو سجّل نشاطاً أولاً، ثم اختر أفضل تجربة", "Book or log an activity first, then pick your favourite"))
                         .foregroundStyle(Theme.muted)
                 }
                 if !viewModel.entries.isEmpty {
@@ -195,7 +195,7 @@ struct FavouritePickerSheet: View {
                 }
             }
             .font(.app(15))
-            .navigationTitle(L.t("اختر أحلى تجربة", "Pick your favourite"))
+            .navigationTitle(L.t("اختر أفضل تجربة", "Pick your favourite"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
@@ -218,7 +218,7 @@ struct FavouritePickerSheet: View {
             Spacer()
             if marked {
                 Image(systemName: "star.fill").foregroundStyle(Theme.gold)
-                    .accessibilityLabel(L.t("أحلى تجربة حالياً", "Current favourite"))
+                    .accessibilityLabel(L.t("أفضل تجربة حالياً", "Current favourite"))
             }
             Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
         }
@@ -278,9 +278,9 @@ struct FavouriteNoteSheet: View {
     /// The line under the opinion. For a booking it says what saving does, until it was added.
     private var hint: String {
         if case .booking = choice, added == nil {
-            return L.t("لما تحفظ، ينضاف هالنشاط لسجل هواياتك", "Saving also adds this activity to your hobby log")
+            return L.t("عند الحفظ، يُضاف هذا النشاط إلى سجل هواياتك", "Saving also adds this activity to your hobby log")
         }
-        return L.t("رأيك يطلع على بروفايلك", "Your opinion is shown on your profile")
+        return L.t("يظهر رأيك في ملفك الشخصي", "Your opinion is shown on your profile")
     }
 
     var body: some View {
@@ -297,7 +297,7 @@ struct FavouriteNoteSheet: View {
                     }
                 }
                 Section {
-                    TextField(L.t("ليش هذي أحلى تجربة سويتها؟", "Why was this your favourite?"), text: $note, axis: .vertical)
+                    TextField(L.t("لماذا كانت هذه أفضل تجربة قمت بها؟", "Why was this your favourite?"), text: $note, axis: .vertical)
                         .lineLimit(3...8)
                 } footer: {
                     if let error = viewModel.errorMessage {
@@ -308,7 +308,7 @@ struct FavouriteNoteSheet: View {
                 }
             }
             .font(.app(15))
-            .navigationTitle(L.t("أحلى تجربة", "My favourite experience"))
+            .navigationTitle(L.t("أفضل تجربة", "My favourite experience"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }

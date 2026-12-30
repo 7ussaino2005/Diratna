@@ -16,10 +16,10 @@ final class RequestsViewModel {
     /// Ready-made reasons the admin can tap.
     static var rejectReasons: [String] { [
         L.t("المعلومات ناقصة", "Missing information"),
-        L.t("الصور مو واضحة", "Photos are unclear"),
-        L.t("مكرر مع شي موجود", "Duplicates an existing listing"),
+        L.t("الصور غير واضحة", "Photos are unclear"),
+        L.t("مكرّر لإعلان موجود", "Duplicates an existing listing"),
         L.t("مخالف لشروط التطبيق", "Violates app terms"),
-        L.t("التواريخ أو الأسعار غلط", "Wrong dates or prices")
+        L.t("التواريخ أو الأسعار غير صحيحة", "Wrong dates or prices")
     ] }
 
     /// Loads one shop's requests, or all requests for an admin.
@@ -54,11 +54,18 @@ final class RequestsViewModel {
     }
 
     /// Admin side: approves the request and publishes it as a new item.
-    func approve(_ request: ListingRequest, catalog: CatalogViewModel) async -> Bool {
+    /// Sprint 4: `fee` is the price the admin sets. Above 0 it is sent to the organizer to accept and pay;
+    /// 0 publishes it straight away.
+    func approve(_ request: ListingRequest, fee: Double = 0, catalog: CatalogViewModel) async -> Bool {
         errorMessage = nil
         do {
-            try await store.approve(requestId: request.id, publishing: makeItem(from: request))
-            update(request.id) { $0.status = .approved; $0.reason = nil }
+            try await store.approve(requestId: request.id, publishing: makeItem(from: request), fee: fee)
+            update(request.id) {
+                $0.status = fee > 0 ? .priced : .approved
+                $0.fee = fee
+                $0.reason = nil
+                $0.declinedFee = nil
+            }
             await catalog.load()
             return true
         } catch {
@@ -77,11 +84,26 @@ final class RequestsViewModel {
                         aboutAR: request.about, aboutEN: request.about,
                         timeAR: request.dates, timeEN: request.dates)
         item.price = request.price
-        item.imageURL = request.logoURL ?? request.photoURLs.first
-        item.imageURLs = request.photoURLs
+        // Sprint 4: Cloudinary photos. Final polish: Base64 photos saved inside the request
+        // become data: URLs, which the same AsyncImage galleries load.
+        let photoURLs = request.photoURLs.isEmpty ? request.dataPhotoURLs : request.photoURLs
+        item.imageURL = request.logoURL ?? photoURLs.first
+        item.imageURLs = photoURLs
         item.photoName = request.photoName
         item.symbol = request.kind.icon
         item.start = request.start
+        item.ownerId = request.ownerId
+        item.requestId = request.id
+        // Sprint 4: the organizer and their Instagram show on the listing page, and the type puts
+        // the listing under its chip inside the section (for example Activities · Football).
+        if !request.ownerName.isEmpty {
+            item.organizerAR = request.ownerName
+            item.organizerEN = request.ownerName
+        }
+        item.instagram = request.instagram.isEmpty ? nil : request.instagram
+        if request.kind.category.subTypes.contains(where: { $0.id == request.subType }) { item.subType = request.subType }
+        // Sprint 4: private parking that the visitor adds while booking.
+        if request.kind.offersParking { item.parkingPrice = request.parkingPrice }
         if let area {
             item.latitude = area.latitude
             item.longitude = area.longitude
@@ -94,6 +116,10 @@ final class RequestsViewModel {
             item.adPlacement = request.adPlacement
         case .event, .course:
             item.end = request.end
+            item.bookable = true
+            item.capacity = request.capacity
+        case .activity:
+            // Sprint 4: an activity is open from its first day, with no last day.
             item.bookable = true
             item.capacity = request.capacity
         case .gathering:
@@ -115,6 +141,41 @@ final class RequestsViewModel {
         do {
             try await store.reject(requestId: request.id, reason: reason)
             update(request.id) { $0.status = .rejected; $0.reason = reason }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Sprint 4, organizer side: pays the price (demo) with the chosen method, and the listing goes live.
+    func pay(_ request: ListingRequest, method: BookingViewModel.Payment, catalog: CatalogViewModel) async -> Bool {
+        errorMessage = nil
+        do {
+            try await store.payAndPublish(request, method: method)
+            update(request.id) {
+                $0.status = .approved
+                $0.paidAt = Date()
+                $0.paymentMethod = method.rawValue
+                $0.paidAmount = $0.fee
+            }
+            await catalog.load()
+            return true
+        } catch {
+            errorMessage = FirestoreService.isPermissionDenied(error)
+                ? L.t("تعذّر إتمام الدفع: رفضت قاعدة البيانات الطلب. يُرجى المحاولة لاحقاً أو التواصل مع إدارة ديرتنا.",
+                      "The payment couldn't be completed: the database refused it. Please try again later or contact Diratna.")
+                : error.localizedDescription
+            return false
+        }
+    }
+
+    /// Sprint 4, organizer side: "the price does not suit me" sends it back to the admin.
+    func declinePrice(_ request: ListingRequest) async -> Bool {
+        errorMessage = nil
+        do {
+            try await store.declinePrice(request)
+            update(request.id) { $0.declinedFee = $0.fee; $0.status = .pending }
             return true
         } catch {
             errorMessage = error.localizedDescription

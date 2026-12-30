@@ -89,7 +89,7 @@ enum AppleSignInError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .badResponse: L.t("ما قدرنا نقرأ رد Apple، حاول مرة ثانية", "Could not read Apple's response, please try again")
+        case .badResponse: L.t("تعذّرت قراءة ردّ Apple، حاول مرة أخرى", "Could not read Apple's response, please try again")
         case .cancelled: nil
         }
     }

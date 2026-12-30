@@ -13,6 +13,10 @@ final class PickViewModel {
     var picked: Item?
     var reason = ""
     var isSpinning = false
+    /// Sprint 4: places already picked for this day and choice, so "Pick another" never repeats one.
+    private var seenIDs: Set<String> = []
+    /// Sprint 4: true when every place for this day and choice was already picked.
+    var noneLeft = false
 
     /// The chosen day.
     var date: Date {
@@ -25,13 +29,27 @@ final class PickViewModel {
         shown = nil
         picked = nil
         reason = ""
+        seenIDs = []
+        noneLeft = false
+    }
+
+    /// Sprint 4: forgets the places already picked, so all of them can come up again.
+    func startOver() {
+        seenIDs = []
+        noneLeft = false
     }
 
     /// Cycles through the options, lands on one, then explains the choice.
     func spin(catalog: CatalogViewModel, animated: Bool) async {
         let day = date
-        guard !isSpinning,
-              let result = catalog.pick(on: day, category: category, excluding: picked?.id) else { return }
+        guard !isSpinning else { return }
+        // Sprint 4: a place that was not picked yet. When none is left, the page says so.
+        guard let result = catalog.pick(on: day, category: category, excluding: seenIDs) else {
+            noneLeft = !catalog.available(on: day, category: category).isEmpty
+            return
+        }
+        seenIDs.insert(result.id)
+        noneLeft = false
         let options = catalog.available(on: day, category: category)
         isSpinning = true
         picked = nil

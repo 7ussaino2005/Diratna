@@ -12,7 +12,7 @@ struct AdminInsightsView: View {
             page
         } else {
             // firestore.rules already stop everyone else. This only shows a clear message.
-            EmptyStateView(icon: "lock", title: L.t("للأدمن بس", "Admins only"))
+            EmptyStateView(icon: "lock", title: L.t("للمشرفين فقط", "Admins only"))
         }
     }
 
@@ -31,9 +31,9 @@ struct AdminInsightsView: View {
                 if viewModel.isLoading {
                     ProgressView()
                 } else if let error = viewModel.errorMessage {
-                    EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الطلبات", "Couldn't load requests"), message: error)
+                    EmptyStateView(icon: "wifi.exclamationmark", title: L.t("تعذّر تحميل الطلبات", "Couldn't load requests"), message: error)
                 } else {
-                    EmptyStateView(icon: "chart.bar", title: L.t("ما في طلبات للحين", "No requests yet"))
+                    EmptyStateView(icon: "chart.bar", title: L.t("لا توجد طلبات بعد", "No requests yet"))
                 }
             }
         }
@@ -54,7 +54,7 @@ struct AdminInsightsView: View {
     private func totals(_ insights: AdminInsights) -> some View {
         Section(L.t("الملخص", "Summary")) {
             LabeledContent(L.t("نسبة القبول", "Approval rate"), value: insights.approvalRate.map { "\($0)%" } ?? "–")
-            LabeledContent(L.t("تنتظر قرار", "Waiting for a decision"), value: "\(insights.waiting.count)")
+            LabeledContent(L.t("بانتظار القرار", "Waiting for a decision"), value: "\(insights.waiting.count)")
             LabeledContent(L.t("قيمة الإعلانات المقبولة (تجريبي)", "Approved ads value (demo)"), value: Fmt.price(insights.adValue))
         }
     }
@@ -63,7 +63,7 @@ struct AdminInsightsView: View {
     private func lateRequests(_ insights: AdminInsights) -> some View {
         Section {
             if insights.late.isEmpty {
-                Label(L.t("ما في طلبات متأخرة", "No late requests"), systemImage: "checkmark.circle")
+                Label(L.t("لا توجد طلبات متأخرة", "No late requests"), systemImage: "checkmark.circle")
                     .foregroundStyle(Theme.successText)
             }
             ForEach(insights.late) { request in
@@ -73,7 +73,7 @@ struct AdminInsightsView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(request.title).font(.app(15, .semibold))
-                        Text(L.line(request.kind.title, L.t("ينتظر من \(days) يوم", "waiting \(L.plural(days, "day", "days"))")))
+                        Text(L.line(request.kind.title, L.t("أيام الانتظار: \(days)", "waiting \(L.plural(days, "day", "days"))")))
                             .font(.app(12)).foregroundStyle(Theme.dangerText)
                     }
                 }

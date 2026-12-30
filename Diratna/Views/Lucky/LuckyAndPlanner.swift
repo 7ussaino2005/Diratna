@@ -15,14 +15,14 @@ struct LuckyPickView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L.t("محتار وين تروح؟ اختار اليوم ونختار لك شي حلو.",
+                Text(L.t("لم تقرر إلى أين تذهب؟ اختر اليوم وسنختار لك شيئاً جميلاً.",
                          "Not sure where to go? Choose a day and we'll pick something good that's on."))
                     .font(.app(14)).foregroundStyle(Theme.muted)
 
                 Text(L.t("أي يوم؟", "Which day?")).font(.app(14, .semibold))
                 dayChips
 
-                Text(L.t("شنو تبي؟", "What are you in the mood for?")).font(.app(14, .semibold))
+                Text(L.t("ماذا تفضّل؟", "What are you in the mood for?")).font(.app(14, .semibold))
                 categoryChips
 
                 slot
@@ -32,18 +32,40 @@ struct LuckyPickView: View {
                 Button {
                     Task { await viewModel.spin(catalog: catalog, animated: !reduceMotion) }
                 } label: {
-                    Label(viewModel.picked == nil ? L.t("اختار لي!", "Pick for me!") : L.t("اختار لي غيره", "Pick another"), systemImage: "dice")
+                    Label(viewModel.picked == nil ? L.t("اختر لي!", "Pick for me!") : L.t("اختر لي غيره", "Pick another"), systemImage: "dice")
                 }
                 .buttonStyle(GoldButtonStyle())
-                .disabled(viewModel.isSpinning || count == 0)
+                .disabled(viewModel.isSpinning || count == 0 || viewModel.noneLeft)
                 .sensoryFeedback(.success, trigger: viewModel.picked)
+
+                // Sprint 4: every place for this day and choice was already picked.
+                if viewModel.noneLeft {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(L.t("لا توجد خيارات أخرى متاحة لهذا الاختيار حالياً. جرّب يوماً أو قسماً آخر.",
+                                  "No other places are available for this choice right now. Try another day or category."),
+                              systemImage: "tray")
+                            .font(.app(13)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(L.t("ابدأ من جديد", "Start over")) { viewModel.startOver() }
+                            .font(.app(13, .semibold))
+                            .foregroundStyle(Theme.tealText)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+                }
+
+                // Sprint 4: type what you feel like and see what fits.
+                SmartSuggestionsCard()
+                    .padding(.top, 8)
             }
             .padding()
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
         .background(Theme.bg)
-        .navigationTitle(L.t("اختار لي", "Pick for me"))
+        .navigationTitle(L.t("اختر لي", "Pick for me"))
     }
 
     /// The next seven days.
@@ -61,7 +83,7 @@ struct LuckyPickView: View {
     private var categoryChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Chip(title: L.t("أي شي", "Anything"), selected: viewModel.category == nil) { viewModel.category = nil }
+                Chip(title: L.t("أي شيء", "Anything"), selected: viewModel.category == nil) { viewModel.category = nil }
                 ForEach(ItemCategory.allCases) { category in
                     Chip(title: category.title, icon: category.icon, selected: viewModel.category == category, color: category.color) {
                         viewModel.category = category
@@ -75,7 +97,7 @@ struct LuckyPickView: View {
     /// "Today", "Tomorrow" or "Fri 18".
     private func dayTitle(_ offset: Int) -> String {
         if offset == 0 { return L.t("اليوم", "Today") }
-        if offset == 1 { return L.t("بكرة", "Tomorrow") }
+        if offset == 1 { return L.t("غداً", "Tomorrow") }
         let day = Calendar.current.date(byAdding: .day, value: offset, to: Date()) ?? Date()
         return "\(Fmt.weekdayShort(day)) \(day.formatted(.dateTime.day()))"
     }
@@ -98,7 +120,7 @@ struct LuckyPickView: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if viewModel.picked != nil {
-                        Label(L.t("اخترناه لك", "Picked for you"), systemImage: "sparkles")
+                        Label(L.t("اخترناه لك", "Picked for you"), systemImage: "star.fill")
                             .font(.app(12, .bold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(Theme.goldGradient, in: Capsule())
@@ -119,10 +141,10 @@ struct LuckyPickView: View {
                         .foregroundStyle(Theme.goldText)
                         .frame(width: 96, height: 96)
                         .background(Theme.gold.opacity(0.18), in: Circle())
-                    Text(count == 0 ? L.t("ما في شي هاليوم", "Nothing on this day") : L.t("شنو بيطلع لك؟", "What will you get?"))
+                    Text(count == 0 ? L.t("لا يوجد شيء في هذا اليوم", "Nothing on this day") : L.t("ماذا سيظهر لك؟", "What will you get?"))
                         .font(.app(18, .bold))
-                    Text(count == 0 ? L.t("جرّب يوم أو قسم ثاني", "Try another day or category")
-                                    : L.t("عندنا \(count) خيار، اضغط الزر وشوف", "\(L.plural(count, "option", "options")) ready. Tap the button to find out"))
+                    Text(count == 0 ? L.t("جرّب يوماً أو قسماً آخر", "Try another day or category")
+                                    : L.t("الخيارات المتاحة: \(count)، اضغط الزر لتكتشف", "\(L.plural(count, "option", "options")) ready. Tap the button to find out"))
                         .font(.app(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(20)
@@ -138,15 +160,15 @@ struct LuckyPickView: View {
     private func reasonCard(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "lightbulb.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 28, height: 28)
-                    .background(LinearGradient(colors: [Color(hex: 0x4F6BD8), Color(hex: 0x8E5BD0)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 8))
-                Text(L.t("ليش هذا؟", "Why this?")).font(.app(15, .bold))
+                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 8))
+                Text(L.t("لماذا هذا؟", "Why this?")).font(.app(15, .bold))
             }
             Text(viewModel.reason).font(.app(14)).lineSpacing(4)
                 .contentTransition(.opacity)
                 .animation(.easeInOut, value: viewModel.reason)
-            NavigationLink(value: item) { Text(L.t("يلا نروح", "Let's go")) }
+            NavigationLink(value: item) { Text(L.t("هيا بنا", "Let's go")) }
                 .buttonStyle(PrimaryButtonStyle(color: item.category.color))
         }
         .padding(14)
@@ -157,8 +179,10 @@ struct LuckyPickView: View {
 // MARK: - Outing planner (F4)
 
 /// A few questions, then a plan with up to three stops on a timeline and its total price.
+/// Sprint 4: six outing styles, "why this plan" and a reason under every stop, and "Make it again" always shows a new plan.
 struct PlannerView: View {
     @Environment(CatalogViewModel.self) private var catalog
+    @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = PlannerViewModel()
 
@@ -167,15 +191,16 @@ struct PlannerView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     hero
-                    question(1, L.t("مع منو؟", "Who's going?")) {
+                    question(1, L.t("مع من ستذهب؟", "Who's going?")) {
                         tiles(PlannerViewModel.Who.allCases, selected: viewModel.who, icon: whoIcon) { viewModel.who = $0 }
                         if viewModel.who != .alone { peopleRow }
                     }
                     question(2, L.t("متى؟", "When?")) {
                         tiles(PlannerViewModel.When.allCases, selected: viewModel.when, icon: whenIcon) { viewModel.when = $0 }
                     }
-                    question(3, L.t("شنو المود؟", "What's the mood?")) {
-                        tiles(PlannerViewModel.Mood.allCases, selected: viewModel.mood, icon: moodIcon) { viewModel.mood = $0 }
+                    question(3, L.t("نوع النزهة", "Outing style")) {
+                        styleGrid
+                        mixTile
                     }
                     question(4, L.t("الميزانية للمجموعة", "Budget for the group")) {
                         WrapLayout(spacing: 8) {
@@ -188,9 +213,13 @@ struct PlannerView: View {
                     if !viewModel.plan.isEmpty {
                         planCard.id("plan")
                             .transition(.move(edge: .bottom).combined(with: .opacity))
+                        if viewModel.noneLeft {
+                            noneLeftNote.id("noneLeft")
+                                .transition(.opacity)
+                        }
                     } else if viewModel.hasSearched {
-                        EmptyStateView(icon: "map", title: L.t("ما لقينا شي يناسبك", "Nothing fits"),
-                                       message: L.t("جرّب ميزانية أكبر أو مود ثاني.", "Try a bigger budget or another mood."))
+                        EmptyStateView(icon: "map", title: L.t("لم نجد ما يناسبك", "Nothing fits"),
+                                       message: L.t("جرّب ميزانية أكبر أو وقتاً آخر.", "Try a bigger budget or another time."))
                             .card()
                     }
                 }
@@ -204,28 +233,43 @@ struct PlannerView: View {
                     withAnimation(.spring(duration: 0.45)) { viewModel.makePlan(catalog: catalog) }
                     Task {
                         try? await Task.sleep(for: .milliseconds(150)) // let the plan appear first
-                        withAnimation(.easeInOut(duration: 0.5)) { proxy.scrollTo("plan", anchor: .top) }
+                        withAnimation(.easeInOut(duration: 0.5)) {
+                            if viewModel.noneLeft {
+                                proxy.scrollTo("noneLeft", anchor: .bottom)
+                            } else {
+                                proxy.scrollTo("plan", anchor: .top)
+                            }
+                        }
                     }
                 } label: {
-                    Label(viewModel.plan.isEmpty ? L.t("سوّ لي خطة", "Make my plan") : L.t("خطة ثانية", "Make it again"),
-                          systemImage: "wand.and.stars")
+                    Label(buttonTitle, systemImage: viewModel.plan.isEmpty ? "map.fill" : "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(GoldButtonStyle())
-                .sensoryFeedback(.success, trigger: viewModel.plan.count)
+                .disabled(viewModel.noneLeft || !viewModel.canPlan)
+                .opacity(viewModel.noneLeft || !viewModel.canPlan ? 0.55 : 1)
+                .sensoryFeedback(.success, trigger: viewModel.planNumber) { _, new in new > 0 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(.bar)
             }
         }
         .onChange(of: answers) { withAnimation { viewModel.reset() } }
-        .navigationTitle(L.t("خطط طلعتك", "Plan your outing"))
+        .navigationTitle(L.t("خطّط نزهتك", "Plan your outing"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L.t("إغلاق", "Close")) { dismiss() } } }
         .appDestinations()
     }
 
-    /// All the answers together, to notice when one of them changes.
+    /// All the answers together, to notice when one of them changes (the styles of a mix too).
     private var answers: [Int] {
-        [viewModel.who.id, viewModel.when.id, viewModel.mood.id, viewModel.budget.id, viewModel.people]
+        [viewModel.who.id, viewModel.when.id, viewModel.mood.id, viewModel.budget.id, viewModel.people,
+         viewModel.isMix ? 1 : 0] + viewModel.mixMoods.map(\.id)
+    }
+
+    /// "Make my plan" first, then "Make it again" (Sprint 4: it always gives another plan), and a clear end.
+    private var buttonTitle: String {
+        if !viewModel.canPlan { return L.t("اختر نوعين على الأقل للمزيج", "Pick at least 2 styles to mix") }
+        if viewModel.plan.isEmpty { return L.t("أعدّ لي خطة", "Make my plan") }
+        return viewModel.noneLeft ? L.t("لا توجد خطط أخرى", "No other plans") : L.t("خطة أخرى", "Make it again")
     }
 
     private var hero: some View {
@@ -236,9 +280,9 @@ struct PlannerView: View {
                 .frame(width: 54, height: 54)
                 .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(L.t("طلعة على كيفك", "Your outing, your way")).font(.app(18, .bold))
-                Text(L.t("جاوب ٤ أسئلة ونرتب لك ٣ محطات تناسب وقتك وميزانيتك.",
-                         "Answer 4 quick questions and we'll line up 3 stops that fit your time and budget."))
+                Text(L.t("نزهتك كما تحب", "Your outing, your way")).font(.app(18, .bold))
+                Text(L.t("أجب عن ٤ أسئلة وسنرتّب لك ٣ محطات تناسب نوع نزهتك ووقتك وميزانيتك.",
+                         "Answer 4 quick questions and we'll line up 3 stops that fit your style, time and budget."))
                     .font(.app(13)).opacity(0.9)
             }
             Spacer(minLength: 0)
@@ -286,6 +330,117 @@ struct PlannerView: View {
         }
     }
 
+    /// Sprint 4: the six outing styles, three in a row, each with a short hint under its name.
+    /// Final polish: with "Mix" on, two or three of them can be chosen, and each one shows a tick.
+    private var styleGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(PlannerViewModel.Mood.allCases) { style in
+                let on = viewModel.isMix ? viewModel.mixMoods.contains(style) : style == viewModel.mood
+                // When a mix has three styles, the others rest until one is taken out.
+                let full = viewModel.isMix && !on && viewModel.mixMoods.count >= PlannerViewModel.maxMix
+                Button {
+                    withAnimation(.snappy) {
+                        if viewModel.isMix { viewModel.toggleInMix(style) } else { viewModel.mood = style }
+                    }
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: moodIcon(style)).font(.system(size: 20, weight: .semibold))
+                            .symbolEffect(.bounce, value: on)
+                        Text(style.title).font(.app(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(style.hint)
+                            .font(.app(10))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2, reservesSpace: true)
+                            .minimumScaleFactor(0.85)
+                            .foregroundStyle(on ? Color.white.opacity(0.85) : Theme.muted)
+                    }
+                    .padding(.horizontal, 6).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(on ? Theme.teal : Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(on ? Theme.teal : Theme.line))
+                    .overlay(alignment: .topTrailing) {
+                        if viewModel.isMix {
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(on ? Color.white : Theme.muted.opacity(0.6))
+                                .padding(6)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .foregroundStyle(on ? .white : Theme.ink)
+                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(full)
+                .opacity(full ? 0.45 : 1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L.line(style.title, style.hint))
+                .accessibilityHint(full ? L.t("المزيج مكتمل بثلاثة أنواع. أزل نوعاً لاختيار هذا.",
+                                              "The mix is full with 3 styles. Remove one to pick this.") : "")
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+    }
+
+    /// Final polish: "Mix" puts two or three styles in one plan, such as Heritage + Fun, for any group.
+    private var mixTile: some View {
+        let on = viewModel.isMix
+        let title = L.t("مزيج", "Mix")
+        let hint = L.t("اجمع نوعين أو ثلاثة في خطة واحدة، مثل تراث + ترفيه", "Put 2 or 3 styles in one plan, like Heritage + Fun")
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.snappy) { viewModel.setMix(!on) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .symbolEffect(.bounce, value: on)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.app(14, .bold))
+                        Text(hint)
+                            .font(.app(11))
+                            .foregroundStyle(on ? Color.white.opacity(0.85) : Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: on ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.system(size: 20, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(on ? Theme.teal : Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(on ? Theme.teal : Theme.line))
+                .foregroundStyle(on ? .white : Theme.ink)
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.line(title, hint))
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+
+            if on {
+                Label(mixStatus, systemImage: viewModel.canPlan ? "checkmark.circle" : "hand.tap")
+                    .font(.app(12, .semibold))
+                    .foregroundStyle(viewModel.canPlan ? Theme.tealText : Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// Final polish: what the mix has so far, or what it still needs.
+    private var mixStatus: String {
+        let names = viewModel.mixMoods.map(\.title).joined(separator: " + ")
+        switch viewModel.mixMoods.count {
+        case 0: return L.t("اختر نوعين أو ثلاثة من الأنواع أعلاه.", "Pick 2 or 3 of the styles above.")
+        case 1: return L.t("اخترت «\(names)»، فاختر نوعاً آخر على الأقل.", "You picked \(names). Pick at least one more.")
+        case PlannerViewModel.maxMix: return L.t("مزيجك: \(names) (ثلاثة أنواع كحد أقصى)", "Your mix: \(names) (3 at most)")
+        default: return L.t("مزيجك: \(names)", "Your mix: \(names)")
+        }
+    }
+
     private var peopleRow: some View {
         HStack {
             Label(L.t("عدد الأشخاص", "People"), systemImage: "person.2").font(.app(14, .semibold))
@@ -306,7 +461,14 @@ struct PlannerView: View {
         switch w { case .morning: "sunrise.fill"; case .afternoon: "sun.max.fill"; case .evening: "moon.stars.fill" }
     }
     private func moodIcon(_ m: PlannerViewModel.Mood) -> String {
-        switch m { case .fun: "party.popper.fill"; case .heritage: "building.columns.fill"; case .learn: "book.fill"; case .food: "fork.knife" }
+        switch m {
+        case .fun: "party.popper.fill"
+        case .adventure: "figure.climbing"
+        case .heritage: "building.columns.fill"
+        case .relax: "leaf.fill"
+        case .learn: "book.fill"
+        case .food: "fork.knife"
+        }
     }
 
     // MARK: The plan
@@ -315,15 +477,26 @@ struct PlannerView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.isTomorrow ? L.t("خطتك باجر", "Your plan for tomorrow") : L.t("خطتك اليوم", "Your plan for today"))
+                    Text(viewModel.isTomorrow ? L.t("خطتك غداً", "Your plan for tomorrow") : L.t("خطتك اليوم", "Your plan for today"))
                         .font(.app(18, .bold))
-                    Text(L.t("\(viewModel.plan.count) محطات · \(viewModel.groupSize) أشخاص",
+                    Text(L.t("المحطات: \(viewModel.plan.count) · الأشخاص: \(viewModel.groupSize)",
                              "\(L.plural(viewModel.plan.count, "stop", "stops")) · \(L.plural(viewModel.groupSize, "person", "people"))"))
                         .font(.app(12)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(Theme.success)
+                // Sprint 4: the number changes with every new plan, so the user sees it is another one.
+                if viewModel.planNumber > 1 {
+                    Text(L.t("الخطة \(viewModel.planNumber)", "Plan \(viewModel.planNumber)"))
+                        .font(.app(12, .bold)).foregroundStyle(Theme.goldText)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Theme.gold.opacity(0.15), in: Capsule())
+                        .contentTransition(.numericText())
+                } else {
+                    Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(Theme.success)
+                }
             }
+
+            whyBox
 
             VStack(spacing: 0) {
                 ForEach(Array(viewModel.plan.enumerated()), id: \.element.id) { index, stop in
@@ -333,14 +506,94 @@ struct PlannerView: View {
 
             costBox
 
-            Label(L.t("الأوقات مقترحة حسب ساعات العمل. تأكد قبل لا تروح.", "Times are suggested from the opening hours. Check before you go."),
+            // Final polish: keep the plan in Profile; F4: send it to the people going, with its times, places and total.
+            HStack(spacing: 10) {
+                saveButton
+                ShareLink(item: planText) {
+                    Label(L.t("شارك", "Share"), systemImage: "square.and.arrow.up")
+                        .font(.app(15, .semibold))
+                        .foregroundStyle(Theme.tealText)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            if viewModel.isSaved {
+                Label(L.t("تجدها في الملف الشخصي، ضمن «خططي للنزهات».", "Find it in Profile, under My outing plans."),
+                      systemImage: "person.crop.circle")
+                    .font(.app(12, .semibold)).foregroundStyle(Theme.successText)
+                    .transition(.opacity)
+            } else if let problem = viewModel.saveError {
+                Text(problem).font(.app(12)).foregroundStyle(Theme.dangerText)
+            }
+
+            Label(L.t("الأوقات مقترحة حسب ساعات العمل. تأكّد منها قبل الذهاب.", "Times are suggested from the opening hours. Check before you go."),
                   systemImage: "info.circle")
                 .font(.app(11)).foregroundStyle(Theme.muted)
         }
         .card(padding: 16)
+        .sensoryFeedback(.selection, trigger: viewModel.changeNumber)
     }
 
-    /// One stop on the timeline: time, a dot and line, then the place card.
+    /// Final polish: keeps the plan in Profile › My outing plans, on this phone.
+    @ViewBuilder private var saveButton: some View {
+        if let uid = session.user?.id {
+            let saved = viewModel.isSaved
+            Button {
+                withAnimation(.snappy) { viewModel.save(for: uid) }
+            } label: {
+                Label(saved ? L.t("محفوظة", "Saved") : L.t("احفظ الخطة", "Save plan"),
+                      systemImage: saved ? "checkmark.circle.fill" : "bookmark")
+                    .font(.app(15, .semibold))
+                    .foregroundStyle(saved ? Theme.successText : Color.white)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(saved ? Theme.success.opacity(0.14) : Theme.teal,
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(saved)
+            .sensoryFeedback(.success, trigger: saved) { _, new in new }
+            .accessibilityHint(saved ? "" : L.t("تجدها بعد الحفظ في الملف الشخصي", "After saving, find it in Profile"))
+        }
+    }
+
+    /// F4: the plan as a short message: one line per stop, then the total.
+    private var planText: String {
+        let heading = viewModel.isTomorrow ? L.t("خطتنا غداً من ديرتنا:", "Our plan for tomorrow, from Diratna:")
+                                           : L.t("خطتنا اليوم من ديرتنا:", "Our plan for today, from Diratna:")
+        let stops = viewModel.plan.map { stop in
+            "• \(Fmt.hour(stop.hour)): \(stop.item.title) (\(stop.item.area))"
+        }
+        let price = viewModel.hasUnknownPrices ? L.t("\(Fmt.price(viewModel.total)) + تذاكر", "\(Fmt.price(viewModel.total)) + tickets")
+                                               : Fmt.price(viewModel.total)
+        let total = L.t("المجموع لـ \(viewModel.groupSize): \(price)", "Total for \(viewModel.groupSize): \(price)")
+        return ([heading] + stops + [total]).joined(separator: "\n")
+    }
+
+    /// Sprint 4: why this plan fits the answers. Apple Intelligence words it when it is on the device.
+    private var whyBox: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "lightbulb.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(Theme.teal, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
+                Text(L.t("لماذا هذه الخطة؟", "Why this plan?")).font(.app(14, .bold))
+            }
+            Text(viewModel.summary)
+                .font(.app(13)).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+                .animation(.easeInOut, value: viewModel.summary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// One stop on the timeline: time, a dot and line, then the place card with why it was chosen.
     private func stopRow(_ stop: PlannerViewModel.Stop, isLast: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 0) {
@@ -352,24 +605,94 @@ struct PlannerView: View {
                     Rectangle().fill(Theme.line).frame(width: 2).frame(maxHeight: .infinity)
                 }
             }
-            NavigationLink(value: stop.item) {
-                HStack(spacing: 12) {
-                    ItemThumb(item: stop.item, corner: 12).frame(width: 64, height: 64)
-                    VStack(alignment: .leading, spacing: 4) {
-                        CategoryTag(text: stop.item.category.title, color: stop.item.category.color)
-                        Text(stop.item.title).font(.app(14, .bold)).lineLimit(2).multilineTextAlignment(.leading)
-                        Text(stop.item.priceNote ?? Fmt.price(viewModel.cost(of: stop.item)))
-                            .font(.app(12, .bold)).foregroundStyle(stop.item.category.textColor)
+            VStack(alignment: .leading, spacing: 6) {
+                NavigationLink(value: stop.item) {
+                    HStack(spacing: 12) {
+                        ItemThumb(item: stop.item, corner: 12).frame(width: 64, height: 64)
+                        VStack(alignment: .leading, spacing: 4) {
+                            CategoryTag(text: stop.item.category.title, color: stop.item.category.color)
+                            Text(stop.item.title).font(.app(14, .bold)).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(stop.item.priceNote ?? Fmt.price(viewModel.cost(of: stop.item)))
+                                .font(.app(12, .bold)).foregroundStyle(stop.item.category.textColor)
+                            reasonChips(stop.item)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.muted)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.forward").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.muted)
+                    .padding(10)
+                    .background(Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .padding(10)
-                .background(Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .buttonStyle(.plain)
+                changeButton(stop)
+                if let note = viewModel.changeNote, note.hour == stop.hour {
+                    Label(note.text, systemImage: "info.circle")
+                        .font(.app(11)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                }
             }
-            .buttonStyle(.plain)
             .padding(.bottom, isLast ? 0 : 12)
         }
+    }
+
+    /// Final polish: puts another place at this time. It can be pressed again and again until the user likes the stop.
+    private func changeButton(_ stop: PlannerViewModel.Stop) -> some View {
+        Button {
+            withAnimation(.snappy) { viewModel.change(stop, catalog: catalog) }
+        } label: {
+            Label(L.t("غيّر هذا النشاط", "Change this activity"), systemImage: "arrow.triangle.2.circlepath")
+                .font(.app(12, .semibold))
+                .foregroundStyle(Theme.tealText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 34)
+                .background(Theme.tealLight, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L.t("غيّر نشاط الساعة \(Fmt.hour(stop.hour))", "Change the \(Fmt.hour(stop.hour)) activity"))
+        .accessibilityHint(L.t("يضع نشاطاً آخر يناسب هذا الوقت", "Puts another activity that fits this time"))
+    }
+
+    /// Sprint 4: the chosen style when the stop is that style (or "another idea" when it is not), plus a few facts.
+    /// Final polish: in a mix, the style of the mix this stop is.
+    private func reasonChips(_ item: Item) -> some View {
+        let style = viewModel.style(of: item)
+        return WrapLayout(spacing: 4) {
+            Label(style?.title ?? L.t("فكرة أخرى", "Another idea"),
+                  systemImage: style.map { moodIcon($0) } ?? "lightbulb")
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(style != nil ? Theme.tealLight : Theme.card, in: Capsule())
+                .foregroundStyle(style != nil ? Theme.tealText : Theme.muted)
+            ForEach(viewModel.reasons(for: item), id: \.self) { fact in
+                Text(fact)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Theme.card, in: Capsule())
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .font(.app(10, .semibold))
+        .lineLimit(1)
+    }
+
+    /// Sprint 4: shown when every plan for these answers was already shown.
+    private var noneLeftNote: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L.t("عرضنا لك كل الخطط المتاحة لهذه الاختيارات. غيّر أحد الاختيارات، أو ابدأ من جديد لتراها مرة أخرى.",
+                      "You've seen every plan for these choices. Change a choice, or start over to see them again."),
+                  systemImage: "tray")
+                .font(.app(13)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(L.t("ابدأ من جديد", "Start over")) {
+                withAnimation(.spring(duration: 0.45)) { viewModel.startOver(catalog: catalog) }
+            }
+            .font(.app(13, .semibold))
+            .foregroundStyle(Theme.tealText)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
     }
 
     /// Total for the group, and a bar showing how much of the budget it uses.
@@ -384,12 +707,12 @@ struct PlannerView: View {
             if let limit = viewModel.budget.limit, limit > 0 {
                 ProgressView(value: min(viewModel.total, limit), total: limit).tint(Theme.gold)
                 if let left = viewModel.left, left > 0 {
-                    Text(L.t("باقي لك \(Fmt.price(left)) من الميزانية", "\(Fmt.price(left)) left from your budget"))
+                    Text(L.t("يتبقى لك \(Fmt.price(left)) من الميزانية", "\(Fmt.price(left)) left from your budget"))
                         .font(.app(12, .semibold)).foregroundStyle(Theme.successText)
                 }
             }
             if viewModel.hasUnknownPrices {
-                Text(L.t("بعض الأماكن سعرها يختلف وما انحسبت في المجموع.", "Some places have prices that vary, so they are not in the total."))
+                Text(L.t("أسعار بعض الأماكن متغيرة، لذلك لم تُحتسب في المجموع.", "Some places have prices that vary, so they are not in the total."))
                     .font(.app(11)).foregroundStyle(Theme.muted)
             }
         }

@@ -2,44 +2,118 @@
 
 import SwiftUI
 
-/// The picture and greeting change with the time of day.
+/// The picture and greeting change with the time of day, on Bahrain time, following the real sun
+/// in Manama (`PrayerTime`: sunrise, Asr with shadow factor 1, and Maghrib):
+/// - 12:00 AM – sunrise: night. "Good morning" with a Bahrain night photo, because the sun is not up yet.
+/// - sunrise – 6:59 AM: first light. "Good morning" with a sunrise photo.
+/// - 7:00 AM – 11:59 AM: morning. "Good morning" with a daytime photo.
+/// - 12:00 PM – Asr: afternoon. "Good afternoon" (مساء النور) with a midday photo.
+/// - Asr – Maghrib: golden hour. "Good evening" with a sunset photo.
+/// - Maghrib – 11:59 PM: evening. "Good evening" with a city-lights photo.
+/// Within each part, the day of the year picks one of its photos, so the header changes day to day.
 enum DayPart {
-    case morning, afternoon, evening
+    case night, sunrise, morning, afternoon, golden, evening
 
     /// The part of the day right now.
-    static var now: DayPart {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: .morning
-        case 12..<17: .afternoon
-        default: .evening
-        }
+    static var now: DayPart { at(Date()) }
+
+    /// The part of the day at a given moment.
+    static func at(_ date: Date) -> DayPart {
+        let calendar = PrayerTime.calendar
+        let day = calendar.startOfDay(for: date)
+        if date < PrayerTime.sunrise(on: date) { return .night }
+        if date < day.addingTimeInterval(7 * 3600) { return .sunrise }
+        if date < day.addingTimeInterval(12 * 3600) { return .morning }
+        if date < PrayerTime.asr(on: date) { return .afternoon }
+        if date < PrayerTime.maghrib(on: date) { return .golden }
+        return .evening
+    }
+
+    /// The next moment the part of the day changes: sunrise, 7:00 AM, 12:00 PM, Asr, Maghrib or midnight.
+    static func nextChange(after date: Date) -> Date {
+        let calendar = PrayerTime.calendar
+        let day = calendar.startOfDay(for: date)
+        let midnight = calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(24 * 3600)
+        let changes = [PrayerTime.sunrise(on: date), day.addingTimeInterval(7 * 3600),
+                       day.addingTimeInterval(12 * 3600), PrayerTime.asr(on: date),
+                       PrayerTime.maghrib(on: date), midnight].sorted()
+        return changes.first { $0 > date } ?? midnight
     }
 
     var greeting: String {
-        self == .morning ? L.t("صباح الخير", "Good morning") : L.t("مساء الخير", "Good evening")
+        switch self {
+        case .night, .sunrise, .morning: L.t("صباح الخير", "Good morning")
+        case .afternoon: L.t("مساء النور", "Good afternoon")
+        case .golden, .evening: L.t("مساء الخير", "Good evening")
+        }
     }
 
     var question: String {
         switch self {
-        case .morning: L.t("يوم جديد.. وين نبدأ؟", "A new day. Where shall we start?")
-        case .afternoon: L.t("وين بتروح اليوم؟", "Where to today?")
-        case .evening: L.t("وين السهرة الليلة؟", "Where to tonight?")
+        case .night: L.t("تخطّط ليومك؟", "Planning your day?")
+        case .sunrise: L.t("الشمس توّها طالعة.. نبدأ؟", "The sun is just up. Shall we start?")
+        case .morning: L.t("يوم جديد.. من أين نبدأ؟", "A new day. Where shall we start?")
+        case .afternoon: L.t("إلى أين اليوم؟", "Where to today?")
+        case .golden: L.t("إلى أين قبل المغرب؟", "Where to before sunset?")
+        case .evening: L.t("إلى أين الليلة؟", "Where to tonight?")
         }
     }
 
     var icon: String {
         switch self {
-        case .morning: "sun.horizon.fill"
+        case .night: "moon.stars.fill"
+        case .sunrise: "sunrise.fill"
+        case .morning: "sun.max.fill"
         case .afternoon: "sun.max.fill"
-        case .evening: "moon.stars.fill"
+        case .golden: "sunset.fill"
+        case .evening: "moon.fill"
         }
     }
 
-    var photo: String {
+    /// This part's photos, by asset name. The day of the year picks one, so the header changes daily.
+    var photoNames: [String] {
         switch self {
-        case .morning: "home_morning"
-        case .afternoon: "bahrain_fort_hero"
-        case .evening: "home_evening"
+        case .night: ["header_night_1", "header_night_2", "header_night_3", "header_night_4"]
+        case .sunrise: ["header_sunrise_1", "header_sunrise_2"]
+        case .morning: ["header_morning_1", "header_morning_2", "header_morning_3"]
+        case .afternoon: ["header_afternoon_1", "header_afternoon_2", "header_afternoon_3"]
+        case .golden: ["header_golden_1", "header_golden_2", "header_golden_3"]
+        case .evening: ["header_evening_1", "header_evening_2", "header_evening_3"]
+        }
+    }
+
+    /// The photo used before the header sets existed, and whenever a set photo is missing.
+    var legacyPhoto: String {
+        switch self {
+        case .night, .evening: "home_evening"    // Manama skyline at night
+        case .sunrise, .morning: "home_morning"  // Bahrain in the morning
+        case .afternoon: "bahrain_fort_hero"     // Bahrain Fort at midday
+        case .golden: "home_sunset"              // late light over Muharraq
+        }
+    }
+
+    /// A real photo of Bahrain for this part, picked by the day of the year.
+    func photo(on date: Date) -> String {
+        let names = photoNames
+        let day = PrayerTime.calendar.ordinality(of: .day, in: .year, for: date) ?? 1
+        let name = names[day % names.count]
+        return AppAsset.exists(name) ? name : legacyPhoto
+    }
+
+    /// Today's photo (for places that show the header photo without a timeline, such as Profile).
+    var photo: String { photo(on: Date()) }
+}
+
+/// Wakes the Home header only when the part of the day changes (sunrise, 7:00 AM, 12:00 PM, Asr,
+/// Maghrib and midnight), so the greeting stays right when the app is left open, without a timer
+/// running every second.
+struct DayPartSchedule: TimelineSchedule {
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next: Date? = startDate
+        return AnyIterator {
+            guard let current = next else { return nil }
+            next = DayPart.nextChange(after: current)
+            return current
         }
     }
 }
@@ -53,26 +127,29 @@ struct HomeHeader: View {
     /// Height of the status bar, so the photo can reach the top of the screen.
     let topInset: CGFloat
 
-    private let part = DayPart.now
-
     var body: some View {
-        VStack(spacing: 0) {
-            banner
-            PointsCard(points: points)
-                .padding(.horizontal)
-                .padding(.top, -44) // floats over the waves
+        // F2: the greeting and photo follow the time of day, and change by themselves when the app stays open.
+        TimelineView(DayPartSchedule()) { context in
+            let part = DayPart.at(context.date)
+            VStack(spacing: 0) {
+                banner(part, date: context.date)
+                PointsCard(points: points)
+                    .padding(.horizontal)
+                    .padding(.top, -44) // floats over the waves
+            }
+            .animation(.easeInOut(duration: 1.6), value: part) // crossfades photo and greeting at each boundary
         }
     }
 
     // MARK: Banner
 
-    private var banner: some View {
+    private func banner(_ part: DayPart, date: Date) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image("LogoWhite").resizable().scaledToFit().frame(height: 58)
-                    .accessibilityLabel("Diratna")
+                    .accessibilityLabel(L.t("ديرتنا", "Diratna"))
                 Spacer()
-                Label(Fmt.fullDay(Date()), systemImage: part.icon)
+                Label(Fmt.fullDay(date), systemImage: part.icon)
                     .font(.app(12, .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 9)
                     .background(.black.opacity(0.3), in: Capsule())
@@ -92,7 +169,7 @@ struct HomeHeader: View {
         .padding(.top, 10)
         .padding(.bottom, 118)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { photo }
+        .background { photo(part, date: date) }
     }
 
     /// Looks like a text field and opens the search screen.
@@ -118,18 +195,23 @@ struct HomeHeader: View {
     private var liveLabel: some View {
         HStack(spacing: 8) {
             Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(Theme.gold)
-            Text(L.t("\(liveCount) شغّالة الحين في البحرين", "\(liveCount) happening now in Bahrain"))
+            Text(L.t("يُقام الآن في البحرين: \(liveCount)", "\(liveCount) happening now in Bahrain"))
         }
         .font(.app(13, .semibold))
         .accessibilityElement(children: .combine)
     }
 
     /// The Bahrain photo. It reaches behind the status bar and stretches when the page is pulled down.
-    private var photo: some View {
+    /// A dark gradient keeps the white text readable on bright morning and midday photos, in light and dark mode.
+    private func photo(_ part: DayPart, date: Date) -> some View {
         Color.clear
-            .overlay { Image(part.photo).resizable().scaledToFill() }
             .overlay {
-                LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.25), Theme.tealDark.opacity(0.6)],
+                Image(part.photo(on: date)).resizable().scaledToFill()
+                    .id(part) // a new identity at each boundary, so the swap fades instead of snapping
+                    .transition(.opacity)
+            }
+            .overlay {
+                LinearGradient(colors: [.black.opacity(0.6), .black.opacity(0.35), Theme.tealDark.opacity(0.65)],
                                startPoint: .top, endPoint: .bottom)
             }
             .clipped()
@@ -188,8 +270,15 @@ struct PointsCard: View {
     }
 
     private var message: String {
-        guard let next else { return L.t("تقدر تستبدل أي مكافأة!", "You can redeem any reward!") }
-        return L.t("باقي \(next.cost - points) نقطة على: \(next.title)", "\(next.cost - points) points to go: \(next.title)")
+        guard let next else { return L.t("يمكنك استبدال أي مكافأة!", "You can redeem any reward!") }
+        let left = next.cost - points
+        let leftText = L.arabicCount(left, one: "نقطة واحدة", two: "نقطتان", few: "نقاط", many: "نقطة")
+        return L.t("يتبقى \(leftText) للحصول على: \(next.title)", "\(L.plural(left, "point", "points")) to go: \(next.title)")
+    }
+
+    /// The word after the big number: «نقاط» for 3 to 10 points, «نقطة» otherwise ("point" or "points").
+    private var pointsWord: String {
+        L.t(L.arabicNoun(points, singular: "نقطة", plural: "نقاط"), points == 1 ? "point" : "points")
     }
 
     var body: some View {
@@ -199,7 +288,7 @@ struct PointsCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("\(points)").font(.app(26, .heavy)).foregroundStyle(Theme.ink)
-                        Text(L.t("نقطة", "points")).font(.app(13, .semibold)).foregroundStyle(Theme.goldText)
+                        Text(pointsWord).font(.app(13, .semibold)).foregroundStyle(Theme.goldText)
                     }
                     Text(message).font(.app(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                 }

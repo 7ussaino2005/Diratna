@@ -12,6 +12,8 @@ struct SocialSignInButtons: View {
     @Environment(SessionViewModel.self) private var session
     @Environment(\.colorScheme) private var scheme
     var type: UserType = .explorer
+    /// The sign-up answers for a new profile. Nil on the login screen.
+    var details: AccountDetails? = nil
 
     private var showApple: Bool { AppleSignInAvailability.isAvailable }
     private var showGoogle: Bool { GoogleSignInService.isAvailable }
@@ -20,7 +22,7 @@ struct SocialSignInButtons: View {
         if showApple || showGoogle {
             VStack(spacing: 14) {
                 divider
-                if showApple { AppleSignInButton(type: type) }
+                if showApple { AppleSignInButton(type: type, details: details) }
                 if showGoogle { googleButton }
             }
         }
@@ -39,7 +41,7 @@ struct SocialSignInButtons: View {
         GoogleSignInButton(scheme: scheme == .dark ? .dark : .light,
                            style: .wide,
                            state: session.isBusy ? .disabled : .normal) {
-            Task { await session.signInWithGoogle(as: type) }
+            Task { await session.signInWithGoogle(as: type, details: details) }
         }
         .frame(height: 52)
         .clipShape(RoundedRectangle(cornerRadius: 14))

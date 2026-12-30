@@ -19,17 +19,17 @@ struct AdminAccountsView: View {
         .overlay {
             if loadFailed {
                 VStack(spacing: 4) {
-                    EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل الحسابات", "Couldn't load accounts"),
+                    EmptyStateView(icon: "wifi.exclamationmark", title: L.t("تعذّر تحميل الحسابات", "Couldn't load accounts"),
                                    message: viewModel.errorMessage)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load() } }
+                    Button(L.t("حاول مرة أخرى", "Try again")) { Task { await viewModel.load() } }
                         .font(.app(15, .semibold))
                         .disabled(viewModel.isLoading)
                 }
             }
         }
         .searchable(text: $viewModel.search, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: L.t("ابحث بالاسم أو اسم المستخدم", "Search by name or username"))
+                    prompt: L.t("ابحث بالاسم أو البريد الإلكتروني", "Search by name or email"))
         .font(.app(15))
         .navigationTitle(L.t("الحسابات", "Accounts"))
         .task { await viewModel.load() }
@@ -60,7 +60,7 @@ struct AdminAccountsView: View {
         }
         Section {
             if viewModel.shown.isEmpty && !viewModel.isLoading && viewModel.errorMessage == nil {
-                Text(L.t("ما في حسابات هني", "No accounts here")).foregroundStyle(Theme.muted)
+                Text(L.t("لا توجد حسابات هنا", "No accounts here")).foregroundStyle(Theme.muted)
             }
             ForEach(viewModel.shown) { account in
                 NavigationLink {
@@ -73,7 +73,7 @@ struct AdminAccountsView: View {
     }
 }
 
-/// One account in the list: photo, name, username, type and status.
+/// One account in the list: photo, name, email, type and status.
 private struct AccountRow: View {
     let account: AppUser
     let isMe: Bool
@@ -87,7 +87,7 @@ private struct AccountRow: View {
                 Text(isMe ? L.line(account.fullName, L.t("أنت", "You")) : account.fullName)
                     .font(.app(15, .semibold))
                     .lineLimit(1)
-                Text(L.line(L.code("@" + account.username), account.type.title))
+                Text(L.line(L.code(account.email), account.type.title))
                     .font(.app(12)).foregroundStyle(Theme.muted)
                     .lineLimit(2)
             }
@@ -109,6 +109,8 @@ struct AdminAccountDetailView: View {
     /// The status the admin is about to give: opens the reason sheet.
     @State private var target: AccountStatus?
     @State private var confirmRestore = false
+    /// Final polish: the type the admin is about to give: opens the confirmation.
+    @State private var newRole: UserType?
     @State private var working = false
 
     private var account: AppUser? { viewModel.account(id: accountID) }
@@ -124,7 +126,7 @@ struct AdminAccountDetailView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(account.fullName).font(.app(19, .bold))
-                            Text(L.code("@" + account.username)).font(.app(13)).foregroundStyle(Theme.muted)
+                            Text(L.code(account.email)).font(.app(13)).foregroundStyle(Theme.muted)
                             AccessPill(status: account.status)
                         }
                     }
@@ -132,18 +134,50 @@ struct AdminAccountDetailView: View {
                 }
                 Section(L.t("البيانات", "Details")) {
                     LabeledContent(L.t("نوع الحساب", "Account type"), value: account.type.title)
-                    LabeledContent(L.t("الإيميل", "Email"), value: account.email)
-                    if !account.phone.isEmpty { LabeledContent(L.t("الهاتف", "Phone"), value: L.code(account.phone)) }
+                    // Final polish: only an admin moves an account between the three types —
+                    // never their own account, never an admin's, never to admin (firestore.rules).
+                    if manageable {
+                        Menu {
+                            ForEach([UserType.explorer, .provider, .host], id: \.self) { role in
+                                if role != account.type {
+                                    Button(role.title, systemImage: role.icon) { newRole = role }
+                                }
+                            }
+                        } label: {
+                            Label(L.t("تغيير نوع الحساب", "Change account type"),
+                                  systemImage: "arrow.triangle.2.circlepath")
+                                .font(.app(15, .semibold))
+                                .foregroundStyle(Theme.tealText)
+                        }
+                        .disabled(working)
+                        .confirmationDialog(L.t("تغيير نوع الحساب؟", "Change the account type?"),
+                                            isPresented: Binding(get: { newRole != nil },
+                                                                 set: { if !$0 { newRole = nil } }),
+                                            titleVisibility: .visible, presenting: newRole) { role in
+                            Button(L.t("اجعله \(role.title)", "Make it \(role.title)")) {
+                                changeRole(account, to: role)
+                            }
+                        } message: { role in
+                            Text(role.isOrganizer
+                                 ? L.t("سيصبح الحساب «\(role.title)»، ويبدأ توثيق جديد قبل أن يضيف أي إعلان.",
+                                       "The account becomes \(role.title), and a fresh verification starts before it can add listings.")
+                                 : L.t("يعود الحساب مستكشفاً، ويُزال توثيق المنظّم.",
+                                       "The account goes back to Explorer, and the organizer verification is removed."))
+                        }
+                    }
+                    LabeledContent(L.t("البريد الإلكتروني", "Email"), value: account.email)
+                    if !account.details.summary.isEmpty { LabeledContent(L.t("عن الحساب", "About"), value: account.details.summary) }
+                    if !account.details.registration.isEmpty { LabeledContent(L.t("السجل التجاري", "CR number"), value: L.code(account.details.registration)) }
                     LabeledContent(L.t("النقاط", "Points"), value: "\(account.points)")
                 }
                 Section {
                     Label(account.status.detail, systemImage: account.status.icon)
                         .foregroundStyle(account.status.color)
                     if account.status != .active {
-                        AccessFacts(access: account.access, setBy: viewModel.username(ofAdmin: account.access.changedBy))
+                        AccessFacts(access: account.access, setBy: viewModel.name(ofAdmin: account.access.changedBy))
                     } else if account.access.status == .restricted {
                         // The end date passed, so the account is active again without an admin.
-                        Text(L.t("انتهت مدة التقييد، والحساب رجع نشط.", "The restriction ended by itself. The account is active again."))
+                        Text(L.t("انتهت مدة التقييد، وعاد الحساب نشطاً.", "The restriction ended by itself. The account is active again."))
                             .font(.app(13)).foregroundStyle(Theme.muted)
                     }
                 } header: {
@@ -151,8 +185,8 @@ struct AdminAccountDetailView: View {
                 } footer: {
                     if !manageable {
                         Text(account.id == session.user?.id
-                             ? L.t("ما تقدر تغيّر صلاحية حسابك.", "You can't change the access of your own account.")
-                             : L.t("حسابات الأدمن ما تتقيّد ولا تنحظر.", "Admin accounts can't be restricted or banned."))
+                             ? L.t("لا يمكنك تغيير صلاحية حسابك.", "You can't change the access of your own account.")
+                             : L.t("لا يمكن تقييد حسابات المشرفين أو حظرها.", "Admin accounts can't be restricted or banned."))
                     }
                 }
             }
@@ -175,13 +209,13 @@ struct AdminAccountDetailView: View {
         HStack(spacing: 12) {
             if account.status != .active {
                 Button { confirmRestore = true } label: {
-                    if working { ProgressView().tint(.white) } else { Label(L.t("رجّع الصلاحية", "Restore"), systemImage: "arrow.uturn.backward") }
+                    if working { ProgressView().tint(.white) } else { Label(L.t("أعِد الصلاحية", "Restore"), systemImage: "arrow.uturn.backward") }
                 }
                 .buttonStyle(PrimaryButtonStyle(color: Theme.success))
                 // On the button, so the question opens next to it.
-                .confirmationDialog(L.t("ترجّع الصلاحية الكاملة لـ \(account.fullName)؟", "Give \(account.fullName) full access again?"),
+                .confirmationDialog(L.t("هل تريد إعادة الصلاحية الكاملة إلى \(account.fullName)؟", "Give \(account.fullName) full access again?"),
                                     isPresented: $confirmRestore, titleVisibility: .visible) {
-                    Button(L.t("رجّع الصلاحية", "Restore access")) { change(account, to: .active) }
+                    Button(L.t("أعِد الصلاحية", "Restore access")) { change(account, to: .active) }
                 }
             }
             if account.status != .restricted {
@@ -203,6 +237,15 @@ struct AdminAccountDetailView: View {
         working = true
         Task {
             _ = await viewModel.setAccess(account, to: status, reasons: reasons, note: note, until: until, by: session.user)
+            working = false
+        }
+    }
+
+    /// Final polish: gives the account another type (explorer, provider or host).
+    private func changeRole(_ account: AppUser, to role: UserType) {
+        working = true
+        Task {
+            _ = await viewModel.setRole(account, to: role, by: session.user)
             working = false
         }
     }
@@ -230,16 +273,16 @@ struct AccessSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(L.line(account.fullName, L.code("@" + account.username))).font(.app(14, .semibold))
+                    Text(L.line(account.fullName, L.code(account.email))).font(.app(14, .semibold))
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L.t("هالحساب ما راح يقدر على:", "This account will lose:"))
+                        Text(L.t("لن يتمكن هذا الحساب من:", "This account will lose:"))
                         ForEach(target.blocked, id: \.self) { line in
                             Label(line, systemImage: "xmark.circle")
                         }
                     }
                 }
-                Section(L.t("السبب (يشوفه صاحب الحساب)", "Reason (the account owner sees it)")) {
+                Section(L.t("السبب (يراه صاحب الحساب)", "Reason (the account owner sees it)")) {
                     ForEach(AccessReason.allCases) { reason in
                         Button {
                             if selected.contains(reason) { selected.remove(reason) } else { selected.insert(reason) }
@@ -256,7 +299,7 @@ struct AccessSheet: View {
                     }
                 }
                 Section(L.t("ملاحظة (اختياري)", "Note (optional)")) {
-                    TextField(L.t("مثال: 3 إعلانات بمعلومات غلط", "e.g. three listings with wrong information"), text: $note, axis: .vertical)
+                    TextField(L.t("مثال: 3 إعلانات بمعلومات خاطئة", "e.g. three listings with wrong information"), text: $note, axis: .vertical)
                         .lineLimit(2...5)
                         .onChange(of: note) { if note.utf16.count > AccountAccess.noteLimit { note = AccountAccess.clip(note) } }
                 }
@@ -270,8 +313,8 @@ struct AccessSheet: View {
                         Text(L.t("المدة", "Duration"))
                     } footer: {
                         Text(length == .open
-                             ? L.t("يبقى مقيّد لين يرفعه أدمن.", "It stays restricted until an admin lifts it.")
-                             : L.t("التقييد ينتهي بروحه بعد المدة.", "The restriction ends by itself after this time."))
+                             ? L.t("يبقى الحساب مقيّداً حتى يرفع أحد المشرفين القيد.", "It stays restricted until an admin lifts it.")
+                             : L.t("ينتهي التقييد تلقائياً بعد انقضاء المدة.", "The restriction ends by itself after this time."))
                     }
                 }
             }

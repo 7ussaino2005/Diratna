@@ -91,6 +91,22 @@ nonisolated enum L {
     static func code(_ text: String) -> String { "\u{2066}\(text)\u{2069}" }
     /// "1 review" or "2 reviews".
     static func plural(_ count: Int, _ one: String, _ many: String) -> String { "\(count) \(count == 1 ? one : many)" }
+    /// Sprint 4: a number with the Arabic word in the form that number needs, for example
+    /// "دقيقة واحدة", "دقيقتين", "5 دقائق", "15 دقيقة". `hundreds` is the word after 100, 200…
+    /// (for example "يوم", where 11 to 99 take "يوماً"); it is the same as `many` when left out.
+    static func arabicCount(_ count: Int, one: String, two: String, few: String, many: String, hundreds: String? = nil) -> String {
+        let lastTwo = count % 100
+        if count == 1 { return one }
+        if count == 2 { return two }
+        if (3...10).contains(lastTwo) { return "\(count) \(few)" }
+        if (11...99).contains(lastTwo) { return "\(count) \(many)" }
+        return "\(count) \(hundreds ?? many)"
+    }
+    /// The Arabic word alone, for a number shown on its own just before it: the plural for 3 to 10
+    /// (5 «نقاط»), the singular otherwise (1, 20 or 250 «نقطة»).
+    static func arabicNoun(_ count: Int, singular: String, plural: String) -> String {
+        (3...10).contains(count % 100) ? plural : singular
+    }
 }
 
 // MARK: - Reusable modifiers

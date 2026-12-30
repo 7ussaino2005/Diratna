@@ -40,14 +40,16 @@ struct AdminInsights {
         total = requests.count
         approved = requests.filter { $0.status == .approved }.count
         rejected = requests.filter { $0.status == .rejected }.count
-        waiting = requests.filter { $0.status == .pending }.sorted { $0.createdAt < $1.createdAt }
+        // Waiting = pending review or accepted and awaiting the organizer's payment, so
+        // Approved + Rejected + Waiting always adds up to Total.
+        waiting = requests.filter { $0.status == .pending || $0.status == .priced }.sorted { $0.createdAt < $1.createdAt }
         late = waiting.filter { Self.daysWaiting($0, now: now) >= Self.lateAfterDays }
         kinds = ListingRequest.Kind.allCases.map { kind in
             let mine = requests.filter { $0.kind == kind }
             return KindRow(kind: kind,
                            approved: mine.filter { $0.status == .approved }.count,
                            rejected: mine.filter { $0.status == .rejected }.count,
-                           pending: mine.filter { $0.status == .pending }.count)
+                           pending: mine.filter { $0.status == .pending || $0.status == .priced }.count)
         }
         .filter { $0.total > 0 }
         .sorted { $0.total > $1.total }
@@ -68,25 +70,31 @@ struct AdminInsights {
 
     /// The ready-made reasons in both languages. A reason is saved as text in the language of the admin
     /// who wrote it, so both are needed to count it. Keep equal to `RequestsViewModel.rejectReasons`.
-    private static let knownReasons: [(ar: String, en: String)] = [
-        ("المعلومات ناقصة", "Missing information"),
-        ("الصور مو واضحة", "Photos are unclear"),
-        ("مكرر مع شي موجود", "Duplicates an existing listing"),
-        ("مخالف لشروط التطبيق", "Violates app terms"),
-        ("التواريخ أو الأسعار غلط", "Wrong dates or prices")
+    /// `oldAR` is the wording before the formal Arabic update, so reasons saved before it still count.
+    private static let knownReasons: [(ar: String, en: String, oldAR: String?)] = [
+        ("المعلومات ناقصة", "Missing information", nil),
+        ("الصور غير واضحة", "Photos are unclear", "الصور مو واضحة"),
+        ("مكرّر لإعلان موجود", "Duplicates an existing listing", "مكرر مع شي موجود"),
+        ("مخالف لشروط التطبيق", "Violates app terms", nil),
+        ("التواريخ أو الأسعار غير صحيحة", "Wrong dates or prices", "التواريخ أو الأسعار غلط")
     ]
+
+    /// Does a saved reason contain this ready-made reason, in either language or in the old wording?
+    private static func matches(_ text: String, _ known: (ar: String, en: String, oldAR: String?)) -> Bool {
+        text.contains(known.ar) || text.contains(known.en) || (known.oldAR.map { text.contains($0) } ?? false)
+    }
 
     /// Counts each reason. One request can have several, and a free note counts as "Other".
     private static func countReasons(_ requests: [ListingRequest]) -> [ReasonRow] {
         let texts = requests.filter { $0.status == .rejected }.compactMap(\.reason)
         var rows = knownReasons.map { known in
             ReasonRow(title: L.t(known.ar, known.en),
-                      count: texts.filter { $0.contains(known.ar) || $0.contains(known.en) }.count)
+                      count: texts.filter { matches($0, known) }.count)
         }
         let other = texts.filter { text in
-            !knownReasons.contains { text.contains($0.ar) || text.contains($0.en) }
+            !knownReasons.contains { matches(text, $0) }
         }.count
-        rows.append(ReasonRow(title: L.t("سبب ثاني", "Other"), count: other))
+        rows.append(ReasonRow(title: L.t("سبب آخر", "Other"), count: other))
         return rows.filter { $0.count > 0 }.sorted { $0.count > $1.count }
     }
 

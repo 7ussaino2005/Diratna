@@ -17,12 +17,12 @@ enum AISummaryService {
     /// Summarises the reviews of one item in two short sentences.
     static func summarize(reviews: [Review], itemTitle: String) async -> String {
         guard !reviews.isEmpty else {
-            return L.t("ما في تقييمات كافية للحين عشان نسوي ملخص.", "Not enough reviews yet to make a summary.")
+            return L.t("لا توجد تقييمات كافية بعد لإعداد ملخص.", "Not enough reviews yet to make a summary.")
         }
         if isModelAvailable {
             do {
                 let session = LanguageModelSession(instructions: L.t(
-                    "لخّص اللي قالوه الزوار في جملة أو جملتين قصيرتين باللهجة الخليجية. استخدم الكلام المكتوب في الآراء بس، ولا تزيد عليه شي. بدون مقدمات.",
+                    "لخّص ما قاله الزوار في جملة أو جملتين قصيرتين بالعربية الفصحى المبسطة. استخدم الكلام المكتوب في الآراء فقط، ولا تُضف إليه شيئاً. بدون مقدمات.",
                     "You summarise visitor reviews in one or two short sentences. Use only what the reviews say and add nothing. Mention a criticism only if a visitor wrote one; otherwise leave criticism out. No preamble."))
                 let joined = reviews.map { "(\($0.rating)/5) \($0.text)" }.joined(separator: "\n")
                 let response = try await session.respond(to: "\(itemTitle)\n\(joined)")
@@ -39,7 +39,7 @@ enum AISummaryService {
         guard isModelAvailable else { return facts }
         do {
             let session = LanguageModelSession(instructions: L.t(
-                "اشرح في جملة أو جملتين باللهجة الخليجية ليش هالاختيار حلو. استخدم المعلومات المعطاة بس ولا تزيد عليها.",
+                "اشرح في جملة أو جملتين بالعربية الفصحى المبسطة لماذا هذا الاختيار جيد. استخدم المعلومات المعطاة فقط ولا تُضف إليها شيئاً.",
                 "Explain in one or two friendly sentences why this is a good pick. Use only the facts given and add nothing."))
             return try await session.respond(to: "\(itemTitle)\n\(facts)").content
         } catch {

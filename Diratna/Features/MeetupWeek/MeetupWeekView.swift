@@ -45,7 +45,7 @@ struct MeetupWeekView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
-            Button(L.t("تمام", "OK"), role: .cancel) {}
+            Button(L.t("حسناً", "OK"), role: .cancel) {}
         } message: {
             Text(viewModel.message ?? "")
         }
@@ -98,7 +98,7 @@ struct MeetupWeekView: View {
                 }
                 .padding(.horizontal)
             }
-            Toggle(L.t("بس اللي فيها مقاعد", "Only with seats left"), isOn: $viewModel.onlyWithSeats)
+            Toggle(L.t("التجمعات التي بها مقاعد فقط", "Only with seats left"), isOn: $viewModel.onlyWithSeats)
                 .font(.app(14))
                 .padding(.horizontal)
         }
@@ -108,17 +108,17 @@ struct MeetupWeekView: View {
         if catalog.isLoading {
             ProgressView().frame(maxWidth: .infinity, minHeight: 200)
         } else if let error = catalog.errorMessage, catalog.items.isEmpty {
-            EmptyStateView(icon: "wifi.exclamationmark", title: L.t("ما قدرنا نحمّل التجمعات", "Couldn't load meetups"), message: error)
+            EmptyStateView(icon: "wifi.exclamationmark", title: L.t("تعذّر تحميل التجمعات", "Couldn't load meetups"), message: error)
         } else {
-            EmptyStateView(icon: "person.3", title: L.t("ما في تجمعات هني", "No meetups here"),
-                           message: L.t("جرّب يوم ثاني أو فئة ثانية", "Try another day or group"))
+            EmptyStateView(icon: "person.3", title: L.t("لا توجد تجمعات هنا", "No meetups here"),
+                           message: L.t("جرّب يوماً آخر أو فئة أخرى", "Try another day or group"))
         }
     }
 
     /// "Today", "Tomorrow" or "Sunday 27 December".
     private func title(of day: Date) -> String {
         if Calendar.current.isDateInToday(day) { return L.line(L.t("اليوم", "Today"), Fmt.day(day)) }
-        if Calendar.current.isDateInTomorrow(day) { return L.line(L.t("بكرة", "Tomorrow"), Fmt.day(day)) }
+        if Calendar.current.isDateInTomorrow(day) { return L.line(L.t("غداً", "Tomorrow"), Fmt.day(day)) }
         return Fmt.fullDay(day)
     }
 }
@@ -162,7 +162,7 @@ private struct MeetupWeekCard: View {
             if let point = item.meetPoint {
                 Label(point, systemImage: "bus").font(.app(13)).foregroundStyle(Theme.ink)
             }
-            Label(L.line(L.t("رسوم الباص", "Bus fee"), item.priceText), systemImage: "banknote")
+            Label(L.line(L.t("رسوم الحافلة", "Bus fee"), item.priceText), systemImage: "banknote")
                 .font(.app(13)).foregroundStyle(Theme.ink)
             if item.hasSeatLimit { seats }
         }
@@ -173,7 +173,7 @@ private struct MeetupWeekCard: View {
     private var seats: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(item.isFull ? L.t("مكتمل", "Full")
-                 : L.t("باقي \(item.seatsLeft) من \(item.capacity) مقعد", "\(item.seatsLeft) of \(item.capacity) seats left"))
+                 : L.t("المقاعد المتبقية: \(item.seatsLeft) من \(item.capacity)", "\(item.seatsLeft) of \(item.capacity) seats left"))
                 .font(.app(12, .semibold))
                 .foregroundStyle(item.isFull ? Theme.dangerText : (item.seatsLeft <= 5 ? Theme.goldText : Theme.successText))
             // `min` keeps the bar valid even if the saved number is higher than the capacity.
@@ -192,7 +192,7 @@ struct MeetupWeekLink: View {
                 Image(systemName: "calendar.badge.clock").font(.system(size: 20))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L.t("تجمعات الأسبوع", "Meetups this week")).font(.app(15, .bold))
-                    Text(L.t("شوف الأيام والمقاعد وخلنا نذكرك", "See days, seats and get a reminder")).font(.app(12)).opacity(0.85)
+                    Text(L.t("اطّلع على الأيام والمقاعد واحصل على تذكير", "See days, seats and get a reminder")).font(.app(12)).opacity(0.85)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer()

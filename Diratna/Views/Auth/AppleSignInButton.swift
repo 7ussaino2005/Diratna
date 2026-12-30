@@ -10,12 +10,13 @@ struct AppleSignInButton: View {
     @Environment(\.colorScheme) private var scheme
     /// The account type for a brand-new profile (Explorer on the login screen).
     var type: UserType = .explorer
+    var details: AccountDetails? = nil
 
     var body: some View {
         SignInWithAppleButton(.continue) { request in
             AppleSignInService.shared.configure(request)
         } onCompletion: { outcome in
-            Task { await session.signInWithApple(outcome, as: type) }
+            Task { await session.signInWithApple(outcome, as: type, details: details) }
         }
         .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
         .frame(height: 52)

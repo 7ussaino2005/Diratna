@@ -39,7 +39,7 @@ struct HobbyLogView: View {
                     emptyCard
                 } else if viewModel.loadFailed && !viewModel.isLoading {
                     // The reason is shown above. The log is not called empty before it was read once.
-                    Button(L.t("حاول مرة ثانية", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
+                    Button(L.t("حاول مرة أخرى", "Try again")) { Task { await viewModel.load(uid: session.user?.id) } }
                         .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity)
                 } else {
@@ -79,7 +79,7 @@ struct HobbyLogView: View {
                                    onFavourite: { favouriteOf = entry },
                                    onDelete: { deleting = entry })
                         // The question opens from the card that is about to be deleted.
-                        .confirmationDialog(L.t("تحذف هالنشاط من سجلك؟", "Delete this activity from your log?"),
+                        .confirmationDialog(L.t("هل تريد حذف هذا النشاط من سجلك؟", "Delete this activity from your log?"),
                                             isPresented: Binding(get: { deleting?.id == entry.id },
                                                                  set: { if !$0 { deleting = nil } }),
                                             titleVisibility: .visible) {
@@ -87,7 +87,7 @@ struct HobbyLogView: View {
                                 Task { await viewModel.delete(entry, uid: session.user?.id) }
                             }
                         } message: {
-                            Text(L.t("النقاط اللي أخذتها تبقى لك", "Points you already earned stay yours"))
+                            Text(L.t("تبقى لك النقاط التي حصلت عليها", "Points you already earned stay yours"))
                         }
                 }
             }
@@ -98,19 +98,19 @@ struct HobbyLogView: View {
     /// when today's three are used, or while the points are paused).
     private var emptyHint: String {
         if let user = session.user, viewModel.pointsForNextEntry(user) > 0 {
-            return L.t("أضف نشاط سويته من ديرتنا، وخذ 5 نقاط على كل نشاط جديد",
+            return L.t("أضف نشاطاً قمت به من ديرتنا، واحصل على 5 نقاط عن كل نشاط جديد",
                        "Add an activity you did from Diratna and earn 5 points for each new one")
         }
-        return L.t("أضف نشاط سويته من ديرتنا عشان يبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
+        return L.t("أضف نشاطاً قمت به من ديرتنا ليبقى في سجلك", "Add an activity you did from Diratna to keep it in your log")
     }
 
     private var emptyCard: some View {
         VStack(spacing: 12) {
             Image(systemName: "book.closed").font(.system(size: 40, weight: .light)).foregroundStyle(Theme.tealText)
-            Text(L.t("سجلك فاضي للحين", "Your log is empty")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
+            Text(L.t("سجلك فارغ حتى الآن", "Your log is empty")).font(.app(17, .bold)).foregroundStyle(Theme.ink)
             Text(emptyHint)
                 .font(.app(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            Button(L.t("أضف نشاط", "Add an activity")) { adding = .pick }
+            Button(L.t("أضف نشاطاً", "Add an activity")) { adding = .pick }
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, 4)
         }
@@ -192,16 +192,16 @@ struct HobbySummaryCard: View {
     /// How many entries can still earn points today.
     private var todayLine: String {
         if restricted {
-            return L.t("حسابك مقيّد، فالنشاطات تنحفظ بدون نقاط.", "Your account is restricted, so activities are saved without points.")
+            return L.t("حسابك مقيّد، لذا تُحفظ النشاطات بدون نقاط.", "Your account is restricted, so activities are saved without points.")
         }
         if viewModel.pointsPaused {
-            return L.t("النقاط مو متوفرة الحين. نشاطاتك تنحفظ عادي.", "Points aren't available right now. Your activities are still saved.")
+            return L.t("النقاط غير متاحة حالياً. نشاطاتك تُحفظ كالمعتاد.", "Points aren't available right now. Your activities are still saved.")
         }
         let left = max(0, HobbyEntry.paidEntriesPerDay - paidToday)
         return left == 0
-            ? L.t("أخذت نقاط اليوم كلها (3 نشاطات في اليوم)", "Today's points are all earned (3 activities a day)")
+            ? L.t("حصلت على كل نقاط اليوم (3 نشاطات في اليوم)", "Today's points are all earned (3 activities a day)")
             : L.line(L.t("كل نشاط جديد = \(L.code("+5")) نقاط", "Each new activity = +5 points"),
-                     L.t("باقي \(left) اليوم", "\(left) left today"))
+                     L.t("المتبقي اليوم: \(left)", "\(left) left today"))
     }
 
     private var divider: some View { Rectangle().fill(Theme.line).frame(width: 1, height: 36) }
@@ -289,7 +289,7 @@ struct HobbyEntryCard: View {
                     }
                     if entry.isFavourite {
                         Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.gold)
-                            .accessibilityLabel(L.t("أحلى تجربة", "Favourite"))
+                            .accessibilityLabel(L.t("أفضل تجربة", "Favourite"))
                     }
                 }
                 if !entry.note.isEmpty {
@@ -307,7 +307,7 @@ struct HobbyEntryCard: View {
     private var menu: some View {
         Menu {
             Button { onFavourite() } label: {
-                Label(entry.isFavourite ? L.t("عدّل رأيي", "Edit my opinion") : L.t("خلّها أحلى تجربة", "Make it my favourite"),
+                Label(entry.isFavourite ? L.t("عدّل رأيي", "Edit my opinion") : L.t("اجعلها أفضل تجربة", "Make it my favourite"),
                       systemImage: "star")
             }
             Button(role: .destructive) { onDelete() } label: {
@@ -358,7 +358,7 @@ struct AddHobbySheet: View {
             Group {
                 if let item { details(item) } else { picker }
             }
-            .navigationTitle(item == nil ? L.t("شنو سويت؟", "What did you do?") : L.t("أضف للسجل", "Add to log"))
+            .navigationTitle(item == nil ? L.t("ماذا فعلت؟", "What did you do?") : L.t("أضف للسجل", "Add to log"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
@@ -421,7 +421,7 @@ struct AddHobbySheet: View {
             }
             Section(booked.isEmpty ? L.t("كل النشاطات", "All activities") : L.t("باقي النشاطات", "Other activities")) {
                 if others.isEmpty && booked.isEmpty {
-                    Text(L.t("ما في نتائج", "No results")).foregroundStyle(Theme.muted)
+                    Text(L.t("لا توجد نتائج", "No results")).foregroundStyle(Theme.muted)
                 }
                 ForEach(others) { row($0) }
             }
@@ -468,8 +468,8 @@ struct AddHobbySheet: View {
                 }
             }
             Section {
-                DatePicker(L.t("متى سويته؟", "When did you do it?"), selection: $date, in: ...Date(), displayedComponents: .date)
-                TextField(L.t("شلون كانت التجربة؟ (اختياري)", "How was it? (optional)"), text: $note, axis: .vertical)
+                DatePicker(L.t("متى قمت به؟", "When did you do it?"), selection: $date, in: ...Date(), displayedComponents: .date)
+                TextField(L.t("كيف كانت التجربة؟ (اختياري)", "How was it? (optional)"), text: $note, axis: .vertical)
                     .lineLimit(3...6)
             } footer: {
                 if let error = viewModel.errorMessage { Text(error).foregroundStyle(Theme.dangerText) }
@@ -486,16 +486,16 @@ struct AddHobbySheet: View {
     private var pointsLine: String {
         guard let user = session.user else { return "" }
         if !user.canAct { // F10
-            return L.t("حسابك مقيّد، هذا ينحفظ بدون نقاط", "Your account is restricted, so this one is saved without points")
+            return L.t("حسابك مقيّد، لذا يُحفظ هذا النشاط بدون نقاط", "Your account is restricted, so this one is saved without points")
         }
         if viewModel.pointsPaused {
-            return L.t("النقاط مو متوفرة الحين، هذا ينحفظ بدون نقاط", "Points aren't available right now, so this one is saved without points")
+            return L.t("النقاط غير متاحة حالياً، لذا يُحفظ هذا النشاط بدون نقاط", "Points aren't available right now, so this one is saved without points")
         }
         let points = viewModel.pointsForNextEntry(user)
         let number = HobbyLogViewModel.paidToday(user) + 1
         return points > 0
             ? L.t("هذا النشاط يعطيك \(L.code("+\(points)")) نقاط (\(number) من 3 اليوم)", "This entry earns +\(points) points (\(number) of 3 today)")
-            : L.t("أخذت نقاط 3 نشاطات اليوم، هذا ينحفظ بدون نقاط", "You earned points for 3 activities today, so this one is saved without points")
+            : L.t("حصلت على نقاط 3 نشاطات اليوم، لذا يُحفظ هذا النشاط بدون نقاط", "You earned points for 3 activities today, so this one is saved without points")
     }
 
     private func save() async {

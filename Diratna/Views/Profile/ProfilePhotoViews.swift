@@ -23,7 +23,7 @@ struct ProfileAvatar: View {
         .clipShape(Circle())
         .contentShape(Circle())
         .accessibilityLabel(user.photoURL == nil ? L.t("الأحرف الأولى \(user.initials)", "Initials \(user.initials)")
-                                                 : L.t("صورة البروفايل", "Profile photo"))
+                                                 : L.t("صورة الملف الشخصي", "Profile photo"))
     }
 
     private var initials: some View {
@@ -43,7 +43,7 @@ struct ProfilePhotoSection: View {
     @State private var problem: String?
 
     private var canUpload: Bool { CloudinaryService.isConfigured }
-    /// The camera row is hidden on a device that has no camera (an older Simulator, for example).
+    /// The camera row is switched off on a device that has no camera (the Simulator, for example).
     private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var body: some View {
@@ -59,8 +59,8 @@ struct ProfilePhotoSection: View {
                         }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(user.fullName).font(.app(16, .semibold))
-                        Text(user.photoURL == nil ? L.t("ما في صورة، نعرض الأحرف الأولى", "No photo yet, your initials are shown")
-                                                  : L.t("صورتك تطلع في بروفايلك", "Your photo is shown on your profile"))
+                        Text(user.photoURL == nil ? L.t("لا توجد صورة بعد، وتظهر الأحرف الأولى من اسمك", "No photo yet, your initials are shown")
+                                                  : L.t("تظهر صورتك في ملفك الشخصي", "Your photo is shown on your profile"))
                             .font(.app(12)).foregroundStyle(Theme.muted)
                     }
                 }
@@ -71,11 +71,22 @@ struct ProfilePhotoSection: View {
             }
             .disabled(!canUpload || uploading)
             .opacity(canUpload ? 1 : 0.45)   // looks switched off while upload is not set up yet
-            if hasCamera {
-                Button { showCamera = true } label: { Label(L.t("صوّر بالكاميرا", "Take a photo"), systemImage: "camera") }
-                    .disabled(!canUpload || uploading)
-                    .opacity(canUpload ? 1 : 0.45)
+            // Always shown, so both ways are clear. Without a camera it says why it is off.
+            Button { showCamera = true } label: {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L.t("صوّر بالكاميرا", "Take a photo"))
+                        if !hasCamera {
+                            Text(L.t("هذا الجهاز لا يحتوي على كاميرا", "This device has no camera"))
+                                .font(.app(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "camera")
+                }
             }
+            .disabled(!canUpload || uploading || !hasCamera)
+            .opacity(canUpload ? 1 : 0.45)
             if session.user?.photoURL != nil {
                 Button(role: .destructive) {
                     Task { problem = await session.removePhoto() ? nil : session.errorMessage }
@@ -83,15 +94,15 @@ struct ProfilePhotoSection: View {
                     .disabled(uploading)
             }
         } header: {
-            Text(L.t("صورة البروفايل", "Profile photo"))
+            Text(L.t("صورة الملف الشخصي", "Profile photo"))
         } footer: {
             if !canUpload {
                 // The team adds the Cloudinary cloud name and preset in CloudinaryService.swift.
-                Text(L.t("رفع الصور بيتوفر قريب", "Photo upload is coming soon"))
+                Text(L.t("سيتوفر رفع الصور قريباً", "Photo upload is coming soon"))
             } else if let problem {
                 Text(problem).foregroundStyle(Theme.dangerText)
             } else {
-                Text(L.t("صورتك تطلع في بروفايلك", "Your photo is shown on your profile"))
+                Text(L.t("تظهر صورتك في ملفك الشخصي", "Your photo is shown on your profile"))
             }
         }
         .onChange(of: picked) { _, item in
@@ -114,7 +125,7 @@ struct ProfilePhotoSection: View {
             picked = nil // so the same photo can be picked again
         }
         guard let jpeg = await makeJPEG() else {
-            problem = L.t("ما قدرنا نفتح هالصورة. جرّب صورة ثانية.", "This photo couldn't be opened. Try another one.")
+            problem = L.t("تعذّر فتح هذه الصورة. جرّب صورة أخرى.", "This photo couldn't be opened. Try another one.")
             return
         }
         if !(await session.updatePhoto(jpeg)) { problem = session.errorMessage }
@@ -122,14 +133,21 @@ struct ProfilePhotoSection: View {
 }
 
 /// Opens the camera (UIKit) and hands back the photo. Not available in the Simulator.
+/// The front camera is for a profile photo; listing photos use the back camera.
 struct CameraPicker: UIViewControllerRepresentable {
+    let front: Bool
     let onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
+
+    init(front: Bool = true, onImage: @escaping (UIImage) -> Void) {
+        self.front = front
+        self.onImage = onImage
+    }
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
-        if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
+        if front, UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
         picker.delegate = context.coordinator
         return picker
     }
