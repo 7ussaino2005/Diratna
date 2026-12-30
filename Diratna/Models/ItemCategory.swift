@@ -88,13 +88,24 @@ enum ItemCategory: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var unit: String {
+    /// "39 activities" or «39 نشاطاً»: the number with the word in the form that number needs.
+    func countText(_ count: Int) -> String {
         switch self {
-        case .events: L.t("فعالية", "events")
-        case .activities: L.t("نشاط", "activities")
-        case .courses: L.t("دورة", "courses")
-        case .openings: L.t("محل", "places")
-        case .gatherings: L.t("تجمع", "meetups")
+        case .events:
+            L.t(L.arabicCount(count, one: "فعالية واحدة", two: "فعاليتان", few: "فعاليات", many: "فعالية"),
+                L.plural(count, "event", "events"))
+        case .activities:
+            L.t(L.arabicCount(count, one: "نشاط واحد", two: "نشاطان", few: "أنشطة", many: "نشاطاً", hundreds: "نشاط"),
+                L.plural(count, "activity", "activities"))
+        case .courses:
+            L.t(L.arabicCount(count, one: "دورة واحدة", two: "دورتان", few: "دورات", many: "دورة"),
+                L.plural(count, "course", "courses"))
+        case .openings:
+            L.t(L.arabicCount(count, one: "محل واحد", two: "محلان", few: "محلات", many: "محلاً", hundreds: "محل"),
+                L.plural(count, "place", "places"))
+        case .gatherings:
+            L.t(L.arabicCount(count, one: "تجمع واحد", two: "تجمعان", few: "تجمعات", many: "تجمعاً", hundreds: "تجمع"),
+                L.plural(count, "meetup", "meetups"))
         }
     }
 

@@ -347,34 +347,47 @@ struct Chip: View {
     }
 }
 
-/// Coloured page header used for category screens.
+/// Page header of a category screen: the category's cover photo fading into its colour, with how many listings
+/// it has, its name and what it covers. Final polish: a real photo in place of the flat colour and the large symbol.
 struct CategoryHeader: View {
     let category: ItemCategory
     let count: Int
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: category.icon)
-                .font(.system(size: 24))
-                .foregroundStyle(category.tint)
-                .frame(width: 52, height: 52)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(category.title).font(.app(24, .bold))
-                Text(L.line("\(count) \(category.unit)", category.subtitle)).font(.app(12)).opacity(0.85)
-            }
-            Spacer()
+        VStack(alignment: .leading, spacing: 6) {
+            Label(category.countText(count), systemImage: category.icon)
+                .font(.app(12, .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.black.opacity(0.32), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
+            Text(category.title)
+                .font(.app(28, .bold))
+            Text(category.subtitle)
+                .font(.app(13, .medium))
+                .opacity(0.92)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .bottomLeading)
         .padding(18)
-        .background(alignment: .bottomTrailing) {
-            Image(systemName: category.icon)
-                .font(.system(size: 130, weight: .ultraLight))
-                .foregroundStyle(category.tint.opacity(0.15))
-                .offset(x: 20, y: 30)
+        .background {
+            // The photo is cropped to the header and fades into the category colour, so the white text is easy to read.
+            Color.clear
+                .overlay { Image(category.photo).resizable().scaledToFill() }
+                .overlay {
+                    LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0),
+                                           .init(color: .black.opacity(0.3), location: 0.45),
+                                           .init(color: category.color.opacity(0.96), location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+                .clipped()
+                .allowsHitTesting(false)
         }
-        .background(category.color)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: category.color.opacity(0.28), radius: 14, y: 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.line(category.title, category.countText(count), category.subtitle, separator: L.t("، ", ", ")))
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
