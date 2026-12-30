@@ -361,7 +361,8 @@ service cloud.firestore {
 
     // ---------- Bookings: cannot be changed after they are made ----------
     match /bookings/{bookingId} {
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      // Final polish: the admin payments screen lists every booking payment.
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if signedIn()
         && mayAct() // F10: a restricted or banned account cannot book
         && request.resource.data.userId == request.auth.uid
@@ -490,13 +491,17 @@ service cloud.firestore {
         && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 1000
         && request.resource.data.createdAt == request.time
         && aboutActivity(request.resource.data);
+      // Final polish: the report flow adds "review" (being looked at) and "dismissed" (closed
+      // without action). A status-only move to "review" changes nothing else; a reply is only
+      // checked when it changes, so a dismissal may go out without one.
       allow update: if isAdmin()
         && changed().hasOnly(['reply', 'status', 'repliedBy', 'repliedAt'])
-        && request.resource.data.status == 'done'
-        && request.resource.data.reply is string
-        && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 1000
-        && request.resource.data.repliedBy == request.auth.uid
-        && request.resource.data.repliedAt == request.time;
+        && request.resource.data.status in ['done', 'review', 'dismissed']
+        && (!('reply' in changed())
+            || (request.resource.data.reply is string
+                && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 1000))
+        && (!('repliedBy' in changed()) || request.resource.data.repliedBy == request.auth.uid)
+        && (!('repliedAt' in changed()) || request.resource.data.repliedAt == request.time);
 
       // Final polish: a complaint sent from an activity's page names an activity that exists.
       // Other messages have neither field. Keep equal to Models/Feedback.swift.

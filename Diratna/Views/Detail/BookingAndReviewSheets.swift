@@ -454,13 +454,13 @@ struct BookingConfirmationView: View {
             حجزت في ديرتنا: \(booking.itemTitle)
             اليوم: \(Fmt.fullDay(booking.date))، الساعة \(booking.time)
             عدد الأشخاص: \(booking.people)
-            رقم الحجز: \(booking.code)
+            رقم الحجز: \(booking.reference)
             """,
             """
             I booked on Diratna: \(booking.itemTitle)
             Day: \(Fmt.fullDay(booking.date)) at \(booking.time)
             People: \(booking.people)
-            Booking ID: \(booking.code)
+            Booking ID: \(booking.reference)
             """)
     }
 
@@ -492,7 +492,7 @@ struct BookingConfirmationView: View {
             cutLine
             VStack(spacing: 4) {
                 Text(L.t("رقم الحجز", "Booking ID")).font(.app(11)).foregroundStyle(Theme.muted)
-                Text(booking.code)
+                Text(booking.reference)
                     .font(.system(size: 22, weight: .bold, design: .monospaced))
                     .foregroundStyle(item.category.textColor)
                     .textSelection(.enabled)

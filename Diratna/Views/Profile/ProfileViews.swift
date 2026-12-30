@@ -853,7 +853,7 @@ struct MyBookingsView: View {
                 }
                 .font(.app(12)).foregroundStyle(Theme.muted)
                 HStack {
-                    Text(L.code("#\(booking.code)")).font(.app(11)).foregroundStyle(Theme.muted)
+                    Text(L.code("#\(booking.reference)")).font(.app(11)).foregroundStyle(Theme.muted)
                     Spacer()
                     Text(Fmt.price(booking.total)).font(.app(14, .bold)).foregroundStyle(Theme.tealText)
                 }

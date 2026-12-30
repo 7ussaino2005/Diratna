@@ -383,6 +383,14 @@ final class FirestoreService {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
+    /// Final polish: every booking payment, newest first, for the admin payments screen.
+    /// Needs the published rules to let admins read bookings; until then Firestore refuses it.
+    func fetchAllBookings() async throws -> [Booking] {
+        let snap = try await db.collection("bookings").getDocuments()
+        return snap.documents.compactMap { Booking(id: $0.documentID, data: $0.data()) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
     // MARK: Listing requests (shops & admin)
 
     /// Saves a new request, or replaces a rejected one after the shop fixed it.

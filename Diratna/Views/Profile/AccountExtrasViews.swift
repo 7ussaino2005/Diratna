@@ -543,6 +543,13 @@ struct AdminFeedbackReplyView: View {
     @State private var problem: String?
     @State private var confirmDismiss = false
     @State private var dismissing = false
+    /// Final polish: the penalty waiting for its confirmation tap, and what was applied.
+    @State private var penalty: Penalty?
+    @State private var penaltyBusy = false
+    @State private var penaltyDone: String?
+
+    /// The terms-of-use ladder: first a warning, second a suspension, third or serious removal.
+    enum Penalty { case suspend, remove }
 
     init(message: FeedbackMessage, onSaved: @escaping () async -> Void) {
         _message = State(initialValue: message)
@@ -588,6 +595,10 @@ struct AdminFeedbackReplyView: View {
                              "Closes the complaint without action; the sender sees it was dismissed. A reply written above goes with it."))
                 }
             }
+            if message.kind == .complaint, let activityId = message.activityId,
+               catalog.item(id: activityId) != nil {
+                penaltiesSection(activityId)
+            }
         }
         .font(.app(15))
         .navigationTitle(message.kind.title)
@@ -610,6 +621,78 @@ struct AdminFeedbackReplyView: View {
         } message: {
             Text(L.t("يرى المرسل أن شكواه رُفضت بدون إجراء.", "The sender sees the complaint was closed without action."))
         }
+    }
+
+    /// Final polish: penalties from the terms-of-use ladder, applied to the reported activity.
+    private func penaltiesSection(_ activityId: String) -> some View {
+        Section {
+            Button { applyWarning() } label: {
+                Label(L.t("تحذير للمنظّم", "Warn the organizer"), systemImage: "exclamationmark.triangle")
+            }
+            .disabled(penaltyBusy || saving)
+            Button { penalty = .suspend } label: {
+                Label(L.t("إيقاف الإعلان مؤقتاً", "Suspend the listing"), systemImage: "eye.slash")
+            }
+            .disabled(penaltyBusy || saving)
+            Button(role: .destructive) { penalty = .remove } label: {
+                Label(L.t("إزالة الإعلان من التطبيق", "Remove the listing"), systemImage: "trash")
+            }
+            .disabled(penaltyBusy || saving)
+            if penaltyBusy { ProgressView() }
+            if let penaltyDone {
+                Label(penaltyDone, systemImage: "checkmark.circle.fill")
+                    .font(.app(12)).foregroundStyle(Theme.successText)
+            }
+        } header: {
+            Text(L.t("عقوبات", "Penalties"))
+        } footer: {
+            Text(L.t("حسب سلم الشروط: الأولى تحذير، الثانية إيقاف مؤقت للإعلان، والثالثة أو الخطيرة إزالة.",
+                     "Per the terms ladder: first a warning, second a temporary suspension, third or serious removal."))
+        }
+        .confirmationDialog(penalty == .remove ? L.t("إزالة الإعلان من التطبيق؟", "Remove the listing from the app?")
+                                               : L.t("إيقاف الإعلان مؤقتاً؟", "Suspend the listing?"),
+                            isPresented: Binding(get: { penalty != nil }, set: { if !$0 { penalty = nil } }),
+                            titleVisibility: .visible) {
+            Button(penalty == .remove ? L.t("إزالة", "Remove") : L.t("إيقاف مؤقت", "Suspend"), role: .destructive) {
+                Task { await applyHide(activityId, remove: penalty == .remove) }
+            }
+            Button(L.t("إلغاء", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(penalty == .remove
+                 ? L.t("يختفي الإعلان من التطبيق كله، ويبقى كذلك حتى يعيده مشرف من «المعروض في التطبيق».",
+                       "The listing disappears from the whole app and stays out until an admin shows it again from “Listings in the app”.")
+                 : L.t("يخفي الإعلان عن الزوار مؤقتاً. يمكن إظهاره لاحقاً من «المعروض في التطبيق».",
+                       "Hides the listing from visitors for now. It can be shown again later from “Listings in the app”."))
+        }
+    }
+
+    /// Puts the standard first-warning text in the reply box for the admin to edit and send.
+    private func applyWarning() {
+        let warning = L.t("تحذير أول حسب شروط الاستخدام: تحققنا من البلاغ، ويرجى تصحيح الإعلان، وإلا يوقف مؤقتاً عند تكرار المخالفة.",
+                          "First warning under the terms of use: we checked this report. Please correct the listing, or it will be suspended if this happens again.")
+        reply = reply.isEmpty ? warning : reply + "\n" + warning
+        penaltyDone = L.t("أضيف نص التحذير إلى الرد. عدّله ثم أرسله.",
+                          "The warning text was added to the reply. Edit it, then send it.")
+    }
+
+    /// Hides the reported listing (suspension and removal both keep the data, so a wrong tap can be undone).
+    private func applyHide(_ activityId: String, remove: Bool) async {
+        penaltyBusy = true
+        problem = nil
+        do {
+            try await FirestoreService.shared.updateItem(id: activityId, fields: ["hidden": true])
+            penaltyDone = remove ? L.t("أزيل الإعلان من التطبيق.", "The listing was removed from the app.")
+                                 : L.t("أوقف الإعلان مؤقتاً.", "The listing is suspended.")
+            if reply.isEmpty {
+                reply = remove ? L.t("بعد التحقق من البلاغ أزلنا الإعلان من التطبيق حسب شروط الاستخدام.",
+                                     "After checking this report we removed the listing from the app under the terms of use.")
+                               : L.t("بعد التحقق من البلاغ أوقفنا الإعلان مؤقتاً حسب شروط الاستخدام.",
+                                     "After checking this report we suspended the listing under the terms of use.")
+            }
+        } catch {
+            problem = error.localizedDescription
+        }
+        penaltyBusy = false
     }
 
     /// Final polish: the activity a complaint is about. It opens from here while it is shown in the app.

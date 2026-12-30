@@ -14,6 +14,10 @@ struct AdminDashboardView: View {
     /// Sprint 4: adding seats to full meetups, and what happened.
     @State private var confirmSeats = false
     @State private var seatsMessage: String?
+    /// Final polish: today-at-a-glance numbers. `bookings` stays nil while the live rules
+    /// refuse admin reads of bookings, and the two booking cards then show a dash.
+    @State private var bookings: [Booking]?
+    @State private var openReports = 0
 
     private var shown: [ListingRequest] {
         guard let filter else { return viewModel.requests }
@@ -25,8 +29,42 @@ struct AdminDashboardView: View {
         Fmt.money(viewModel.requests.filter(\.isPaid).reduce(0) { $0 + $1.amountPaid })
     }
 
+    /// Bookings made today, Bahrain time, or nil while bookings are unreadable.
+    private var todayBookings: Int? {
+        guard let bookings else { return nil }
+        let start = PrayerTime.calendar.startOfDay(for: Date())
+        return bookings.filter { $0.createdAt >= start }.count
+    }
+
+    /// Booking money taken in the last 7 days, or nil while bookings are unreadable.
+    private var weekRevenue: Double? {
+        guard let bookings else { return nil }
+        let calendar = PrayerTime.calendar
+        let start = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: Date())) ?? Date()
+        return bookings.filter { $0.createdAt >= start }.reduce(0) { $0 + $1.total }
+    }
+
     var body: some View {
         List {
+            // Final polish: the dashboard opens with summary cards.
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    summaryCard(icon: "tray.full.fill", tint: Theme.gold,
+                                title: L.t("طلبات تنتظر", "Pending listings"),
+                                value: "\(viewModel.count(.pending))")
+                    summaryCard(icon: "flag.fill", tint: Theme.danger,
+                                title: L.t("بلاغات مفتوحة", "Open reports"),
+                                value: "\(openReports)")
+                    summaryCard(icon: "ticket.fill", tint: Theme.teal,
+                                title: L.t("حجوزات اليوم", "Today's bookings"),
+                                value: todayBookings.map(String.init) ?? "—")
+                    summaryCard(icon: "banknote.fill", tint: Theme.success,
+                                title: L.t("إيراد الأسبوع", "Revenue this week"),
+                                value: weekRevenue.map(Fmt.money) ?? "—")
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
             Section { AdminInsightsLink() }
             // Sprint 4: organizer verification, fixing or hiding what is shown in the app, and the
             // listing income with its payment log (references, amounts and payment methods for audits).
@@ -43,6 +81,10 @@ struct AdminDashboardView: View {
                     } label: {
                         Label(L.t("دخل الإعلانات", "Listing income"), systemImage: "banknote.fill")
                     }
+                }
+                // Final polish: every booking payment, with references and revenue.
+                NavigationLink { AdminPaymentsView() } label: {
+                    Label(L.t("المدفوعات", "Payments"), systemImage: "creditcard.fill")
                 }
             }
             // F10: every account, with restrict / ban / restore.
@@ -146,8 +188,32 @@ struct AdminDashboardView: View {
         .font(.app(15))
         .navigationTitle(L.t("لوحة الإشراف", "Admin panel"))
         // The catalog loads too, so the full-meetups button counts seats that visitors took after sign-in.
-        .task { await viewModel.load(); await catalog.load() }
-        .refreshable { await viewModel.load(); await catalog.load() }
+        .task { await viewModel.load(); await catalog.load(); await loadGlance() }
+        .refreshable { await viewModel.load(); await catalog.load(); await loadGlance() }
+    }
+
+    /// Loads the glance-card numbers. A refused bookings read (live rules) just leaves dashes.
+    private func loadGlance() async {
+        openReports = ((try? await ExtrasService.shared.allMessages()) ?? [])
+            .filter { $0.status == .new || $0.status == .review }.count
+        bookings = try? await FirestoreService.shared.fetchAllBookings()
+    }
+
+    private func summaryCard(icon: String, tint: Color, title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon)
+                .font(.app(14, .semibold)).foregroundStyle(tint)
+                .frame(width: 32, height: 32)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .accessibilityHidden(true)
+            Text(value).font(.app(21, .heavy)).foregroundStyle(Theme.ink)
+                .lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
+            Text(title).font(.app(12)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 

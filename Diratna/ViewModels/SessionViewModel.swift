@@ -610,6 +610,8 @@ final class SessionViewModel {
         booking.parking = parking
         booking.payment = payment
         booking.rewardId = reward?.id
+        booking.referenceCode = Booking.makeReference(id: booking.id)
+        booking.userName = "\(user?.firstName ?? "") \(user?.lastName ?? "")".trimmingCharacters(in: .whitespaces)
         do {
             try await store.book(booking)
             bookings.insert(booking, at: 0)

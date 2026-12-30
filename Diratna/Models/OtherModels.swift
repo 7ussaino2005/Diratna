@@ -123,9 +123,22 @@ struct Booking: Identifiable, Hashable {
     var payment: String = ""
     var rewardId: String? = nil   // the reward used as a discount
     var parking: Double = 0       // Sprint 4: price of the private parking spot (one car), 0 = none
+    var referenceCode: String? = nil // final polish: payment reference such as "DRT-2026-000123"
+    var userName: String = ""        // final polish: who booked, for the admin payments screen
     var createdAt: Date = Date()
 
     var code: String { "DR-" + id.prefix(5).uppercased() }
+    /// The payment reference shown on the ticket and in the admin payments list.
+    /// Bookings made before references existed keep their short code.
+    var reference: String { referenceCode ?? code }
+
+    /// "DRT-2026-000123": built once from the booking id with a fixed hash, so the same booking
+    /// always gets the same reference (Swift's own `hashValue` changes between runs).
+    static func makeReference(id: String, on date: Date = Date()) -> String {
+        let year = PrayerTime.calendar.component(.year, from: date)
+        let digits = id.unicodeScalars.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1.value) } % 1_000_000
+        return String(format: "DRT-%d-%06d", year, Int(digits))
+    }
 
     /// Creates the value in the app.
     init(id: String, userId: String, itemId: String, itemTitle: String, date: Date, time: String, people: Int, total: Double) {
@@ -146,6 +159,8 @@ struct Booking: Identifiable, Hashable {
         payment = d["payment"] as? String ?? ""
         rewardId = d["rewardId"] as? String
         parking = (d["parking"] as? NSNumber)?.doubleValue ?? 0
+        referenceCode = d["referenceCode"] as? String
+        userName = d["userName"] as? String ?? ""
         createdAt = (d["createdAt"] as? Timestamp)?.dateValue() ?? Date()
     }
 
@@ -155,6 +170,8 @@ struct Booking: Identifiable, Hashable {
          "time": time, "people": people, "total": total, "discount": discount, "payment": payment, "createdAt": Timestamp(date: createdAt)]
         if let rewardId { d["rewardId"] = rewardId }
         if parking > 0 { d["parking"] = parking }
+        if let referenceCode { d["referenceCode"] = referenceCode }
+        if !userName.isEmpty { d["userName"] = userName }
         return d
     }
 }
