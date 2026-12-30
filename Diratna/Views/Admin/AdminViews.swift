@@ -60,7 +60,7 @@ struct AdminDashboardView: View {
                                 value: todayBookings.map(String.init) ?? "—")
                     summaryCard(icon: "banknote.fill", tint: Theme.success,
                                 title: L.t("إيراد الأسبوع", "Revenue this week"),
-                                value: weekRevenue.map(Fmt.money) ?? "—")
+                                value: weekRevenue.map { Fmt.money($0) } ?? "—")
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
