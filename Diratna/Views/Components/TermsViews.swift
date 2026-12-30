@@ -58,7 +58,9 @@ enum TermsTopic: String, CaseIterable, Identifiable {
             [L.t("نرجو احترام جميع المشاركين، والالتزام بالموعد ونقطة التجمع.",
                  "Please respect all participants and keep to the agreed time and meeting point."),
              L.t("كل تجمع مخصص لفئة محددة، فيُرجى اختيار ما يناسبكم.",
-                 "Each meetup is intended for a specific group; please choose the one that suits you.")]
+                 "Each meetup is intended for a specific group; please choose the one that suits you."),
+             L.t("**لإنشاء تجمّعكم الخاص** بحساب مضيف، تواصلوا معنا على \(SupportContact.whatsAppLocal).",
+                 "**To create your own meetup** with a host account, contact us on \(SupportContact.whatsAppShown).")]
         case .reviews:
             [L.t("نرجو أن يعبّر التقييم عن تجربة حقيقية، وبأسلوب محترم.",
                  "Reviews should reflect a genuine experience and be written respectfully."),
@@ -69,6 +71,8 @@ enum TermsTopic: String, CaseIterable, Identifiable {
         case .listings:
             [L.t("تتحقق إدارة ديرتنا من بيانات الحساب قبل السماح بإرسال أي إعلان.",
                  "Diratna verifies account details before any listing can be submitted."),
+             L.t("حسابات المستكشفين لا تضيف إعلانات أو تجمعات؛ **إذا رغبتم في عرض نشاطكم على ديرتنا، تواصلوا معنا على \(SupportContact.whatsAppLocal)** ونرقّي حسابكم إلى مزوّد أو مضيف.",
+                 "Explorer accounts cannot add listings or meetups; **to show your activity on Diratna, contact us on \(SupportContact.whatsAppShown)** and we'll upgrade your account to a provider or host."),
              L.t("يجب أن تكون المعلومات والصور **صحيحة ومملوكة لصاحب الإعلان**، أو أن يكون مأذوناً له باستخدامها.",
                  "All information and photos must be **accurate and owned by the advertiser**, or used with permission."),
              L.t("تراجع الإدارة كل إعلان، ويحق لها رفضه مع بيان السبب.",

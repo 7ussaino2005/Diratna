@@ -1126,6 +1126,20 @@ struct ContactSupportView: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "storefront.fill")
+                        .font(.app(17))
+                        .foregroundStyle(Theme.tealText)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("لعرض نشاطكم على ديرتنا", "Show your activity on Diratna")).font(.app(14, .semibold))
+                        Text(L.t("إضافة الإعلانات والتجمعات تتطلب حساب مزوّد أو مضيف؛ تواصلوا معنا على واتساب ونرقّي حسابكم.",
+                                 "Adding listings and meetups needs a provider or host account; WhatsApp us and we'll upgrade yours."))
+                            .font(.app(13))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
 
             // This page is also reachable before signing in (from the terms sheet), and
