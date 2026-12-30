@@ -23,6 +23,48 @@ enum PrayerTime {
 
     /// Hours after midnight used when the formula gives no answer: 3:00 PM.
     static let fallbackHours = 15.0
+    /// Hours used when the sunrise formula gives no answer: 6:00 AM.
+    static let fallbackSunriseHours = 6.0
+    /// Hours used when the sunset formula gives no answer: 5:30 PM.
+    static let fallbackMaghribHours = 17.5
+
+    /// Sunrise in Manama on the day of `date`. Falls back to 6:00 AM if the formula fails.
+    static func sunrise(on date: Date) -> Date { horizon(on: date, rising: true) }
+
+    /// Sunset — the start of Maghrib — in Manama on the day of `date`. Falls back to 5:30 PM.
+    static func maghrib(on date: Date) -> Date { horizon(on: date, rising: false) }
+
+    private static func horizon(on date: Date, rising: Bool) -> Date {
+        let calendar = calendar
+        let day = calendar.startOfDay(for: date)
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        var hours = rising ? fallbackSunriseHours : fallbackMaghribHours
+        if let year = parts.year, let month = parts.month, let dayOfMonth = parts.day,
+           let worked = horizonHours(year: year, month: month, day: dayOfMonth,
+                                     latitude: manamaLatitude, longitude: manamaLongitude,
+                                     timeZoneHours: Double(bahrain.secondsFromGMT(for: day)) / 3600,
+                                     rising: rising) {
+            hours = worked
+        }
+        return day.addingTimeInterval(hours * 3600)
+    }
+
+    /// Sunrise or sunset as hours after local midnight, with the sun 0.833° below the horizon
+    /// (the usual allowance for refraction and the sun's radius), or nil when there is no answer
+    /// (polar day or night, which cannot happen in Bahrain).
+    static func horizonHours(year: Int, month: Int, day: Int, latitude: Double, longitude: Double,
+                             timeZoneHours: Double, rising: Bool) -> Double? {
+        let julianDate = julian(year: year, month: month, day: day) - longitude / (15 * 24)
+        let sun = sunPosition(julianDate: julianDate + (rising ? 6.0 : 18.0) / 24)
+        let noon = fixed(12 - sun.equationOfTime, by: 24)
+        let cosine = (-sin(radians(0.833)) - sin(radians(sun.declination)) * sin(radians(latitude)))
+            / (cos(radians(sun.declination)) * cos(radians(latitude)))
+        guard cosine.isFinite, abs(cosine) <= 1 else { return nil }
+        let fromNoon = degrees(acos(cosine)) / 15
+        let hours = (rising ? noon - fromNoon : noon + fromNoon) + timeZoneHours - longitude / 15
+        guard hours.isFinite, (0..<24).contains(hours) else { return nil }
+        return hours
+    }
 
     /// The start of Asr on the day of `date`, in Bahrain. Falls back to 3:00 PM if the formula fails.
     static func asr(on date: Date) -> Date {
