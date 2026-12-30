@@ -24,14 +24,15 @@ struct FeedbackMessage: Identifiable, Hashable {
         }
     }
 
-    /// New until the admin opens it, under review until the admin answers or dismisses it.
+    /// Received until the admin opens it, under review until the admin answers or dismisses it.
+    /// The raw values stay the stored ones, so older documents keep decoding.
     enum Status: String {
         case new, review, done, dismissed
         var title: String {
             switch self {
-            case .new: L.t("جديدة", "New")
+            case .new: L.t("مستلمة", "Received")
             case .review: L.t("قيد المراجعة", "Under review")
-            case .done: L.t("تم الرد", "Answered")
+            case .done: L.t("تم الحل", "Resolved")
             case .dismissed: L.t("مرفوضة", "Dismissed")
             }
         }
@@ -46,6 +47,8 @@ struct FeedbackMessage: Identifiable, Hashable {
     var status: Status = .new
     var reply: String = ""
     var createdAt: Date = Date()
+    /// When the admin answered or dismissed it; nil while it waits. Shown on the status timeline.
+    var repliedAt: Date? = nil
     /// Final polish: a complaint sent from an activity's page names that activity. Nil for other messages.
     var activityId: String? = nil
     var activityTitle: String? = nil
@@ -75,6 +78,19 @@ struct FeedbackMessage: Identifiable, Hashable {
     /// Is the sender a shop or an organizer (not an explorer)?
     var fromOrganizer: Bool { role == UserType.provider.rawValue || role == UserType.host.rawValue }
 
+    /// Splits a message written by the report form into its reason line and the details.
+    /// Suggestions, and messages from before the reason list, have no reason line.
+    var reasonAndDetails: (reason: String?, details: String) {
+        for prefix in ["السبب: ", "Reason: "] where message.hasPrefix(prefix) {
+            let rest = message.dropFirst(prefix.count)
+            if let gap = rest.range(of: "\n\n") {
+                return (String(rest[..<gap.lowerBound]), String(rest[gap.upperBound...]))
+            }
+            return (String(rest), "")
+        }
+        return (nil, message)
+    }
+
     /// Creates the value in the app.
     init(id: String, userId: String, name: String, role: String, kind: Kind, message: String) {
         self.id = id; self.userId = userId; self.name = name; self.role = role; self.kind = kind; self.message = message
@@ -89,6 +105,7 @@ struct FeedbackMessage: Identifiable, Hashable {
         status = Status(rawValue: d["status"] as? String ?? "") ?? .new
         reply = d["reply"] as? String ?? ""
         createdAt = (d["createdAt"] as? Timestamp)?.dateValue() ?? Date()
+        repliedAt = (d["repliedAt"] as? Timestamp)?.dateValue()
         if let activityId = d["activityId"] as? String, !activityId.isEmpty {
             self.activityId = activityId
             activityTitle = d["activityTitle"] as? String ?? ""

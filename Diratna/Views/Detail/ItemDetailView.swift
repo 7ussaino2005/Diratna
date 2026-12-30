@@ -145,22 +145,22 @@ struct ItemDetailView: View {
 
     // MARK: Complaint
 
-    /// Final polish: the last thing on the page. It opens the complaint form, which sends the
-    /// complaint to the admin with this activity's name.
+    /// The last thing on the page: a quiet card that opens the report form, which sends the
+    /// report to the admin with this activity's name.
     private var complaintRow: some View {
         Button {
             showComplaint = true
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "exclamationmark.bubble")
-                    .font(.app(18))
-                    .foregroundStyle(Theme.dangerText)
+                Image(systemName: "flag")
+                    .font(.app(16))
+                    .foregroundStyle(Theme.muted)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L.t("واجهتك مشكلة في هذا النشاط؟", "A problem with this activity?"))
+                    Text(L.t("الإبلاغ عن هذا النشاط", "Report this activity"))
                         .font(.app(15, .semibold))
                         .foregroundStyle(Theme.ink)
-                    Text(L.t("أرسل شكوى إلى إدارة ديرتنا، وسنرد عليك.", "Send a complaint to the Diratna team, and we'll reply."))
+                    Text(L.t("في شي غلط؟ بلّغنا، بلاغك سرّي.", "Something wrong? Let us know, your report is confidential."))
                         .font(.app(12))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -175,8 +175,8 @@ struct ItemDetailView: View {
             .contentShape(Rectangle()) // the whole card can be tapped, its padding too
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L.t("واجهتك مشكلة في هذا النشاط؟ أرسل شكوى", "A problem with this activity? Send a complaint"))
-        .accessibilityHint(L.t("يرد عليك المشرف في الشكاوى والمقترحات", "The admin replies in Complaints and suggestions"))
+        .accessibilityLabel(L.t("الإبلاغ عن هذا النشاط", "Report this activity"))
+        .accessibilityHint(L.t("بلاغك سري، ويرد عليك المشرف في الشكاوى والمقترحات", "Your report is confidential; the admin replies in Complaints and suggestions"))
     }
 
     // MARK: Info grid (date, time, price, ages, registration)

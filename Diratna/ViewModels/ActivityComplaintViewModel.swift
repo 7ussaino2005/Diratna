@@ -24,6 +24,16 @@ final class ActivityComplaintViewModel {
             case .other: L.t("سبب آخر", "Other")
             }
         }
+        var icon: String {
+            switch self {
+            case .misleading: "exclamationmark.bubble"
+            case .unsafe: "exclamationmark.shield"
+            case .inappropriate: "hand.raised"
+            case .scam: "creditcard.trianglebadge.exclamationmark"
+            case .wrongInfo: "tag.slash"
+            case .other: "ellipsis.circle"
+            }
+        }
     }
 
     /// The chosen reason; sending needs one.
@@ -36,9 +46,9 @@ final class ActivityComplaintViewModel {
 
     /// The same lower limit as the other complaints (firestore.rules).
     static let minLength = 10
-    /// Leaves room for the reason line, and for the activity's name when it has to go in the text
-    /// (see `deliver`), so the whole message stays under the database's 1000.
-    static let maxLength = 760
+    /// The brief's cap for the details field. With the reason line and the activity's name (see
+    /// `deliver`) the whole message stays far under the database's 1000.
+    static let maxLength = 500
 
     private let service = ExtrasService.shared
 
@@ -72,8 +82,8 @@ final class ActivityComplaintViewModel {
             errorMessage = FirestoreService.isUnavailable(error)
                 ? L.t("لا يوجد اتصال بالإنترنت. تحقّق من الاتصال ثم حاول مرة أخرى.",
                       "No internet connection. Check your connection and try again.")
-                : L.t("تعذّر إرسال الشكوى. حاول مرة أخرى، أو تواصل مع دعم ديرتنا.",
-                      "The complaint couldn't be sent. Try again, or contact Diratna support.")
+                : L.t("تعذّر إرسال البلاغ. حاول مرة أخرى، أو تواصل مع دعم ديرتنا.",
+                      "The report couldn't be sent. Try again, or contact Diratna support.")
         }
     }
 

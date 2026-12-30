@@ -162,11 +162,13 @@ struct FeedbackView: View {
     @State private var kind: FeedbackMessage.Kind = .complaint
     @State private var text = ""
     @State private var mine: [FeedbackMessage] = []
+    @State private var filter: FeedbackMessage.Status? = nil
     @State private var sending = false
     @State private var problem: String?
     @State private var sent = false
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var shown: [FeedbackMessage] { filter == nil ? mine : mine.filter { $0.status == filter } }
 
     var body: some View {
         Form {
@@ -194,12 +196,24 @@ struct FeedbackView: View {
                 }
             }
 
-            Section(L.t("رسائلي", "My messages")) {
+            Section(L.t("بلاغاتي ومقترحاتي", "My reports & suggestions")) {
                 if mine.isEmpty {
-                    Text(L.t("لم ترسل شيئاً بعد", "Nothing sent yet")).foregroundStyle(Theme.muted)
-                }
-                ForEach(mine) { message in
-                    FeedbackRow(message: message, showSender: false)
+                    EmptyStateView(icon: "flag",
+                                   title: L.t("لا بلاغات بعد", "No reports yet"),
+                                   message: L.t("بلاغاتك ومقترحاتك وردود الإدارة تظهر هنا.",
+                                                "Your reports, suggestions and the admin's replies appear here."))
+                } else {
+                    if mine.count > 1 { statusFilter }
+                    ForEach(shown) { message in
+                        NavigationLink {
+                            FeedbackDetailView(message: message)
+                        } label: {
+                            FeedbackRow(message: message, showSender: false, preview: true)
+                        }
+                    }
+                    if shown.isEmpty {
+                        Text(L.t("لا شيء بهذه الحالة", "Nothing with this status")).foregroundStyle(Theme.muted)
+                    }
                 }
             }
         }
@@ -211,6 +225,34 @@ struct FeedbackView: View {
         .alert(L.t("وصلت رسالتك إلى المشرف", "Your message reached the admin"), isPresented: $sent) {
             Button(L.t("حسناً", "OK")) {}
         }
+    }
+
+    /// All / Received / Under review / Resolved / Dismissed, with counts.
+    private var statusFilter: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterChip(nil)
+                ForEach([FeedbackMessage.Status.new, .review, .done, .dismissed], id: \.self) { filterChip($0) }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func filterChip(_ value: FeedbackMessage.Status?) -> some View {
+        let on = filter == value
+        let count = value == nil ? mine.count : mine.filter { $0.status == value }.count
+        return Button {
+            filter = value
+        } label: {
+            Text("\(value?.title ?? L.t("الكل", "All")) \(count)")
+                .font(.app(12, on ? .semibold : .regular))
+                .monospacedDigit()
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(on ? Theme.teal : Theme.tealLight, in: Capsule())
+                .foregroundStyle(on ? .white : Theme.tealText)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     private func load() async {
@@ -236,61 +278,180 @@ struct FeedbackView: View {
     }
 }
 
-/// One message: type, date, status, the text and the admin's reply.
+/// One message as a card: the activity's photo and name when it is about one, the reason,
+/// the status badge, the date and the admin's reply.
 struct FeedbackRow: View {
+    @Environment(CatalogViewModel.self) private var catalog
     let message: FeedbackMessage
     var showSender = true
+    /// True in lists: long texts are cut to two lines. The detail screens show everything.
+    var preview = false
+    /// Off where the activity is already shown right above the card.
+    var showThumb = true
+
+    private var parts: (reason: String?, details: String) { message.reasonAndDetails }
+    private var linkedItem: Item? { message.activityId.flatMap { catalog.item(id: $0) } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(message.kind.title, systemImage: message.kind.icon)
-                    .font(.app(12, .semibold))
-                    .foregroundStyle(message.kind == .complaint ? Theme.dangerText : Theme.tealText)
-                Spacer()
-                Text(message.status.title)
-                    .font(.app(11, .semibold))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(badgeColors.back.opacity(0.15), in: Capsule())
-                    .foregroundStyle(badgeColors.text)
+        HStack(alignment: .top, spacing: 10) {
+            if showThumb, let item = linkedItem {
+                ItemThumb(item: item, corner: 10)
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
             }
-            // Final polish: a complaint sent from an activity's page names the activity.
-            if let title = message.activityTitle, !title.isEmpty {
-                // The marks keep a title in the other language (or ending in a bracket) in its own order.
-                Label(L.t("النشاط: \u{2068}\(title)\u{2069}", "Activity: \u{2068}\(title)\u{2069}"), systemImage: "mappin.and.ellipse")
-                    .font(.app(13, .semibold))
-                    .foregroundStyle(Theme.tealText)
-                    .lineLimit(2)
-            }
-            if showSender {
-                Text(L.line(message.name, message.fromOrganizer ? L.t("منظم", "Organizer") : L.t("مستكشف", "Explorer"),
-                            Fmt.relative(message.createdAt)))
-                    .font(.app(12)).foregroundStyle(Theme.muted)
-            } else {
-                Text(Fmt.relative(message.createdAt)).font(.app(12)).foregroundStyle(Theme.muted)
-            }
-            Text(message.message).font(.app(14))
-            if !message.reply.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(L.t("رد المشرف", "Admin reply")).font(.app(12, .bold)).foregroundStyle(Theme.tealText)
-                    Text(message.reply).font(.app(14))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    if let title = message.activityTitle, !title.isEmpty {
+                        // The marks keep a title in the other language (or ending in a bracket) in its own order.
+                        Text("\u{2068}\(title)\u{2069}")
+                            .font(.app(15, .semibold))
+                            .lineLimit(1)
+                    } else {
+                        Label(message.kind.title, systemImage: message.kind.icon)
+                            .font(.app(13, .semibold))
+                            .foregroundStyle(message.kind == .complaint ? Theme.dangerText : Theme.tealText)
+                    }
+                    Spacer(minLength: 8)
+                    Text(message.status.title)
+                        .font(.app(11, .semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(badgeColors.back.opacity(0.15), in: Capsule())
+                        .foregroundStyle(badgeColors.text)
                 }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 12))
+                if let reason = parts.reason {
+                    Text(reason)
+                        .font(.app(11, .semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Theme.tealLight, in: Capsule())
+                        .foregroundStyle(Theme.tealText)
+                        .lineLimit(1)
+                }
+                if showSender {
+                    Text(L.line(message.name, message.fromOrganizer ? L.t("منظم", "Organizer") : L.t("مستكشف", "Explorer"),
+                                Fmt.relative(message.createdAt)))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                } else {
+                    Text(Fmt.relative(message.createdAt)).font(.app(12)).foregroundStyle(Theme.muted)
+                }
+                if !parts.details.isEmpty {
+                    Text(parts.details).font(.app(14)).lineLimit(preview ? 2 : nil)
+                }
+                if !message.reply.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L.t("رد المشرف", "Admin reply")).font(.app(12, .bold)).foregroundStyle(Theme.tealText)
+                        Text(message.reply).font(.app(14)).lineLimit(preview ? 2 : nil)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.tealLight, in: RoundedRectangle(cornerRadius: 12))
+                }
             }
         }
         .padding(.vertical, 4)
     }
 
-    /// Capsule colours per status: gold = new, teal = being looked at, green = answered, grey = dismissed.
+    /// Capsule colours per status: grey = received, orange-gold = under review, green = resolved, red = dismissed.
     private var badgeColors: (back: Color, text: Color) {
         switch message.status {
-        case .new: (Theme.gold, Theme.goldText)
-        case .review: (Theme.teal, Theme.tealText)
+        case .new: (Theme.muted, Theme.muted)
+        case .review: (Theme.gold, Theme.goldText)
         case .done: (Theme.success, Theme.successText)
-        case .dismissed: (Theme.muted, Theme.muted)
+        case .dismissed: (Theme.danger, Theme.dangerText)
         }
+    }
+}
+
+/// One of the user's own messages: the activity it is about, the reason and details,
+/// a status timeline and the admin's reply.
+struct FeedbackDetailView: View {
+    @Environment(CatalogViewModel.self) private var catalog
+    let message: FeedbackMessage
+
+    var body: some View {
+        List {
+            if let id = message.activityId, let item = catalog.item(id: id) {
+                Section(L.t("النشاط", "Activity")) {
+                    NavigationLink {
+                        ItemDetailView(itemID: item.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            ItemThumb(item: item, corner: 10)
+                                .frame(width: 48, height: 48)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.title).font(.app(15, .semibold)).lineLimit(2)
+                                Text(L.line(item.category.title, item.area)).font(.app(12)).foregroundStyle(Theme.muted)
+                            }
+                        }
+                    }
+                }
+            }
+            Section(message.kind == .complaint ? L.t("بلاغك", "Your report") : L.t("رسالتك", "Your message")) {
+                FeedbackRow(message: message, showSender: false, showThumb: false)
+            }
+            Section(L.t("الحالة", "Status")) {
+                StatusTimeline(message: message)
+            }
+        }
+        .font(.app(15))
+        .navigationTitle(message.kind.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Received → Under review → Resolved (or Dismissed), with the dates the app knows.
+struct StatusTimeline: View {
+    let message: FeedbackMessage
+
+    private struct Step: Identifiable {
+        let id: Int
+        let title: String
+        let date: Date?
+        let reached: Bool
+        let danger: Bool
+    }
+
+    private var steps: [Step] {
+        let last: Step = message.status == .dismissed
+            ? Step(id: 2, title: FeedbackMessage.Status.dismissed.title, date: message.repliedAt, reached: true, danger: true)
+            : Step(id: 2, title: FeedbackMessage.Status.done.title,
+                   date: message.status == .done ? message.repliedAt : nil,
+                   reached: message.status == .done, danger: false)
+        return [
+            Step(id: 0, title: FeedbackMessage.Status.new.title, date: message.createdAt, reached: true, danger: false),
+            Step(id: 1, title: FeedbackMessage.Status.review.title, date: nil, reached: message.status != .new, danger: false),
+            last,
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(steps) { step in
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(spacing: 0) {
+                        Image(systemName: step.reached ? (step.danger ? "xmark.circle.fill" : "checkmark.circle.fill") : "circle")
+                            .font(.app(17))
+                            .foregroundStyle(step.reached ? (step.danger ? Theme.dangerText : Theme.successText) : Theme.muted)
+                        if step.id < steps.count - 1 {
+                            Rectangle()
+                                .fill(steps[step.id + 1].reached ? Theme.success.opacity(0.5) : Theme.line)
+                                .frame(width: 2, height: 22)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(step.title)
+                            .font(.app(14, step.reached ? .semibold : .regular))
+                            .foregroundStyle(step.reached ? Theme.ink : Theme.muted)
+                        if let date = step.date {
+                            Text(Fmt.relative(date)).font(.app(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -312,7 +473,7 @@ struct AdminFeedbackView: View {
     }
 
     @State private var messages: [FeedbackMessage] = []
-    @State private var status: FeedbackMessage.Status = .new
+    @State private var status: FeedbackMessage.Status? = nil
     @State private var sender: Sender = .all
     @State private var problem: String?
 
@@ -332,15 +493,16 @@ struct AdminFeedbackView: View {
                 }
                 .pickerStyle(.segmented)
                 Picker(L.t("الحالة", "Status"), selection: $status) {
+                    Text(L.t("الكل", "All") + " · \(bySender.count)").tag(nil as FeedbackMessage.Status?)
                     ForEach([FeedbackMessage.Status.new, .review, .done, .dismissed], id: \.self) { value in
-                        Text("\(value.title) · \(bySender.filter { $0.status == value }.count)").tag(value)
+                        Text("\(value.title) · \(bySender.filter { $0.status == value }.count)").tag(Optional(value))
                     }
                 }
             }
             .listRowBackground(Color.clear)
 
             Section {
-                let shown = bySender.filter { $0.status == status }
+                let shown = bySender.filter { status == nil || $0.status == status }
                 if shown.isEmpty {
                     Text(problem ?? L.t("لا يوجد شيء هنا", "Nothing here")).foregroundStyle(Theme.muted)
                 }
@@ -348,7 +510,7 @@ struct AdminFeedbackView: View {
                     NavigationLink {
                         AdminFeedbackReplyView(message: message) { await load() }
                     } label: {
-                        FeedbackRow(message: message)
+                        FeedbackRow(message: message, preview: true)
                     }
                 }
             }

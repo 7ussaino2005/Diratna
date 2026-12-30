@@ -1,15 +1,17 @@
-// Diratna – Final polish · "Send a complaint" about an activity
+// Diratna – Final polish · "Report this activity", sent from the activity's page
 
 import SwiftUI
 
-/// Opened from the bottom of an activity's page. The person explains the problem and sends it to the
-/// admin with the activity's name. The admin's reply comes in Profile › Complaints & suggestions.
+/// Opened from the bottom of an activity's page. The person picks a reason, adds details and sends
+/// the report to the admin with the activity's name. The admin's reply comes in
+/// Profile › Complaints & suggestions.
 struct ActivityComplaintSheet: View {
     let item: Item
 
     @Environment(SessionViewModel.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = ActivityComplaintViewModel()
+    @State private var celebrate = false
     @FocusState private var writing: Bool
 
     var body: some View {
@@ -17,11 +19,11 @@ struct ActivityComplaintSheet: View {
             Group {
                 if viewModel.sent { sentMessage } else { form }
             }
-            .navigationTitle(L.t("تقديم شكوى", "Send a complaint"))
+            .navigationTitle(L.t("الإبلاغ عن النشاط", "Report this activity"))
             .navigationBarTitleDisplayMode(.inline)
-            // VoiceOver hears that the complaint was sent, or why it was not.
+            // VoiceOver hears that the report was sent, or why it was not.
             .onChange(of: viewModel.sent) { _, sent in
-                if sent { AccessibilityNotification.Announcement(L.t("وصلت شكواك إلى المشرف", "Your complaint reached the admin")).post() }
+                if sent { AccessibilityNotification.Announcement(L.t("وصل بلاغك إلى المشرف", "Your report reached the admin")).post() }
             }
             .onChange(of: viewModel.errorMessage) { _, problem in
                 if let problem { AccessibilityNotification.Announcement(problem).post() }
@@ -55,15 +57,17 @@ struct ActivityComplaintSheet: View {
                 }
                 .accessibilityElement(children: .combine)
             } header: {
-                Text(L.t("الشكوى عن", "Complaint about"))
+                Text(L.t("البلاغ عن", "Reporting"))
             }
 
             Section {
-                WrapLayout(spacing: 8) {
-                    ForEach(ActivityComplaintViewModel.Reason.allCases) { reasonChip($0) }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(ActivityComplaintViewModel.Reason.allCases) { reasonCard($0) }
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } header: {
-                Text(L.t("سبب الشكوى", "Reason"))
+                Text(L.t("سبب البلاغ", "Reason"))
             } footer: {
                 if viewModel.reason == nil {
                     Text(L.t("اختر السبب الأقرب لمشكلتك.", "Pick the reason closest to your problem."))
@@ -98,8 +102,8 @@ struct ActivityComplaintSheet: View {
                         .foregroundStyle(Theme.tealText)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L.t("شكواك سرية", "Your complaint is private")).font(.app(14, .semibold))
-                        Text(L.t("لا يطّلع عليها إلا إدارة ديرتنا، ولا يُعرض اسمك على المنظّم. يصلك الرد في «الشكاوى والمقترحات» في ملفك الشخصي.",
+                        Text(L.t("بلاغك سري", "Your report is confidential")).font(.app(14, .semibold))
+                        Text(L.t("لا يطّلع عليه إلا إدارة ديرتنا، ولا يُعرض اسمك على المنظّم. يصلك الرد في «الشكاوى والمقترحات» في ملفك الشخصي.",
                                  "Only the Diratna administration reads it, and your name is never shown to the organizer. The reply comes in “Complaints & suggestions” in your profile."))
                             .font(.app(13))
                             .foregroundStyle(Theme.muted)
@@ -122,29 +126,45 @@ struct ActivityComplaintSheet: View {
                     if viewModel.isSending {
                         ProgressView().frame(maxWidth: .infinity)
                     } else {
-                        Text(L.t("أرسل الشكوى", "Send the complaint")).font(.app(16, .semibold)).frame(maxWidth: .infinity)
+                        Text(L.t("إرسال البلاغ", "Submit report")).frame(maxWidth: .infinity)
                     }
                 }
-                .frame(minHeight: 44)
+                .buttonStyle(GoldButtonStyle())
                 .disabled(!viewModel.canSend)
+                .opacity(viewModel.canSend || viewModel.isSending ? 1 : 0.55)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } footer: {
-                TermsNote(L.t("الشكاوى تخضع لشروط الاستخدام.", "Complaints follow the terms of use."), topic: .complaints)
+                TermsNote(L.t("البلاغات تخضع لشروط الاستخدام.", "Reports follow the terms of use."), topic: .complaints)
             }
         }
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// One tappable reason. The chips sit in one row that wraps, so the row itself must not be a button.
-    private func reasonChip(_ reason: ActivityComplaintViewModel.Reason) -> some View {
+    /// One selectable reason: icon + name in a bordered card; teal when chosen.
+    private func reasonCard(_ reason: ActivityComplaintViewModel.Reason) -> some View {
         let on = viewModel.reason == reason
         return Button {
             viewModel.reason = reason
         } label: {
-            Text(reason.title)
-                .font(.app(13, on ? .semibold : .regular))
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(on ? Theme.teal : Theme.tealLight, in: Capsule())
-                .foregroundStyle(on ? .white : Theme.tealText)
+            HStack(spacing: 8) {
+                Image(systemName: reason.icon)
+                    .font(.app(15))
+                    .foregroundStyle(on ? .white : Theme.tealText)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                Text(reason.title)
+                    .font(.app(13, on ? .semibold : .regular))
+                    .foregroundStyle(on ? .white : Theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(on ? Theme.teal : Theme.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(on ? Theme.teal : Theme.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -170,24 +190,37 @@ struct ActivityComplaintSheet: View {
         VStack(spacing: 16) {
             Spacer()
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 60))
+                .font(.system(size: 64))
                 .foregroundStyle(Theme.successText)
+                .scaleEffect(celebrate ? 1 : 0.4)
+                .opacity(celebrate ? 1 : 0)
                 .accessibilityHidden(true)
-            Text(L.t("وصلت شكواك إلى المشرف", "Your complaint reached the admin"))
+            Text(L.t("شكراً لك، وصلنا بلاغك", "Thank you, we received your report"))
                 .font(.app(21, .bold))
                 .multilineTextAlignment(.center)
-            Text(L.t("يراجع فريق ديرتنا شكواك ويرد عليك. ستجد الرد في الملف الشخصي ← الشكاوى والمقترحات.",
-                     "The Diratna team reviews your complaint and replies. You'll find the reply in Profile › Complaints & suggestions."))
+            Text(L.t("يراجعه فريق ديرتنا ويرد عليك، ويصلك الرد في «الشكاوى والمقترحات» في ملفك الشخصي.",
+                     "The Diratna team reviews it and replies. The reply comes in “Complaints & suggestions” in your profile."))
                 .font(.app(15))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
             Spacer()
+            NavigationLink {
+                FeedbackView()
+            } label: {
+                Text(L.t("تتبّع بلاغاتي", "Track my reports")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(GoldButtonStyle())
             Button(L.t("تم", "Done")) { dismiss() }
-                .buttonStyle(PrimaryButtonStyle())
+                .font(.app(15, .semibold))
+                .foregroundStyle(Theme.tealText)
+                .frame(minHeight: 44)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.bg)
+        .onAppear {
+            withAnimation(.spring(duration: 0.5, bounce: 0.45)) { celebrate = true }
+        }
     }
 
     private func send() async {
