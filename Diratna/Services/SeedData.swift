@@ -348,7 +348,6 @@ enum SeedData {
             $0.bookable = true; $0.weekdays = [6]; $0.isSample = true // starts on Fridays, runs Fri + Sat
             $0.capacity = 8; $0.joined = 3
             $0.rating = 4.8; $0.reviewCount = 5
-            $0.priceNoteAR = "تشمل المعدات والشهادة"; $0.priceNoteEN = "Gear and card included"
             $0.organizerAR = "أكاديمية بلو ريف للغوص"; $0.organizerEN = "Blue Reef Diving Academy"
             $0.levelAR = "مبتدئ"; $0.levelEN = "Beginner"; $0.certificate = true
             $0.includesAR = ["مدرب PADI معتمد", "كل معدات الغوص", "التعلم الإلكتروني PADI eLearning",

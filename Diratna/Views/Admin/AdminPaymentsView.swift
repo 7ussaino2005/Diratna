@@ -206,7 +206,10 @@ struct AdminPaymentDetailView: View {
                 }
                 if let method = AdminPaymentsView.PaymentMethod(rawValue: booking.payment) {
                     LabeledContent(L.t("طريقة الدفع", "Method")) {
-                        Label(method.title, systemImage: method.icon)
+                        HStack(spacing: 6) {
+                            Image(systemName: method.icon).accessibilityHidden(true)
+                            Text(method.title)
+                        }
                     }
                 }
                 LabeledContent(L.t("تاريخ الدفع", "Paid on"), value: Fmt.fullDay(booking.createdAt))
