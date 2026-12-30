@@ -166,34 +166,94 @@ struct FeedbackView: View {
     @State private var sending = false
     @State private var problem: String?
     @State private var sent = false
+    @FocusState private var writing: Bool
+
+    private let maxLength = 1000
+    private let minLength = 10
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var tooLong: Bool { trimmed.count > maxLength }
+    private var canSend: Bool { trimmed.count >= minLength && !tooLong && !sending }
     private var shown: [FeedbackMessage] { filter == nil ? mine : mine.filter { $0.status == filter } }
 
     var body: some View {
         Form {
             Section {
-                Picker(L.t("النوع", "Type"), selection: $kind) {
-                    ForEach(FeedbackMessage.Kind.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(FeedbackMessage.Kind.allCases) { kindCard($0) }
                 }
-                .pickerStyle(.segmented)
-                TextField(kind == .complaint ? L.t("ما المشكلة؟", "What went wrong?") : L.t("ما اقتراحك؟", "What is your idea?"),
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            } header: {
+                Text(L.t("النوع", "Type"))
+            }
+
+            Section {
+                TextField(kind == .complaint
+                            ? L.t("مثلاً: لم يظهر حجزي في تذاكري، أو واجهتني مشكلة في التطبيق…",
+                                  "For example: my booking didn't show in my tickets, or something in the app went wrong…")
+                            : L.t("مثلاً: أتمنى إضافة أنشطة في منطقتي، أو ميزة تسهّل الحجز…",
+                                  "For example: I wish there were activities in my area, or a feature that makes booking easier…"),
                           text: $text, axis: .vertical)
-                    .lineLimit(4...8)
+                    .lineLimit(5...10)
+                    .focused($writing)
+            } header: {
+                Text(L.t("التفاصيل", "Details"))
+            } footer: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(hint)
+                        .foregroundStyle(tooLong ? Theme.dangerText : Theme.muted)
+                    Spacer(minLength: 8)
+                    Text("\(trimmed.count)/\(maxLength)")
+                        .monospacedDigit()
+                        .foregroundStyle(tooLong ? Theme.dangerText : Theme.muted)
+                        .accessibilityLabel(L.t("\(trimmed.count) من \(maxLength) حرف",
+                                                "\(trimmed.count) of \(maxLength) characters"))
+                }
+            }
+
+            Section {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                        .font(.app(17))
+                        .foregroundStyle(Theme.tealText)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("يرد عليك المشرف هنا", "The admin replies here")).font(.app(14, .semibold))
+                        Text(L.t("تصل رسالتك إلى إدارة ديرتنا مباشرة، ويظهر الرد وحالة الرسالة في أسفل هذه الصفحة.",
+                                 "Your message goes straight to the Diratna administration. The reply and its status appear below on this page."))
+                            .font(.app(13))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if let problem {
+                Section {
+                    Text(problem).font(.app(14)).foregroundStyle(Theme.dangerText)
+                }
+            }
+
+            Section {
                 Button {
+                    writing = false
                     Task { await send() }
                 } label: {
-                    if sending { ProgressView().frame(maxWidth: .infinity) }
-                    else { Text(L.t("أرسل إلى المشرف", "Send to the admin")).frame(maxWidth: .infinity) }
+                    if sending {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else {
+                        Text(kind == .complaint ? L.t("إرسال الشكوى", "Send complaint") : L.t("إرسال الاقتراح", "Send suggestion"))
+                            .frame(maxWidth: .infinity)
+                    }
                 }
-                .disabled(trimmed.count < 10 || trimmed.count > 1000 || sending)
+                .buttonStyle(GoldButtonStyle())
+                .disabled(!canSend)
+                .opacity(canSend || sending ? 1 : 0.55)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } footer: {
-                if let problem {
-                    Text(problem).foregroundStyle(Theme.dangerText)
-                } else {
-                    Text(L.t("اكتب 10 أحرف على الأقل، وسيقرؤها المشرف ويرد عليك هنا.",
-                             "Write at least 10 characters. The admin reads it and replies here."))
-                }
+                TermsNote(L.t("الرسائل تخضع لشروط الاستخدام.", "Messages follow the terms of use."), topic: .complaints)
             }
 
             Section(L.t("بلاغاتي ومقترحاتي", "My reports & suggestions")) {
@@ -217,6 +277,7 @@ struct FeedbackView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .font(.app(15))
         .navigationTitle(L.t("الشكاوى والمقترحات", "Complaints & suggestions"))
         .navigationBarTitleDisplayMode(.inline)
@@ -225,6 +286,52 @@ struct FeedbackView: View {
         .alert(L.t("وصلت رسالتك إلى المشرف", "Your message reached the admin"), isPresented: $sent) {
             Button(L.t("حسناً", "OK")) {}
         }
+        // VoiceOver hears why a send failed, as on "Report this activity".
+        .onChange(of: problem) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
+    }
+
+    /// One selectable type: icon + name in a bordered card; teal when chosen — the same
+    /// look as the reason cards on "Report this activity".
+    private func kindCard(_ value: FeedbackMessage.Kind) -> some View {
+        let on = kind == value
+        return Button {
+            kind = value
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: value.icon)
+                    .font(.app(15))
+                    .foregroundStyle(on ? .white : Theme.tealText)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                Text(value.title)
+                    .font(.app(13, on ? .semibold : .regular))
+                    .foregroundStyle(on ? .white : Theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(on ? Theme.teal : Theme.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(on ? Theme.teal : Theme.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var hint: String {
+        if tooLong {
+            return L.t("النص أطول من المسموح.", "The text is too long.")
+        }
+        if trimmed.count < minLength {
+            return L.t("اكتب \(minLength) أحرف على الأقل.", "Write at least \(minLength) characters.")
+        }
+        return kind == .complaint
+            ? L.t("اذكر ما حدث ومتى، ليسهل على المشرف التحقق.", "Say what happened and when, so the admin can check it.")
+            : L.t("كلما كان اقتراحك أوضح، سهُل تنفيذه.", "The clearer your idea, the easier it is to build.")
     }
 
     /// All / Received / Under review / Resolved / Dismissed, with counts.
@@ -1002,16 +1109,33 @@ struct ContactSupportView: View {
                 }
             } header: {
                 Text(L.t("الدعم الفني", "Support"))
-            } footer: {
-                Text(L.t("الرد خلال يوم عمل.", "We reply within one working day."))
             }
-            if session.user?.isAdmin == false {
+
+            Section {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "clock.badge.checkmark.fill")
+                        .font(.app(17))
+                        .foregroundStyle(Theme.tealText)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L.t("نرد خلال يوم عمل", "We reply within one working day")).font(.app(14, .semibold))
+                        Text(L.t("راسلنا بالبريد أو واتساب، أو أرسل شكوى من داخل التطبيق فتصل إلى المشرف مباشرة.",
+                                 "Email or WhatsApp us, or send a complaint in the app and it goes straight to the admin."))
+                            .font(.app(13))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            // This page is also reachable before signing in (from the terms sheet), and
+            // sending needs an account, so the in-app complaints door asks for one.
+            if session.user != nil {
+                // No footer: the card above already says the message goes straight to the admin.
                 Section {
                     NavigationLink { FeedbackView() } label: {
                         Label(L.t("الشكاوى والمقترحات", "Complaints & suggestions"), systemImage: "bubble.left.and.text.bubble.right")
                     }
-                } footer: {
-                    Text(L.t("راسلنا من داخل التطبيق، وتصل رسالتك إلى المشرف مباشرة.", "Write to us in the app and it goes straight to the admin."))
                 }
             }
         }
