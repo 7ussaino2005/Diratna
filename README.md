@@ -41,7 +41,16 @@ Activity and home photos come from Unsplash, Pexels and Wikimedia Commons (free 
 - Gabby Canonizado — CC BY 2.0
 - Abdulla Al Muhairi — CC BY 2.0
 - Wikiklrsc — CC BY-SA 3.0
-- Ahmed Ali — CC BY 3.0
+- Ahmed Ali — CC BY 3.0 — Manama night panorama (home header)
+- Meshari Alawfi — CC BY 4.0 — Manama at night (home header)
+- Martin Falbisoner — CC BY-SA 4.0 — Bahrain Fort (home header)
+- Diego Delso — CC BY-SA 4.0 — Bab Al Bahrain (home header)
+- Paolo Gamba — CC BY 2.0 — Bahrain beach (home header)
+- Andries Oudshoorn — CC BY-SA 2.0 — Muharraq street at night (home header)
+- Alhaddadm — CC BY-SA 3.0 — Amwaj Islands aerial (home header)
+- Geggyboy — CC BY-SA 4.0 — Bahrain Bay at sunset (home header)
+- Zairon — CC BY-SA 4.0 — Arad Fort, National Museum and Bab Al Bahrain at night (home header)
 - Pearl diver (1911) — Wikimedia Commons, public domain.
+- US Navy (Andy McKaskle; Shane T. McCoy) — public domain — pool dive training and the Tree of Life at dusk.
 
 The remaining photos are from [Unsplash](https://unsplash.com) and [Pexels](https://www.pexels.com) under their free licences (no attribution required).

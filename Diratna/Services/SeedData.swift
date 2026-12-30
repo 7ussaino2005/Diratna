@@ -348,7 +348,7 @@ enum SeedData {
             $0.bookable = true; $0.weekdays = [6]; $0.isSample = true // starts on Fridays, runs Fri + Sat
             $0.capacity = 8; $0.joined = 3
             $0.rating = 4.8; $0.reviewCount = 5
-            $0.organizerAR = "أكاديمية بلو ريف للغوص"; $0.organizerEN = "Blue Reef Diving Academy"
+            // The organizer name and Instagram come from the organizers map below.
             $0.levelAR = "مبتدئ"; $0.levelEN = "Beginner"; $0.certificate = true
             $0.includesAR = ["مدرب PADI معتمد", "كل معدات الغوص", "التعلم الإلكتروني PADI eLearning",
                              "جلسات المسبح وأربع غطسات في البحر", "بطاقة PADI الدولية"]
@@ -562,6 +562,7 @@ enum SeedData {
 
     nonisolated static let organizers: [String: DemoOrganizer] = {
         let list: [([String], DemoOrganizer)] = [
+            (["padi-open-water"], DemoOrganizer(ar: "أكاديمية بلو ريف للغوص", en: "Blue Reef Diving Academy", instagram: "bluereef.diving.bh")),
             (["pony-rides"], DemoOrganizer(ar: "إسطبلات الريف", en: "Al Reef Stables", instagram: "alreef.stables")),
             (["football-pitch"], DemoOrganizer(ar: "ملاعب الخماسي", en: "Khamasi Pitches", instagram: "khamasi.pitches")),
             (["kids-football"], DemoOrganizer(ar: "أكاديمية النجوم الصغار لكرة القدم", en: "Little Stars Football Academy", instagram: "littlestars.academy")),

@@ -1450,6 +1450,13 @@ struct InfoPageView: View {
         Abdulla Al Muhairi (CC BY 2.0)
         Wikiklrsc (CC BY-SA 3.0)
         Ahmed Ali (CC BY 3.0)
+        Meshari Alawfi (CC BY 4.0)
+        Martin Falbisoner (CC BY-SA 4.0)
+        Diego Delso (CC BY-SA 4.0)
+        Paolo Gamba (CC BY 2.0)
+        Andries Oudshoorn (CC BY-SA 2.0)
+        Alhaddadm (CC BY-SA 3.0)
+        Geggyboy (CC BY-SA 4.0)
         """ + L.t("\nوبقية الصور من Unsplash وPexels (رخصة مجانية).", "\nOther photos are from Unsplash and Pexels (free licence).")
     }
 

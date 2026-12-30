@@ -73,7 +73,7 @@ enum DayPart {
     /// This part's photos, by asset name. The day of the year picks one, so the header changes daily.
     var photoNames: [String] {
         switch self {
-        case .night: ["header_night_1", "header_night_2", "header_night_3", "header_night_4", "header_night_5"]
+        case .night: ["header_night_1", "header_night_2", "header_night_3", "header_night_4"]
         case .sunrise: ["header_sunrise_1", "header_sunrise_2"]
         case .morning: ["header_morning_1", "header_morning_2", "header_morning_3"]
         case .afternoon: ["header_afternoon_1", "header_afternoon_2", "header_afternoon_3"]
