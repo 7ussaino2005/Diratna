@@ -100,6 +100,16 @@ struct ItemDetailView: View {
                                 Text(L.t("المواقف", "Parking")).font(.app(15, .bold))
                                 Text(parking).font(.app(13)).foregroundStyle(Theme.ink.opacity(0.85))
                                     .fixedSize(horizontal: false, vertical: true)
+                                // Final polish: private parking is booked ahead on the official site.
+                                if let parkingURL = item.parkingURL {
+                                    Link(destination: parkingURL) {
+                                        Label(L.t("احجز موقف خاص من الموقع الرسمي", "Book private parking on the official site"),
+                                              systemImage: "arrow.up.right.square")
+                                            .font(.app(13, .semibold))
+                                            .foregroundStyle(Theme.tealText)
+                                    }
+                                    .padding(.top, 2)
+                                }
                             }
                         } icon: {
                             Image(systemName: "car.fill").foregroundStyle(item.category.textColor)
@@ -315,7 +325,7 @@ struct ItemDetailView: View {
                     // Sprint 4: directions open in Google Maps (the organizer's own map link when there is one).
                     if let url = item.googleMapsURL(directions: true) { openURL(url) }
                 } label: {
-                    Label(L.t("الاتجاهات", "Directions"), systemImage: "arrow.triangle.turn.up.right.diamond")
+                    Label(L.t("افتح الخريطة", "Open the map"), systemImage: "arrow.triangle.turn.up.right.diamond")
                         .font(.app(13, .semibold))
                 }
                 .buttonStyle(.bordered)

@@ -368,7 +368,7 @@ final class FirestoreService {
         let itemRef = db.collection("items").document(booking.itemId)
         let userRef = db.collection("users").document(booking.userId)
         let bookingRef = db.collection("bookings").document(booking.id)
-        let rewardId = booking.rewardId, bookingId = booking.id
+        let rewardId = booking.rewardId, bookingId = booking.id, pointsSpent = booking.pointsSpent
         let data = booking.data, people = booking.people, points = Int64(Reward.bookingPoints)
         try await transaction { transaction in
             let item = try transaction.getDocument(itemRef).data() ?? [:]
@@ -380,11 +380,18 @@ final class FirestoreService {
                 transaction.updateData(["joined": joined + people], forDocument: itemRef)
             }
             // firestore.rules use lastBookingId to check that the points match a real booking.
-            var userChanges: [String: Any] = ["points": FieldValue.increment(points), "lastBookingId": bookingId]
+            var userChanges: [String: Any] = ["points": FieldValue.increment(points - Int64(pointsSpent)),
+                                              "lastBookingId": bookingId]
             if let rewardId {
-                let owned = (user["rewards"] as? [String: Int])?[rewardId] ?? 0
-                guard owned > 0 else { throw StoreError.rewardNotAvailable }
-                userChanges["rewards.\(rewardId)"] = owned - 1
+                if pointsSpent > 0 {
+                    // The reward is paid with points here, in the same transaction as the booking.
+                    guard user["points"] as? Int ?? 0 >= pointsSpent else { throw StoreError.notEnoughPoints }
+                } else {
+                    // A reward redeemed earlier on the rewards screen: one owned unit is used up.
+                    let owned = (user["rewards"] as? [String: Int])?[rewardId] ?? 0
+                    guard owned > 0 else { throw StoreError.rewardNotAvailable }
+                    userChanges["rewards.\(rewardId)"] = owned - 1
+                }
             }
             transaction.setData(data, forDocument: bookingRef)
             transaction.updateData(userChanges, forDocument: userRef)

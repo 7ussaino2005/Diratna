@@ -35,6 +35,9 @@ final class BookingViewModel {
     var people = 1
     var payment: Payment = .applePay
     var reward: Reward?
+    /// True when the chosen reward is paid with points at confirm time,
+    /// false when it is a reward the user already owns from the rewards screen.
+    var spendPoints = false
     var wantsParking = false   // Sprint 4: one private parking spot
     var confirmed: Booking?
     var errorMessage: String?
@@ -86,7 +89,8 @@ final class BookingViewModel {
         isSaving = true
         defer { isSaving = false }
         let booking = await session.book(item, date: day, time: time, people: people,
-                                         payment: payment.rawValue, reward: reward, parking: parking)
+                                         payment: payment.rawValue, reward: reward,
+                                         spendPoints: spendPoints, parking: parking)
         errorMessage = booking == nil ? session.errorMessage : nil
         await catalog.load()
         confirmed = booking
