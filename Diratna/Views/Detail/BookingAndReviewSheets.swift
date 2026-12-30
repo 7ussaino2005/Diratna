@@ -515,6 +515,9 @@ struct BookingConfirmationView: View {
             Line().stroke(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])).frame(height: 2)
             Circle().fill(Theme.bg).frame(width: 22, height: 22).offset(x: 11)
         }
+        // Pure decoration, and .offset is not direction-mirrored: drawn left-to-right
+        // in both languages so the notches hang off the edges correctly.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 

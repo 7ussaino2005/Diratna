@@ -79,7 +79,8 @@ struct ProfileView: View {
 
                     // The admin can also send listings, like before. Organizers do this from their own tabs.
                     // Sprint 4: one card with their listings by status, a clear "add" button and the dashboard.
-                    if user.isAdmin {
+                    // Final polish: community hosts get the same card as "My communities".
+                    if user.isAdmin || user.type == .host {
                         MyListingsCard(type: user.type, ownerId: user.id)
                             .padding(.horizontal)
                     }
@@ -126,7 +127,7 @@ struct ProfileView: View {
                     }
 
                     Button(role: .destructive) { confirmLogout = true } label: {
-                        Label(L.t("تسجيل الخروج", "Log out"), systemImage: "rectangle.portrait.and.arrow.right")
+                        Label(L.t("تسجيل الخروج", "Log out"), systemImage: "rectangle.portrait.and.arrow.forward")
                             .font(.app(15, .semibold))
                             .foregroundStyle(Theme.dangerText)
                             .frame(maxWidth: .infinity, minHeight: 52)
@@ -910,7 +911,7 @@ private struct BookingReviewSheet: View {
                 }
                 .presentationDetents([.medium])
             } else {
-                WriteReviewSheet(item: item, viewModel: viewModel)
+                WriteReviewSheet(item: item, viewModel: viewModel).appLayoutDirection()
             }
         }
         .task {

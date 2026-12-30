@@ -71,7 +71,8 @@ struct ItemDetailView: View {
                             HStack(spacing: 6) {
                                 StarsView(rating: item.rating)
                                 Text(String(format: "%.1f", item.rating)).font(.app(13, .bold))
-                                Text(L.t("(\(item.reviewCount) تقييم)", "(\(L.plural(item.reviewCount, "review", "reviews")))")).font(.app(12)).foregroundStyle(Theme.muted)
+                                Text(L.t("(\(L.arabicCount(item.reviewCount, one: "تقييم واحد", two: "تقييمان", few: "تقييمات", many: "تقييماً")))",
+                                         "(\(L.plural(item.reviewCount, "review", "reviews")))")).font(.app(12)).foregroundStyle(Theme.muted)
                             }
                         }
                         if item.level != nil || item.certificate {
@@ -153,9 +154,9 @@ struct ItemDetailView: View {
         }
         .sheet(isPresented: $showComplaint) { ActivityComplaintSheet(item: item) }
         .safeAreaInset(edge: .bottom) { bottomBar(item) }
-        .sheet(isPresented: $showBooking) { BookingSheet(item: item) }
+        .sheet(isPresented: $showBooking) { BookingSheet(item: item).appLayoutDirection() }
         .sheet(isPresented: $showReview) {
-            WriteReviewSheet(item: item, viewModel: viewModel)
+            WriteReviewSheet(item: item, viewModel: viewModel).appLayoutDirection()
         }
         .task(id: item.id) { await viewModel.load(item) }
     }
@@ -354,7 +355,17 @@ struct ItemDetailView: View {
     private func reviewsCard(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L.t("التعليقات والتقييمات", "Ratings & reviews")).font(.app(17, .bold))
-            if viewModel.reviews.isEmpty {
+            if viewModel.reviews.isEmpty && viewModel.loadFailed {
+                // A failed read is not "no reviews yet".
+                VStack(spacing: 6) {
+                    Image(systemName: "wifi.exclamationmark").font(.system(size: 30)).foregroundStyle(Theme.muted)
+                    Text(L.t("تعذّر تحميل التقييمات", "Couldn't load the reviews")).font(.app(14, .semibold))
+                    Text(L.t("تحقق من اتصالك وحاول مرة أخرى.", "Check your connection and try again."))
+                        .font(.app(12)).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            } else if viewModel.reviews.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "star.bubble").font(.system(size: 30)).foregroundStyle(Theme.gold)
                     Text(L.t("لا توجد تقييمات بعد", "No reviews yet")).font(.app(14, .semibold))
@@ -395,7 +406,8 @@ struct ItemDetailView: View {
             VStack(spacing: 4) {
                 Text(String(format: "%.1f", average)).font(.app(40, .bold))
                 StarsView(rating: average, size: 12)
-                Text(L.plural(reviews.count, L.t("تقييم", "review"), L.t("تقييم", "reviews")))
+                Text(L.t(L.arabicCount(reviews.count, one: "تقييم واحد", two: "تقييمان", few: "تقييمات", many: "تقييماً"),
+                         L.plural(reviews.count, "review", "reviews")))
                     .font(.app(11)).foregroundStyle(Theme.muted)
             }
             .frame(minWidth: 90)

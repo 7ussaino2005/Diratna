@@ -40,14 +40,16 @@ struct AdminInsights {
         total = requests.count
         approved = requests.filter { $0.status == .approved }.count
         rejected = requests.filter { $0.status == .rejected }.count
-        waiting = requests.filter { $0.status == .pending }.sorted { $0.createdAt < $1.createdAt }
+        // Waiting = pending review or accepted and awaiting the organizer's payment, so
+        // Approved + Rejected + Waiting always adds up to Total.
+        waiting = requests.filter { $0.status == .pending || $0.status == .priced }.sorted { $0.createdAt < $1.createdAt }
         late = waiting.filter { Self.daysWaiting($0, now: now) >= Self.lateAfterDays }
         kinds = ListingRequest.Kind.allCases.map { kind in
             let mine = requests.filter { $0.kind == kind }
             return KindRow(kind: kind,
                            approved: mine.filter { $0.status == .approved }.count,
                            rejected: mine.filter { $0.status == .rejected }.count,
-                           pending: mine.filter { $0.status == .pending }.count)
+                           pending: mine.filter { $0.status == .pending || $0.status == .priced }.count)
         }
         .filter { $0.total > 0 }
         .sorted { $0.total > $1.total }

@@ -751,9 +751,12 @@ struct AdminFeedbackReplyView: View {
             await onSaved()
             dismiss()
         } catch {
-            // Until the updated database rules are published, the live rules only accept "done".
-            problem = L.t("تعذّر رفض الشكوى — تحتاج هذه الحالة نشر قواعد قاعدة البيانات المحدّثة.",
-                          "The complaint couldn't be dismissed — this status needs the updated database rules to be published.")
+            // Until the updated database rules are published, the live rules only accept "done" —
+            // but only a refused write gets that hint; other errors stay a plain try-again.
+            problem = FirestoreService.isPermissionDenied(error)
+                ? L.t("تعذّر رفض الشكوى — تحتاج هذه الحالة نشر قواعد قاعدة البيانات المحدّثة.",
+                      "The complaint couldn't be dismissed — this status needs the updated database rules to be published.")
+                : L.t("تعذّر رفض الشكوى. حاول مرة أخرى.", "The complaint couldn't be dismissed. Try again.")
         }
         dismissing = false
     }

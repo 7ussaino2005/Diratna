@@ -266,7 +266,9 @@ final class FirestoreService {
         for demoItem in SeedData.items {
             if oldItems.contains(demoItem.id) {
                 var changes = demoItem.data
-                for field in ["joined", "rating", "reviewCount", "createdAt"] { changes[field] = nil }
+                // capacity stays too: "Open seats in full meetups" raises it live, and a
+                // re-upload must not shrink it back under the already-joined count.
+                for field in ["joined", "rating", "reviewCount", "createdAt", "capacity"] { changes[field] = nil }
                 // A field removed from the demo data (like an old end date) is removed in Firestore too.
                 if demoItem.start == nil { changes["start"] = FieldValue.delete() }
                 if demoItem.end == nil { changes["end"] = FieldValue.delete() }

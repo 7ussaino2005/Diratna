@@ -1422,12 +1422,13 @@ struct MyRequestsView: View {
         }
         .background(Theme.bg)
         .overlay { emptyState }
-        .navigationTitle(L.t("إعلاناتي", "My listings"))
+        .navigationTitle(session.user?.type == .host ? L.t("طلباتي", "My requests") : L.t("إعلاناتي", "My listings"))
         .toolbar {
             if let type = addType {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink { SubmitRequestView(type: type) } label: {
-                        Label(L.t("أضف إعلاناً", "Add listing"), systemImage: "plus")
+                        Label(type == .host ? L.t("أضف تجمعاً", "Add meetup") : L.t("أضف إعلاناً", "Add listing"),
+                              systemImage: "plus")
                     }
                 }
             }

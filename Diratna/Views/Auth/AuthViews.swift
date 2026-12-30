@@ -210,7 +210,8 @@ struct ForgotPasswordSheet: View {
                     Task { await send() }
                 } label: {
                     if sending { ProgressView().tint(.white) }
-                    else if wait > 0 { Text(L.t("يمكنك إعادة الإرسال بعد \(wait) ثانية", "You can resend in \(wait) s")).monospacedDigit() }
+                    else if wait > 0 { Text(L.t("يمكنك إعادة الإرسال بعد \(L.arabicCount(wait, one: "ثانية واحدة", two: "ثانيتين", few: "ثوانٍ", many: "ثانية"))",
+                                               "You can resend in \(wait) s")).monospacedDigit() }
                     else { Text(sentAt == nil ? L.t("أرسل الرابط", "Send link") : L.t("أعد إرسال الرابط", "Send the link again")) }
                 }
                 .buttonStyle(PrimaryButtonStyle(enabled: !email.isEmpty && wait == 0 && !sending))

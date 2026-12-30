@@ -118,7 +118,7 @@ struct BannedView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 Button(role: .destructive) { session.logout() } label: {
-                    Label(L.t("تسجيل الخروج", "Log out"), systemImage: "rectangle.portrait.and.arrow.right")
+                    Label(L.t("تسجيل الخروج", "Log out"), systemImage: "rectangle.portrait.and.arrow.forward")
                         .font(.app(15, .semibold))
                         .foregroundStyle(Theme.dangerText)
                         .frame(maxWidth: .infinity, minHeight: 52)

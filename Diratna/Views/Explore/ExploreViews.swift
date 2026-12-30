@@ -143,7 +143,8 @@ struct ExploreView: View {
 
                 if filter.activeCount > 0 { activeFilterChips }
 
-                Text(L.t("\(results.count) نتيجة", L.plural(results.count, "result", "results")))
+                Text(L.t(L.arabicCount(results.count, one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة"),
+                         L.plural(results.count, "result", "results")))
                     .font(.app(17, .bold))
                     .padding(.horizontal)
 
@@ -348,7 +349,9 @@ struct FilterSheet: View {
             .safeAreaInset(edge: .bottom) {
                 let total = count { _ in }
                 Button { dismiss() } label: {
-                    Text(total == 0 ? L.t("لا توجد نتائج", "No results") : L.t("عرض \(total) نتيجة", "Show \(L.plural(total, "result", "results"))"))
+                    Text(total == 0 ? L.t("لا توجد نتائج", "No results")
+                                    : L.t("عرض \(L.arabicCount(total, one: "نتيجة واحدة", two: "نتيجتين", few: "نتائج", many: "نتيجة"))",
+                                          "Show \(L.plural(total, "result", "results"))"))
                         .contentTransition(.numericText())
                 }
                 .buttonStyle(PrimaryButtonStyle(color: tint, enabled: total > 0))
@@ -390,7 +393,7 @@ struct FilterSheet: View {
             .opacity(n == 0 && !selected ? 0.45 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title), \(L.plural(n, L.t("نتيجة", "result"), L.t("نتيجة", "results")))")
+        .accessibilityLabel("\(title), \(L.t(L.arabicCount(n, one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة"), L.plural(n, "result", "results")))")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

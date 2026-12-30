@@ -185,8 +185,13 @@ final class CatalogViewModel {
             case .today: return [today]
             case .tomorrow: return [cal.date(byAdding: .day, value: 1, to: today) ?? today]
             case .weekend:
-                // Bahrain weekend: Friday (6) and Saturday (7)
-                return [6, 7].compactMap { cal.nextDate(after: today.addingTimeInterval(-1), matching: DateComponents(weekday: $0), matchingPolicy: .nextTime) }
+                // Bahrain weekend: Friday (6) and Saturday (7). Resolved as one pair, so a
+                // Saturday never mixes today with the Friday of NEXT weekend.
+                if cal.component(.weekday, from: today) == 7 { return [today] }
+                let friday = cal.nextDate(after: today.addingTimeInterval(-1),
+                                          matching: DateComponents(weekday: 6),
+                                          matchingPolicy: .nextTime) ?? today
+                return [friday, cal.date(byAdding: .day, value: 1, to: friday) ?? friday]
             }
         }()
 

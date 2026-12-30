@@ -26,9 +26,19 @@ struct MyCommunitiesView: View {
     private var inReview: [ListingRequest] { shown.filter { $0.status == .pending || $0.status == .priced } }
     private var rejected: [ListingRequest] { shown.filter { $0.status == .rejected } }
 
+    /// The catalog only lists visible items, so an approved request whose item is missing
+    /// was hidden by Diratna — but only once the catalog has actually loaded.
+    private var catalogReady: Bool { !catalog.items.isEmpty }
+
+    /// Stat tiles always count every request, never just the ones matching the search.
+    private var allLive: [ListingRequest] { viewModel.requests.filter { $0.status == .approved } }
+    private var liveNowCount: Int {
+        catalogReady ? allLive.filter { catalog.item(id: $0.itemID) != nil }.count : allLive.count
+    }
+
     /// Everyone who joined the host's published meetups, from the live catalog.
     private var totalJoined: Int {
-        live.compactMap { catalog.item(id: $0.itemID)?.joined }.reduce(0, +)
+        allLive.compactMap { catalog.item(id: $0.itemID)?.joined }.reduce(0, +)
     }
 
     var body: some View {
@@ -46,7 +56,9 @@ struct MyCommunitiesView: View {
                 }
                 if !live.isEmpty {
                     sectionTitle(L.t("تجمعاتك المنشورة", "Your live meetups"))
-                    ForEach(live) { CommunityCard(request: $0, item: catalog.item(id: $0.itemID)) }
+                    ForEach(live) {
+                        CommunityCard(request: $0, item: catalog.item(id: $0.itemID), catalogReady: catalogReady)
+                    }
                 }
                 if !inReview.isEmpty {
                     sectionTitle(L.t("قيد المراجعة", "In review"))
@@ -55,6 +67,12 @@ struct MyCommunitiesView: View {
                 if !rejected.isEmpty {
                     sectionTitle(L.t("مرفوضة", "Rejected"))
                     ForEach(rejected) { ReviewRow(request: $0) }
+                }
+                if !viewModel.requests.isEmpty && shown.isEmpty {
+                    EmptyStateView(icon: "magnifyingglass",
+                                   title: L.t("لا نتائج تطابق بحثك", "Nothing matches your search"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
                 }
                 if !viewModel.requests.isEmpty { allRequestsLink }
             }
@@ -94,13 +112,13 @@ struct MyCommunitiesView: View {
             statTile(icon: "person.3.fill", tint: Theme.tealText, back: Theme.tealLight,
                      value: "\(viewModel.requests.count)", title: L.t("التجمعات", "Meetups"))
             statTile(icon: "checkmark.seal.fill", tint: Theme.successText, back: Theme.successText.opacity(0.12),
-                     value: "\(live.count)", title: L.t("منشورة الآن", "Live now"))
+                     value: "\(liveNowCount)", title: L.t("منشورة الآن", "Live now"))
             statTile(icon: "figure.2.arms.open", tint: Theme.goldText, back: Theme.gold.opacity(0.18),
                      value: "\(totalJoined)", title: L.t("المنضمون", "Joined"))
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(L.t("\(viewModel.requests.count) تجمعات، \(live.count) منشورة، \(totalJoined) منضماً",
-                                "\(viewModel.requests.count) meetups, \(live.count) live, \(totalJoined) joined"))
+        .accessibilityLabel(L.t("\(L.arabicCount(viewModel.requests.count, one: "تجمع واحد", two: "تجمعان", few: "تجمعات", many: "تجمعاً"))، \(L.arabicCount(liveNowCount, one: "واحد منشور", two: "اثنان منشوران", few: "منشورة", many: "منشوراً"))، \(L.arabicCount(totalJoined, one: "منضم واحد", two: "منضمان", few: "منضمين", many: "منضماً"))",
+                                "\(viewModel.requests.count) meetups, \(liveNowCount) live, \(totalJoined) joined"))
     }
 
     private func statTile(icon: String, tint: Color, back: Color, value: String, title: String) -> some View {
@@ -144,31 +162,45 @@ struct MyCommunitiesView: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if viewModel.requests.isEmpty && !viewModel.isLoading {
-            VStack(spacing: 14) {
-                EmptyStateView(icon: "person.3",
-                               title: L.t("ما عندك تجمعات بعد", "No meetups yet"),
-                               message: L.t("نظّم أول تجمع لمجتمعك: صباحية، طلعة أو يمعة.",
-                                            "Host your community's first meetup: a morning, an outing or a get-together."))
-                if let user = session.user, user.canAct, user.mayAddListings {
-                    NavigationLink { SubmitRequestView(type: user.type) } label: {
-                        Label(L.t("نظّم أول تجمع", "Host your first meetup"), systemImage: "plus")
-                            .frame(maxWidth: 260)
+        if viewModel.requests.isEmpty {
+            if viewModel.isLoading {
+                ProgressView()
+            } else if let error = viewModel.errorMessage {
+                // A failed load is not "no meetups yet".
+                EmptyStateView(icon: "wifi.exclamationmark",
+                               title: L.t("تعذّر تحميل تجمعاتك", "Couldn't load your meetups"),
+                               message: error)
+                    .padding(24)
+            } else {
+                VStack(spacing: 14) {
+                    EmptyStateView(icon: "person.3",
+                                   title: L.t("ما عندك تجمعات بعد", "No meetups yet"),
+                                   message: L.t("نظّم أول تجمع لمجتمعك: صباحية، طلعة أو يمعة.",
+                                                "Host your community's first meetup: a morning, an outing or a get-together."))
+                    if let user = session.user, user.canAct, user.mayAddListings {
+                        NavigationLink { SubmitRequestView(type: user.type) } label: {
+                            Label(L.t("نظّم أول تجمع", "Host your first meetup"), systemImage: "plus")
+                                .frame(maxWidth: 260)
+                        }
+                        .buttonStyle(GoldButtonStyle())
                     }
-                    .buttonStyle(GoldButtonStyle())
                 }
+                .padding(24)
             }
-            .padding(24)
         }
     }
 }
 
 /// A published meetup: photo, who it is for, where it meets, and how full it is.
+/// A meetup Diratna hid (after a complaint) is missing from the catalog: the card then
+/// says so instead of claiming it is live.
 private struct CommunityCard: View {
     let request: ListingRequest
     let item: Item?
+    var catalogReady = true
 
     private var group: String? { request.group.flatMap { MeetupGroup(rawValue: $0)?.title } }
+    private var hidden: Bool { item == nil && catalogReady }
 
     var body: some View {
         if let item {
@@ -193,13 +225,25 @@ private struct CommunityCard: View {
                     Text(request.title).font(.app(15, .bold)).foregroundStyle(Theme.ink).lineLimit(2)
                     HStack(spacing: 6) {
                         if let group { CategoryTag(text: group, color: Theme.teal) }
-                        Text(L.t("منشور", "Live"))
-                            .font(.app(10, .heavy)).foregroundStyle(Theme.successText)
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(Theme.successText.opacity(0.12), in: Capsule())
+                        if hidden {
+                            Text(L.t("غير معروض", "Hidden"))
+                                .font(.app(10, .heavy)).foregroundStyle(Theme.goldText)
+                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                .background(Theme.gold.opacity(0.16), in: Capsule())
+                        } else {
+                            Text(L.t("منشور", "Live"))
+                                .font(.app(10, .heavy)).foregroundStyle(Theme.successText)
+                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                .background(Theme.successText.opacity(0.12), in: Capsule())
+                        }
                     }
                 }
                 Spacer(minLength: 0)
+            }
+            if hidden {
+                Text(L.t("أخفت دِرتنا هذا التجمع بعد مراجعة. تفاصيله في «كل الطلبات» تحت.",
+                         "Diratna has hidden this meetup after a review. Its details are under “All requests” below."))
+                    .font(.app(11)).foregroundStyle(Theme.muted)
             }
             if !request.meetPoint.isEmpty {
                 Label(L.line(request.area, request.meetPoint), systemImage: "mappin.and.ellipse")
@@ -209,11 +253,13 @@ private struct CommunityCard: View {
                 VStack(alignment: .leading, spacing: 5) {
                     ProgressView(value: Double(item.joined), total: Double(item.capacity))
                         .tint(Theme.teal)
-                    Text(L.t("\(item.joined) من \(item.capacity) انضموا", "\(item.joined) of \(item.capacity) joined"))
+                    Text(L.t("\(item.joined) من \(item.capacity) \(Self.joinedVerb(item.joined))",
+                             "\(item.joined) of \(item.capacity) joined"))
                         .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
                 }
             } else if let item, item.joined > 0 {
-                Label(L.t("\(item.joined) انضموا", "\(item.joined) joined"), systemImage: "person.2.fill")
+                Label(L.t("\(item.joined) \(Self.joinedVerb(item.joined))", "\(item.joined) joined"),
+                      systemImage: "person.2.fill")
                     .font(.app(11, .semibold)).foregroundStyle(Theme.muted)
             }
         }
@@ -221,6 +267,12 @@ private struct CommunityCard: View {
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line, lineWidth: 1))
         .accessibilityElement(children: .combine)
+    }
+
+    /// The Arabic verb follows the count: one joined, two joined (dual), more joined (plural).
+    private static func joinedVerb(_ n: Int) -> String {
+        guard L.isArabic else { return "joined" }
+        return n == 1 ? "انضم" : n == 2 ? "انضما" : "انضموا"
     }
 }
 
