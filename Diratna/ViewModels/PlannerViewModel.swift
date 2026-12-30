@@ -101,9 +101,19 @@ final class PlannerViewModel {
         var id: String { item.id }
     }
 
+    /// Final polish: a short note under one stop of the plan.
+    struct ChangeNote: Equatable {
+        let hour: Int
+        let text: String
+    }
+
     var who: Who = .family
     var when: When = .evening
     var mood: Mood = .heritage
+    /// Final polish: "Mix" puts two or three styles in one plan, such as Heritage + Fun.
+    var isMix = false
+    /// The styles of the mix, in the order they were picked.
+    var mixMoods: [Mood] = []
     var people = 4
     var budget: Budget = .any
     var plan: [Stop] = []
@@ -118,6 +128,16 @@ final class PlannerViewModel {
     var summary = ""
     /// True when Apple Intelligence worded the summary.
     var summaryByAI = false
+    /// Final polish: a note under the stop that "Change" was last used on, such as "no other place fits".
+    var changeNote: ChangeNote?
+    /// Final polish: goes up with every "Change", for its haptic.
+    var changeNumber = 0
+    /// Final polish: shown under the Save button when the plan could not be saved.
+    var saveError: String?
+    /// The day of the plan on screen (today or tomorrow).
+    private(set) var planDay = Date()
+    /// Final polish: the plan on screen when it was last saved, so its button can say "Saved".
+    private(set) var savedKey: String?
 
     /// Places shown in any plan for these answers, so "Make it again" tries other places first.
     @ObservationIgnored private var shownIDs: Set<String> = []
@@ -127,6 +147,26 @@ final class PlannerViewModel {
     @ObservationIgnored private var summaryToken = UUID()
     /// True when a place of the chosen style is open, and within the budget, at the hours of the plan on screen.
     @ObservationIgnored private var styleOpen = false
+    /// Final polish: the places each hour already had through "Change", so every place comes once before any comes back.
+    @ObservationIgnored private var changedFrom: [Int: Set<String>] = [:]
+
+    /// Final polish: the styles the plan is made for: the chosen style, or the styles of the mix.
+    var styles: [Mood] { isMix ? mixMoods : [mood] }
+    /// The most styles in a mix: one for each stop.
+    static let maxMix = 3
+    /// Points for each chosen style of a mix that a plan has: as much as a style level, so plans keep the mix.
+    private static let mixBonus = 100.0
+    /// A mix needs at least two styles before a plan can be made.
+    var canPlan: Bool { !isMix || mixMoods.count >= 2 }
+    /// True when the plan on screen is the one that was saved last.
+    var isSaved: Bool { !plan.isEmpty && savedKey == planKey }
+
+    /// The plan on screen in one line (day, group, styles, hours and places), to know if it is the saved one.
+    private var planKey: String {
+        let day = Calendar.current.startOfDay(for: planDay).timeIntervalSince1970
+        let stops = plan.map { "\($0.hour)=\($0.item.id)" }.joined(separator: ",")
+        return "\(day)|\(groupSize)|\(styles.map(\.rawValue))|\(stops)"
+    }
 
     /// One person when going alone, otherwise the chosen number.
     var groupSize: Int { who == .alone ? 1 : people }
@@ -143,19 +183,20 @@ final class PlannerViewModel {
     /// Makes the best plan for the answers that was not shown yet. Each press of "Make it again" calls this again,
     /// so the user always gets something else; when nothing new is left, the last plan stays with a note (Sprint 4).
     func makePlan(catalog: CatalogViewModel, now: Date = Date()) {
+        guard canPlan else { return }
         let calendar = Calendar.current
         let hoursLeft = when.hours.filter { $0 > calendar.component(.hour, from: now) }
         let tomorrow = hoursLeft.isEmpty
         let day = tomorrow ? calendar.date(byAdding: .day, value: 1, to: now) ?? now : now
         let hours = tomorrow ? when.hours : hoursLeft
-        let pool = catalog.available(on: day, category: nil)
-            .filter { suits($0) && (!$0.hasSeatLimit || $0.seatsLeft >= groupSize) }
+        let pool = places(catalog, on: day)
         hasSearched = true
         guard let stops = bestNewPlan(from: pool, hours: hours) else {
             noneLeft = !plan.isEmpty // the last plan stays on screen (with its day), with a note under it
             return
         }
         isTomorrow = tomorrow
+        planDay = day
         styleOpen = pool.contains { item in
             match(item) == 2 && allowed(item) && affordable(item) && hours.contains { item.isOpen(at: $0) }
         }
@@ -164,7 +205,124 @@ final class PlannerViewModel {
         shownIDs.formUnion(stops.map(\.item.id))
         planNumber += 1
         noneLeft = false
+        changedFrom = [:]
+        changeNote = nil
+        saveError = nil
         writeSummary()
+    }
+
+    /// Places that suit the group on that day and still have a seat for each of them.
+    private func places(_ catalog: CatalogViewModel, on day: Date) -> [Item] {
+        catalog.available(on: day, category: nil)
+            .filter { suits($0) && (!$0.hasSeatLimit || $0.seatsLeft >= groupSize) }
+    }
+
+    /// Final polish: "Change" on a stop puts another place at the same hour. The other stops stay, and the new place
+    /// is open then, suits the group and keeps the plan within the budget. The best place for the chosen styles comes
+    /// first (in a mix, one of a style the plan doesn't have yet, then one of the same style as the stop), and every
+    /// place that fits comes once before any comes back, so the user can press it until they like the stop.
+    func change(_ stop: Stop, catalog: CatalogViewModel) {
+        guard let index = plan.firstIndex(where: { $0.id == stop.id }) else { return }
+        let others = plan.filter { $0.id != stop.id }
+        let spent = others.reduce(0) { $0 + cost(of: $1.item) }
+        let fitting = places(catalog, on: planDay).filter { item in
+            item.id != stop.item.id && !others.contains { $0.item.id == item.id }
+                && item.isOpen(at: stop.hour) && allowed(item)
+                && (budget.limit.map { spent + cost(of: item) <= $0 } ?? true)
+        }
+        guard !fitting.isEmpty else {
+            changeNote = ChangeNote(hour: stop.hour, text: L.t("لا يوجد مكان آخر يناسب هذا الوقت وميزانيتك.",
+                                                               "No other place fits this time and your budget."))
+            return
+        }
+        var seen = changedFrom[stop.hour, default: []]
+        seen.insert(stop.item.id)
+        var choices = fitting.filter { !seen.contains($0.id) }
+        var note: String?
+        if fitting.count == 1 {
+            note = budget.limit == nil
+                ? L.t("يوجد مكان واحد آخر فقط يناسب هذا الوقت.", "Only one other place fits this time.")
+                : L.t("يوجد مكان واحد آخر فقط يناسب هذا الوقت وميزانيتك.", "Only one other place fits this time and your budget.")
+        }
+        if choices.isEmpty {
+            // Every place for this hour came once: the round starts again.
+            seen = [stop.item.id]
+            choices = fitting
+            if note == nil {
+                note = budget.limit == nil
+                    ? L.t("هذه كل الأماكن المتاحة في هذا الوقت، فبدأنا بها من جديد.", "That's every place open at this time, so they start again.")
+                    : L.t("هذه كل الأماكن التي تناسب هذا الوقت وميزانيتك، فبدأنا بها من جديد.",
+                          "That's every place that fits this time and your budget, so they start again.")
+            }
+        }
+        let covered = others.reduce(0) { $0 | styleBits($1.item) }
+        let sameStyle = styleBits(stop.item) // the chosen styles of the place being changed
+        let scored = choices.map { item -> (item: Item, points: Double) in
+            var value = Double(match(item) * 100) + max(item.rating, 0) * 2
+            let bits = styleBits(item)
+            if isMix { value += Double((bits & ~covered).nonzeroBitCount) * Self.mixBonus }
+            if bits & sameStyle != 0 { value += 50 } // a place of the same style comes before one of another style
+            if shownIDs.contains(item.id) { value -= 30 }
+            return (item, value)
+        }
+        guard let next = scored.max(by: { $0.points < $1.points })?.item else { return }
+        seen.insert(next.id)
+        changedFrom[stop.hour] = seen
+        plan[index] = Stop(hour: stop.hour, item: next)
+        shownIDs.insert(next.id)
+        shownPlans.append(Set(plan.map(\.item.id)))
+        changeNote = note.map { ChangeNote(hour: stop.hour, text: $0) }
+        changeNumber += 1
+        saveError = nil
+        writeSummary()
+    }
+
+    /// Final polish: turns "Mix" on, starting with the chosen style, or off, going back to the first style of the mix.
+    func setMix(_ on: Bool) {
+        guard on != isMix else { return }
+        if on {
+            mixMoods = [mood]
+        } else if let first = mixMoods.first {
+            mood = first
+        }
+        isMix = on
+    }
+
+    /// Final polish: adds a style to the mix, or takes it out. Nothing is added once the mix has three.
+    func toggleInMix(_ style: Mood) {
+        if let index = mixMoods.firstIndex(of: style) {
+            mixMoods.remove(at: index)
+        } else if mixMoods.count < Self.maxMix {
+            mixMoods.append(style)
+        }
+    }
+
+    /// Final polish: the plan on screen as Profile › My outing plans keeps it: its day, styles, stops with their
+    /// prices for the group, and the total.
+    func savedPlan(now: Date = Date()) -> SavedPlan? {
+        guard !plan.isEmpty else { return nil }
+        let stops = plan.map { stop in
+            SavedPlan.Stop(hour: stop.hour, itemId: stop.item.id,
+                           titleAR: stop.item.titleAR, titleEN: stop.item.titleEN,
+                           areaAR: stop.item.areaAR, areaEN: stop.item.areaEN,
+                           cost: stop.item.priceNote == nil ? cost(of: stop.item) : nil,
+                           priceNoteAR: stop.item.priceNoteAR, priceNoteEN: stop.item.priceNoteEN)
+        }
+        return SavedPlan(id: UUID().uuidString, savedAt: now, day: planDay, partOfDay: when.rawValue,
+                         styles: styles.map(\.rawValue), groupSize: groupSize, stops: stops,
+                         total: total, hasUnknownPrices: hasUnknownPrices)
+    }
+
+    /// Final polish: keeps the plan on screen in Profile › My outing plans (on this phone, for this account).
+    func save(for uid: String) {
+        guard let saved = savedPlan() else { return }
+        do {
+            try SavedPlanService.shared.add(saved, for: uid)
+            savedKey = planKey
+            saveError = nil
+        } catch {
+            saveError = L.t("تعذّر حفظ الخطة. حاول مرة أخرى.", "The plan couldn't be saved. Please try again.")
+        }
     }
 
     /// Sprint 4: forgets the plans already shown for these answers and makes a new first plan ("Start over").
@@ -189,27 +347,38 @@ final class PlannerViewModel {
         summary = ""
         summaryByAI = false
         summaryToken = UUID()
+        changedFrom = [:]
+        changeNote = nil
+        saveError = nil
     }
 
     /// Sprint 4: how well an item fits the chosen style: 2 = it is that style, 1 = close to it, 0 = not really.
     /// It looks at the category, the sub-type and words in the title (Arabic and English), so new listings fit too.
+    /// Final polish: in a mix, the style of the mix it fits best counts.
     func match(_ item: Item) -> Int {
-        let title = (item.titleEN + " " + item.titleAR).folded
-        let titleWords = title.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        let sub = item.subType ?? ""
-        // A keyword must start a word, also after an Arabic prefix such as «ال» or «و»: «قلعة» finds «القلعة» and
-        // "climb" finds "climbing", but «خيل» does not find «النخيل» and "fort" does not find "comfort".
-        // Keywords of two words or more are looked for as they are.
-        func has(_ keywords: [String]) -> Bool {
-            keywords.contains { key in
-                if key.contains(" ") { return title.contains(key) }
-                return titleWords.contains { word in
-                    !Words.lookAlikes.contains(where: { word.hasPrefix($0) })
-                        && Words.prefixes.contains { word.hasPrefix($0 + key) }
-                }
-            }
+        let words = TitleWords(item)
+        return styles.map { level(item, style: $0, words: words) }.max() ?? 0
+    }
+
+    /// Final polish: the chosen style a place is (level 2), shown on its stop; nil when it is none of them.
+    func style(of item: Item) -> Mood? {
+        let words = TitleWords(item)
+        return styles.first { level(item, style: $0, words: words) == 2 }
+    }
+
+    /// Final polish: one bit for each chosen style the place is (level 2), so a mix can tell which styles a plan has.
+    private func styleBits(_ item: Item) -> Int {
+        let words = TitleWords(item)
+        return styles.reduce(0) { bits, style in
+            level(item, style: style, words: words) == 2 ? bits | (1 << style.rawValue) : bits
         }
-        switch mood {
+    }
+
+    /// How well an item fits one style: 2, 1 or 0, as `match` explains.
+    private func level(_ item: Item, style: Mood, words: TitleWords) -> Int {
+        let sub = item.subType ?? ""
+        let has = words.has
+        switch style {
         case .fun:
             if item.category == .events || item.category == .gatherings || has(Words.fun) { return 2 }
             return item.category == .activities ? 1 : 0
@@ -251,10 +420,12 @@ final class PlannerViewModel {
     /// little chance so equal places take turns. The style levels are 100 points apart, more than the most a place
     /// loses for being shown already (60), so a place of the chosen style always comes before a close one, and a close
     /// one before the rest. Then every mix of places for the free hours is tried, and the best one that is not a plan
-    /// already shown (or part of one) wins.
+    /// already shown (or part of one) wins. Final polish: in a mix, each chosen style a plan has adds 100 points (as much
+    /// as a style level), so every plan keeps the mix, even when it repeats one place to do so.
     private func search(_ pool: [Item], hours: [Int]) -> [Stop]? {
         let lastIDs = Set(plan.map(\.item.id))
         var points: [String: Double] = [:]
+        var bits: [String: Int] = [:] // in a mix: the chosen styles each place is
         for item in pool {
             let level = match(item)
             var value = Double(level * 100) + max(item.rating, 0) * 2 + Double.random(in: 0..<5)
@@ -264,6 +435,7 @@ final class PlannerViewModel {
                 value -= 30 // it was in an older plan
             }
             points[item.id] = value
+            if isMix { bits[item.id] = styleBits(item) }
         }
         // Up to 40 places for each hour, so the search stays quick even with a big catalogue. Places not shown yet
         // come first, so none of them is cut and "no other plans" is only said when it is true.
@@ -280,7 +452,7 @@ final class PlannerViewModel {
         var bestScore = -Double.infinity
         var stops: [Stop] = []
 
-        func walk(_ index: Int, spent: Double, score: Double) {
+        func walk(_ index: Int, spent: Double, score: Double, covered: Int) {
             guard index < hours.count else {
                 guard !stops.isEmpty, score > bestScore else { return }
                 let ids = Set(stops.map(\.item.id))
@@ -289,17 +461,21 @@ final class PlannerViewModel {
                 bestScore = score
                 return
             }
-            walk(index + 1, spent: spent, score: score) // this hour stays free
+            walk(index + 1, spent: spent, score: score, covered: covered) // this hour stays free
             for item in options[index] where !stops.contains(where: { $0.item.id == item.id }) {
                 let price = cost(of: item)
                 if let limit = budget.limit, spent + price > limit { continue }
                 stops.append(Stop(hour: hours[index], item: item))
-                // Every stop adds at least 20, so a fuller plan always wins over a shorter one.
-                walk(index + 1, spent: spent + price, score: score + 80 + points[item.id, default: 0])
+                // Every stop adds at least 20, so a fuller plan always wins over a shorter one. In a mix, every
+                // chosen style the stop brings that the plan doesn't have yet adds `mixBonus`.
+                let mask = bits[item.id, default: 0]
+                let variety = Double((mask & ~covered).nonzeroBitCount) * Self.mixBonus
+                walk(index + 1, spent: spent + price, score: score + 80 + points[item.id, default: 0] + variety,
+                     covered: covered | mask)
                 stops.removeLast()
             }
         }
-        walk(0, spent: 0, score: 0)
+        walk(0, spent: 0, score: 0, covered: 0)
         return best
     }
 
@@ -353,7 +529,12 @@ final class PlannerViewModel {
         let second: String
         let others = count - fitting
         let otherPlaces = count == 1 ? L.t("مكاناً من نوع آخر", "another kind of place") : L.t("أماكن من أنواع أخرى", "other kinds of places")
-        if fitting == count {
+        let rest = others == 1 ? L.t("والمحطة الباقية فكرة أخرى تناسبك.", "the other one is another idea for you.")
+                 : others == 2 ? L.t("والمحطتان الباقيتان فكرتان أخريان تناسبانك.", "the other two are other ideas for you.")
+                               : L.t("والمحطات الباقية أفكار أخرى تناسبك.", "the others are other ideas for you.")
+        if isMix {
+            second = mixSentence(fitting: fitting, rest: rest, otherPlaces: otherPlaces)
+        } else if fitting == count {
             second = count == 1 ? L.t("المحطة تناسب نوع «\(style)» الذي اخترته.", "It fits the \(style) style you chose.")
                    : count == 2 ? L.t("المحطتان تناسبان نوع «\(style)» الذي اخترته.", "Both fit the \(style) style you chose.")
                                 : L.t("كل المحطات تناسب نوع «\(style)» الذي اخترته.", "All of them fit the \(style) style you chose.")
@@ -364,13 +545,34 @@ final class PlannerViewModel {
             second = L.t("لا توجد أماكن من نوع «\(style)» تناسب اختياراتك في هذا الوقت، لذلك اخترنا لك \(otherPlaces).",
                          "No places of the \(style) style fit your choices at this time, so we picked \(otherPlaces).")
         } else {
-            let rest = others == 1 ? L.t("والمحطة الباقية فكرة أخرى تناسبك.", "the other one is another idea for you.")
-                     : others == 2 ? L.t("والمحطتان الباقيتان فكرتان أخريان تناسبانك.", "the other two are other ideas for you.")
-                                   : L.t("والمحطات الباقية أفكار أخرى تناسبك.", "the others are other ideas for you.")
             second = L.t("المحطات من نوع «\(style)»: \(fitting) من \(count)، \(rest)",
                          "\(fitting) of \(count) stops \(fitting == 1 ? "fits" : "fit") the \(style) style; \(rest)")
         }
         return [first, second, priceSentence()].joined(separator: " ")
+    }
+
+    /// Final polish: the second sentence for a mix: which of its styles the plan has, and the other ideas.
+    private func mixSentence(fitting: Int, rest: String, otherPlaces: String) -> String {
+        guard fitting > 0 else {
+            return styleOpen
+                ? L.t("عرضنا لك الأماكن المتاحة من الأنواع التي مزجتها في هذا الوقت، لذلك اخترنا لك \(otherPlaces).",
+                      "You've already seen the places of your mix open at this time, so we picked \(otherPlaces).")
+                : L.t("لا توجد أماكن من الأنواع التي مزجتها تناسب اختياراتك في هذا الوقت، لذلك اخترنا لك \(otherPlaces).",
+                      "No places of your mix fit your choices at this time, so we picked \(otherPlaces).")
+        }
+        let covered = plan.reduce(0) { $0 | styleBits($1.item) }
+        let inPlan = styles.filter { covered & (1 << $0.rawValue) != 0 }
+        let names = L.t(inPlan.map { "«\($0.title)»" }.joined(separator: " و"), Self.joinedEnglish(inPlan.map(\.title)))
+        let first = inPlan.count == 1
+            ? L.t("من الأنواع التي مزجتها، فيها \(names) فقط", "From your mix, it has only \(names)")
+            : L.t("تجمع الخطة بين \(names)", "The plan mixes \(names)")
+        return fitting == plan.count ? first + "." : L.t("\(first)، \(rest)", "\(first); \(rest)")
+    }
+
+    /// "Heritage and Fun", "Heritage, Fun and Food".
+    private static func joinedEnglish(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + last
     }
 
     /// The last sentence: the total, or what is known of it when some prices are not fixed ("$$", "Ticketed").
@@ -402,6 +604,30 @@ final class PlannerViewModel {
             return L.t("\(varies)، \(free).", "\(varies.prefix(1).uppercased() + varies.dropFirst()); \(free).")
         }
         return L.t("مجموع الأسعار المعروفة \(Fmt.price(total))، و\(varies).", "Known prices total \(Fmt.price(total)); \(varies).")
+    }
+}
+
+/// The words of an item's title, folded once, to look for the keywords of each style.
+private struct TitleWords {
+    let title: String
+    let words: [String]
+
+    init(_ item: Item) {
+        title = (item.titleEN + " " + item.titleAR).folded
+        words = title.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// A keyword must start a word, also after an Arabic prefix such as «ال» or «و»: «قلعة» finds «القلعة» and
+    /// "climb" finds "climbing", but «خيل» does not find «النخيل» and "fort" does not find "comfort".
+    /// Keywords of two words or more are looked for as they are.
+    func has(_ keywords: [String]) -> Bool {
+        keywords.contains { key in
+            if key.contains(" ") { return title.contains(key) }
+            return words.contains { word in
+                !Words.lookAlikes.contains(where: { word.hasPrefix($0) })
+                    && Words.prefixes.contains { word.hasPrefix($0 + key) }
+            }
+        }
     }
 }
 

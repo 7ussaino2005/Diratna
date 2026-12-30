@@ -70,6 +70,7 @@ struct ProfileView: View {
                         link("person", L.t("تعديل الملف الشخصي", "Edit profile"), Theme.teal, last: mode == .organizer) { EditProfileView() }
                         if mode == .visitor {
                             link("bookmark", L.t("المحفوظات", "Saved"), Color(hex: 0xD9534F)) { SavedView() }
+                            link("map", L.t("خططي للنزهات", "My outing plans"), Color(hex: 0x2A9D8F)) { SavedPlansView() }
                             link("calendar", L.t("حجوزاتي", "My bookings"), Color(hex: 0x3B7DD8)) { MyBookingsView() }
                             link("book.closed", L.t("سجل الهوايات", "Hobby log"), Color(hex: 0x8E5BD0)) { HobbyLogView(viewModel: log) }
                             link("gift", L.t("النقاط والمكافآت", "Points & rewards"), Color(hex: 0xD9A23A), last: true) { RewardsView() }
