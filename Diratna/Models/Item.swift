@@ -163,6 +163,22 @@ struct Item: Identifiable, Hashable {
             return nil
         }
     }
+
+    /// Where private parking is booked ahead, the official site's page for it. Nil for the rest.
+    var parkingURL: URL? {
+        switch id {
+        case "muharraq-nights":
+            return URL(string: "https://reserve.amakin.bh")
+        default:
+            // The concerts at Al Dana: premium parking is booked on the amphitheatre's site.
+            let names = (titleAR + " " + titleEN).lowercased()
+            if names.contains("شاكر") || names.contains("shaker") || names.contains("أندريه") || names.contains("rieu") {
+                return URL(string: "https://www.beyonaldana.com.bh/directions-parking")
+            }
+            return nil
+        }
+    }
+
     var seatsLeft: Int { max(0, capacity - joined) }
     /// Items with a capacity of 0 have no seat limit.
     var hasSeatLimit: Bool { capacity > 0 }

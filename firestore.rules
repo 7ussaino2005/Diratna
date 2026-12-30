@@ -217,14 +217,29 @@ service cloud.firestore {
           && getAfter(hobbyPath(uid, id)).data.get('points', 0) == 5;
       }
 
-      // +50 points, only together with a new booking by this user.
+      // +50 points, only together with a new booking by this user. The reward on the booking
+      // is either one owned unit used up, or paid for with points in this same transaction:
+      // then the booking's pointsSpent must be that reward's exact price and is taken here.
       function earnsFromBooking(uid) {
         let id = request.resource.data.get('lastBookingId', 'none');
+        let spent = getAfter(bookingPath(id)).data.get('pointsSpent', 0);
         return changed().hasOnly(['points', 'rewards', 'lastBookingId'])
-          && request.resource.data.points == resource.data.points + 50
+          && request.resource.data.points == resource.data.points + 50 - spent
+          && resource.data.points >= spent
           && !exists(bookingPath(id))
           && getAfter(bookingPath(id)).data.userId == uid
-          && spendsReward(getAfter(bookingPath(id)).data.get('rewardId', ''));
+          && (spent == 0
+                ? spendsReward(getAfter(bookingPath(id)).data.get('rewardId', ''))
+                : request.resource.data.get('rewards', {}) == resource.data.get('rewards', {})
+                  && spent == rewardCost(getAfter(bookingPath(id)).data.get('rewardId', '')));
+      }
+
+      // Keep equal to Reward.swift (cost in points).
+      function rewardCost(rewardId) {
+        return rewardId == 'ten-percent' ? 200
+          : rewardId == 'activity-2' ? 300
+          : rewardId == 'course-5' ? 500
+          : 0;
       }
 
       // A reward used as a discount goes down by one. Without a reward nothing changes.

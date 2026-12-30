@@ -593,10 +593,18 @@ final class SessionViewModel {
     }
 
     /// Creates a booking, uses the chosen reward as a discount and earns 50 points.
-    func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?, parking: Double = 0) async -> Booking? {
+    func book(_ item: Item, date: Date, time: String, people: Int, payment: String, reward: Reward?,
+              spendPoints: Bool = false, parking: Double = 0) async -> Booking? {
         guard let uid = user?.id else { return nil }
         guard user?.canAct == true else { errorMessage = Self.restrictedMessage; return nil }
         errorMessage = nil
+        // A reward is either one the user owns, or paid for with points right here.
+        // An owned unit is always preferred, so nobody pays points for what they already have.
+        let spendPoints = spendPoints && (reward.map { owned($0) == 0 } ?? false)
+        if let reward, spendPoints, (user?.points ?? 0) < reward.cost {
+            errorMessage = FirestoreService.StoreError.notEnoughPoints.errorDescription
+            return nil
+        }
         let subtotal = item.price * Double(people)
         let discount = reward?.discount(on: subtotal) ?? 0
         var booking = Booking(id: UUID().uuidString, userId: uid, itemId: item.id, itemTitle: item.title,
@@ -605,6 +613,7 @@ final class SessionViewModel {
         booking.parking = parking
         booking.payment = payment
         booking.rewardId = reward?.id
+        booking.pointsSpent = spendPoints ? (reward?.cost ?? 0) : 0
         booking.referenceCode = Booking.makeReference(id: booking.id)
         booking.userName = "\(user?.firstName ?? "") \(user?.lastName ?? "")".trimmingCharacters(in: .whitespaces)
         do {
@@ -613,7 +622,10 @@ final class SessionViewModel {
             await refreshUser()
             return booking
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = FirestoreService.isUnavailable(error)
+                ? L.t("لا يوجد اتصال بالإنترنت. تحقّق من الاتصال ثم حاول مرة أخرى.",
+                      "No internet connection. Check it and try again.")
+                : error.localizedDescription
             return nil
         }
     }

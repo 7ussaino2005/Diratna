@@ -2,6 +2,16 @@
 
 import SwiftUI
 
+/// Booking money, like the design: whole dinars plain ("4 د.ب"), anything else
+/// to the fils ("3.600 د.ب"), and zero reads "مجاني".
+private func bdPrice(_ value: Double) -> String {
+    if value == 0 { return Fmt.price(0) }
+    let fils = (value * 1000).rounded() / 1000
+    let number = fils.truncatingRemainder(dividingBy: 1) == 0
+        ? String(format: "%.0f", fils) : String(format: "%.3f", fils)
+    return L.t("\(number) د.ب", "BD \(number)")
+}
+
 // MARK: - Booking (F5)
 
 /// Booking in four clear steps (day, time, guests, payment), then a receipt and a ticket.
@@ -37,11 +47,12 @@ struct BookingSheet: View {
         ScrollView {
             VStack(spacing: 18) {
                 itemHeader
-                step(1, L.t("اختر اليوم", "Pick a day"), icon: "calendar") { dayPicker }
-                step(2, L.t("اختر الوقت", "Pick a time"), icon: "clock") { timePicker }
-                step(3, L.t("كم عدد الأشخاص؟", "How many people?"), icon: "person.2") { peoplePicker }
+                step(1, L.t("اختار اليوم", "Pick a day"), icon: "calendar") { dayPicker }
+                step(2, L.t("اختار الوقت", "Pick a time"), icon: "clock") { timePicker }
+                step(3, L.t("كم شخص؟", "How many people?"), icon: "person.2") { peoplePicker }
                 if item.hasPrivateParking { parkingToggle }
                 step(4, L.t("طريقة الدفع", "How you'll pay"), icon: "creditcard") { paymentPicker }
+                if item.price > 0 { pointsCard }
                 receipt
                 TermsNote(L.t("بتأكيد الحجز توافق على الشروط.", "By confirming you accept the terms."),
                           topic: item.category == .gatherings ? .meetups : .booking)
@@ -53,7 +64,10 @@ struct BookingSheet: View {
         .navigationTitle(L.t("الحجز", "Booking"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(L.t("إلغاء", "Cancel")) { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button { dismiss() } label: { Image(systemName: "chevron.backward") }
+                    .accessibilityLabel(L.t("رجوع", "Back"))
+            }
         }
         .safeAreaInset(edge: .bottom) { confirmBar }
         .animation(.snappy, value: viewModel.people)
@@ -209,7 +223,7 @@ struct BookingSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label(L.t("احجز موقفاً خاصاً", "Book private parking"), systemImage: "parkingsign.circle.fill")
                     .font(.app(15, .semibold))
-                Text(L.t("سيارة واحدة · \(Fmt.price(item.parkingPrice))", "One car · \(Fmt.price(item.parkingPrice))"))
+                Text(L.t("سيارة واحدة · \(bdPrice(item.parkingPrice))", "One car · \(bdPrice(item.parkingPrice))"))
                     .font(.app(12)).foregroundStyle(Theme.muted)
             }
         }
@@ -242,7 +256,7 @@ struct BookingSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            Label(L.t("نسخة تجريبية: لن يُخصم أي مبلغ.", "Demo version: no money is taken."), systemImage: "lock.shield")
+            Label(L.t("الدفع تجريبي، ما ينخصم شي", "Demo payment, no money is taken"), systemImage: "lock.shield")
                 .font(.app(11)).foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -273,38 +287,96 @@ struct BookingSheet: View {
             .accessibilityHidden(true)
     }
 
+    // MARK: Points (F7)
+
+    /// "Use your points": the balance, then one row per choice — no discount (the default),
+    /// rewards already redeemed, rewards affordable right now, and the rest disabled
+    /// with how many points are still missing.
+    private var pointsCard: some View {
+        let balance = session.user?.points ?? 0
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(L.t("استخدم نقاطك", "Use your points"), systemImage: "star.circle.fill")
+                    .font(.app(16, .bold))
+                Spacer()
+                Text(L.t("رصيدك \(balance) نقطة", "You have \(balance) points"))
+                    .font(.app(12, .bold)).foregroundStyle(Theme.goldText)
+            }
+            pointsRow(nil, balance: balance)
+            ForEach(Reward.all.filter { $0.applies(to: item) }) { pointsRow($0, balance: balance) }
+        }
+        .card()
+    }
+
+    private func pointsRow(_ reward: Reward?, balance: Int) -> some View {
+        let owned = reward.map { session.owned($0) > 0 } ?? false
+        let affordable = reward.map { balance >= $0.cost } ?? true
+        let usable = owned || affordable
+        let selected = viewModel.reward == reward
+        return Button {
+            viewModel.reward = reward
+            // An owned reward uses a unit; otherwise its cost is taken from the points at confirm.
+            viewModel.spendPoints = reward != nil && !owned
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: selected ? "inset.filled.circle" : "circle")
+                    .font(.system(size: 19))
+                    .foregroundStyle(selected ? Theme.goldText : Theme.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(reward?.title ?? L.t("بدون خصم", "No discount")).font(.app(14, .semibold))
+                    if let reward {
+                        Text(owned ? L.t("جاهز، استبدلته من قبل", "Ready, you already redeemed it")
+                             : affordable ? L.t("ينقص من رصيدك \(reward.cost) نقطة", "Takes \(reward.cost) of your points")
+                             : L.t("باقي لك \(reward.cost - balance) نقطة", "You need \(reward.cost - balance) more points"))
+                            .font(.app(11)).foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer()
+                if let reward, usable {
+                    Text("− " + bdPrice(reward.discount(on: viewModel.subtotal)))
+                        .font(.app(13, .bold)).foregroundStyle(Theme.successText)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? Theme.gold.opacity(0.12) : Theme.bg,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(selected ? Theme.gold : Theme.line, lineWidth: selected ? 1.5 : 1))
+            .opacity(usable ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .disabled(!usable)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     // MARK: Receipt
 
-    /// Rewards as chips, then a receipt with a dashed line above the total.
+    /// The receipt with a dashed line above the total.
     private var receipt: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(L.t("ملخص الحجز", "Summary"), systemImage: "doc.text").font(.app(16, .bold))
-            let rewards = session.usableRewards(for: item)
-            if !rewards.isEmpty {
-                Text(L.t("استخدم نقاطك", "Use your points")).font(.app(12, .semibold)).foregroundStyle(Theme.muted)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        rewardChip(nil, title: L.t("بدون", "None"))
-                        ForEach(rewards) { rewardChip($0, title: $0.title) }
-                    }
-                }
-            }
-            receiptLine(L.line(item.priceText, "\(viewModel.people)", separator: " × "), Fmt.price(viewModel.subtotal))
+            receiptLine(L.line(bdPrice(item.price), "\(viewModel.people)", separator: " × "), bdPrice(viewModel.subtotal))
             if viewModel.discount > 0 {
-                receiptLine(L.t("خصم النقاط", "Points discount"), "− " + Fmt.price(viewModel.discount))
+                receiptLine(L.t("خصم النقاط", "Points discount"), "− " + bdPrice(viewModel.discount))
                     .foregroundStyle(Theme.successText)
             }
             if viewModel.parking > 0 {
-                receiptLine(L.t("موقف خاص", "Private parking"), Fmt.price(viewModel.parking))
+                receiptLine(L.t("موقف خاص", "Private parking"), bdPrice(viewModel.parking))
             }
             Line().stroke(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])).frame(height: 1)
             HStack {
                 Text(L.t("المجموع", "Total")).font(.app(16, .bold))
                 Spacer()
-                Text(Fmt.price(viewModel.total)).font(.app(22, .bold)).foregroundStyle(item.category.textColor)
+                Text(bdPrice(viewModel.total)).font(.app(22, .bold)).foregroundStyle(item.category.textColor)
                     .contentTransition(.numericText())
             }
-            Label(L.t("ستكسب +\(Reward.bookingPoints) نقطة مع هذا الحجز", "You'll earn +\(Reward.bookingPoints) points with this booking"),
+            // On the pay-with-points path the same card says what is taken, not only the +50.
+            let spendCost = viewModel.spendPoints ? (viewModel.reward?.cost ?? 0) : 0
+            Label(spendCost > 0
+                  ? L.t("ستكسب +\(Reward.bookingPoints) نقطة، وتنخصم \(spendCost) نقطة مقابل الخصم",
+                        "You'll earn +\(Reward.bookingPoints) points, and \(spendCost) points are taken for the discount")
+                  : L.t("ستكسب +\(Reward.bookingPoints) نقطة مع هذا الحجز", "You'll earn +\(Reward.bookingPoints) points with this booking"),
                   systemImage: "sparkles")
                 .font(.app(12, .semibold)).foregroundStyle(Theme.goldText)
             if let error = viewModel.errorMessage {
@@ -322,27 +394,13 @@ struct BookingSheet: View {
         }
     }
 
-    private func rewardChip(_ reward: Reward?, title: String) -> some View {
-        let selected = viewModel.reward == reward
-        return Button { viewModel.reward = reward } label: {
-            Label(title, systemImage: reward == nil ? "xmark" : "gift.fill")
-                .font(.app(12, .semibold))
-                .padding(.horizontal, 12).frame(minHeight: 34)
-                .background(selected ? Theme.gold.opacity(0.25) : Theme.bg, in: Capsule())
-                .overlay(Capsule().stroke(selected ? Theme.gold : Theme.line))
-                .foregroundStyle(selected ? Theme.goldText : Theme.ink)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
     // MARK: Bottom bar
 
     private var confirmBar: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L.t("المجموع", "Total")).font(.app(11)).foregroundStyle(Theme.muted)
-                Text(Fmt.price(viewModel.total)).font(.app(19, .bold)).foregroundStyle(item.category.textColor)
+                Text(bdPrice(viewModel.total)).font(.app(19, .bold)).foregroundStyle(item.category.textColor)
             }
             Button {
                 // The booking can't be undone, so ask once more before saving it.
@@ -420,8 +478,13 @@ struct BookingConfirmationView: View {
 
                 ticket
 
-                Label(L.t("كسبت \(L.code("+\(Reward.bookingPoints)")) نقطة", "You earned +\(Reward.bookingPoints) points"), systemImage: "star.fill")
+                Label(booking.pointsSpent > 0
+                      ? L.t("كسبت \(L.code("+\(Reward.bookingPoints)")) نقطة، وخُصمت \(booking.pointsSpent) نقطة للخصم",
+                            "You earned +\(Reward.bookingPoints) points; \(booking.pointsSpent) points went to the discount")
+                      : L.t("كسبت \(L.code("+\(Reward.bookingPoints)")) نقطة", "You earned +\(Reward.bookingPoints) points"),
+                      systemImage: "star.fill")
                     .font(.app(14, .semibold)).foregroundStyle(Theme.goldText)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Theme.gold.opacity(0.18), in: Capsule())
 
@@ -485,7 +548,7 @@ struct BookingConfirmationView: View {
                 HStack(alignment: .top) {
                     detail(L.t("الأشخاص", "People"), "\(booking.people)")
                     Spacer()
-                    detail(L.t("المجموع", "Total"), Fmt.price(booking.total), trailing: true)
+                    detail(L.t("المجموع", "Total"), bdPrice(booking.total), trailing: true)
                 }
             }
             .padding(16)

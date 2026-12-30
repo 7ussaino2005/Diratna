@@ -122,6 +122,7 @@ struct Booking: Identifiable, Hashable {
     var discount: Double = 0
     var payment: String = ""
     var rewardId: String? = nil   // the reward used as a discount
+    var pointsSpent: Int = 0      // points paid for the reward at booking time; 0 = an owned reward or none
     var parking: Double = 0       // Sprint 4: price of the private parking spot (one car), 0 = none
     var referenceCode: String? = nil // final polish: payment reference such as "DRT-2026-000123"
     var userName: String = ""        // final polish: who booked, for the admin payments screen
@@ -158,6 +159,7 @@ struct Booking: Identifiable, Hashable {
         discount = (d["discount"] as? NSNumber)?.doubleValue ?? 0
         payment = d["payment"] as? String ?? ""
         rewardId = d["rewardId"] as? String
+        pointsSpent = d["pointsSpent"] as? Int ?? 0
         parking = (d["parking"] as? NSNumber)?.doubleValue ?? 0
         referenceCode = d["referenceCode"] as? String
         userName = d["userName"] as? String ?? ""
@@ -169,6 +171,7 @@ struct Booking: Identifiable, Hashable {
         var d: [String: Any] = ["userId": userId, "itemId": itemId, "itemTitle": itemTitle, "date": Timestamp(date: date),
          "time": time, "people": people, "total": total, "discount": discount, "payment": payment, "createdAt": Timestamp(date: createdAt)]
         if let rewardId { d["rewardId"] = rewardId }
+        if pointsSpent > 0 { d["pointsSpent"] = pointsSpent }
         if parking > 0 { d["parking"] = parking }
         if let referenceCode { d["referenceCode"] = referenceCode }
         if !userName.isEmpty { d["userName"] = userName }
