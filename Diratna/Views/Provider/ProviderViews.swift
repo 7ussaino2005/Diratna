@@ -110,13 +110,53 @@ struct SubmitRequestView: View {
             guard !items.isEmpty else { return }
             Task { await addPhotos(items) }
         }
-        .alert(L.t("أُرسل طلبك للمراجعة", "Request sent for review"), isPresented: $sent) {
-            Button(L.t("حسناً", "OK")) {
-                if let onSent { onSent() } else { dismiss() }
+        // Final polish: a proper "sent" moment instead of a plain alert.
+        .overlay {
+            if sent {
+                sentOverlay
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.04)))
             }
-        } message: {
-            Text(L.t("يمكنك متابعة حالته من «إعلاناتي»", "You can follow it in \"My listings\""))
         }
+        .animation(reduceMotion ? nil : .spring(duration: 0.4), value: sent)
+    }
+
+    /// The full-screen confirmation after sending: the paper plane, what happens next, and Done.
+    private var sentOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea()
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle().fill(accent.opacity(0.12)).frame(width: 118, height: 118)
+                    Circle().fill(accent.opacity(0.1)).frame(width: 92, height: 92)
+                    Image(systemName: "paperplane.circle.fill")
+                        .font(.system(size: 62))
+                        .foregroundStyle(.white, accent)
+                        .symbolEffect(.bounce, value: sent)
+                }
+                .accessibilityHidden(true)
+                VStack(spacing: 6) {
+                    Text(L.t("أُرسل طلبك للمراجعة", "Request sent for review"))
+                        .font(.app(19, .bold)).foregroundStyle(Theme.ink)
+                    Text(L.t("يراجعه فريق ديرتنا ويبلغك بالنتيجة، وتتابع حالته من «إعلاناتي».",
+                             "The Diratna team reviews it and lets you know. Follow it in \"My listings\"."))
+                        .font(.app(13)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button {
+                    sent = false
+                    if let onSent { onSent() } else { dismiss() }
+                } label: {
+                    Text(L.t("حسناً", "Done")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PrimaryButtonStyle(color: accent))
+            }
+            .padding(22)
+            .frame(maxWidth: 340)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(28)
+        }
+        .accessibilityAddTraits(.isModal)
     }
 
     private var navigationTitle: String {
@@ -299,7 +339,8 @@ struct SubmitRequestView: View {
         }
     }
 
-    /// Sprint 4: where the user is: "Step 2 of 6", the step's name, and one bar for each step.
+    /// Sprint 4: where the user is: "Step 2 of 6", the step's name, and a dot for each step.
+    /// Final polish: finished dots carry a check and jump back to their step when tapped.
     private var progressBar: some View {
         let position = L.t("الخطوة \(stepIndex + 1) من \(steps.count)", "Step \(stepIndex + 1) of \(steps.count)")
         return VStack(alignment: .leading, spacing: 8) {
@@ -312,11 +353,17 @@ struct SubmitRequestView: View {
                     .font(.app(12, .semibold)).foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
-            HStack(spacing: 4) {
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.line(position, stepName(step)))
+            HStack(spacing: 0) {
                 ForEach(steps.indices, id: \.self) { index in
-                    Capsule()
-                        .fill(index <= stepIndex ? accent : Theme.line)
-                        .frame(height: 5)
+                    stepDot(index)
+                    if index < steps.count - 1 {
+                        Rectangle()
+                            .fill(index < stepIndex ? accent : Theme.line)
+                            .frame(height: 2)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
             .animation(reduceMotion ? nil : .snappy, value: stepIndex)
@@ -325,8 +372,36 @@ struct SubmitRequestView: View {
         .padding(.vertical, 10)
         .background(.bar)
         .overlay(alignment: .bottom) { Divider() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L.line(position, stepName(step)))
+    }
+
+    /// One dot per step: a finished dot shows a check and goes back to its step; the current one is ringed.
+    @ViewBuilder
+    private func stepDot(_ index: Int) -> some View {
+        let done = index < stepIndex
+        let current = index == stepIndex
+        Button {
+            if done { move(by: index - stepIndex) }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(done ? accent : Theme.card)
+                    .overlay(Circle().stroke(done || current ? accent : Theme.line, lineWidth: current ? 2 : 1.5))
+                    .frame(width: 20, height: 20)
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                } else if current {
+                    Circle().fill(accent).frame(width: 7, height: 7)
+                }
+            }
+            .frame(width: 26, height: 26)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!done || sending)
+        .accessibilityLabel(L.t("الخطوة \(index + 1): \(stepName(steps[index]))", "Step \(index + 1): \(stepName(steps[index]))"))
+        .accessibilityAddTraits(current ? [.isSelected] : [])
+        .accessibilityHint(done ? L.t("يرجع إلى هذه الخطوة", "Goes back to this step") : "")
     }
 
     /// Goes to the next or the previous step. The keyboard closes and the step starts at the top.
@@ -396,7 +471,9 @@ struct SubmitRequestView: View {
 
     private func kindCard(_ kind: ListingRequest.Kind) -> some View {
         let selected = form.kind == kind
-        return Button { form.kind = kind } label: {
+        return Button {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { form.kind = kind }
+        } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     Image(systemName: kind.icon)
@@ -422,6 +499,7 @@ struct SubmitRequestView: View {
             .background(selected ? kind.color.opacity(0.1) : Theme.bg, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(selected ? kind.textColor : Theme.line, lineWidth: selected ? 2 : 1))
+            .shadow(color: selected ? kind.color.opacity(0.22) : .clear, radius: 7, y: 3)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
