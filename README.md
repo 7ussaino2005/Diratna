@@ -12,8 +12,8 @@ IT8108 Mobile Programming – Group 03 – Bahrain Polytechnic
 |---|---|---|
 | F1 | Sign up & Login | Hussain Alaskari |
 | F2 | Home | Hussain Alaskari |
-| F3 | Search & Filters | Abbas Sroor |
-| F4 | AI Pick & Outing Planner | Abbas Sroor |
+| F3 | Search & Filters | Abbas Seroor |
+| F4 | Pick for Me & Outing Planner | Abbas Seroor |
 | F5 | Booking & Payment (demo) | Ali Kadhem |
 | F6 | Ratings & Reviews | Ali Kadhem |
 | F7 | Profile & Hobby Log | Hanin Towker |

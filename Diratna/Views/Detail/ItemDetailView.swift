@@ -4,7 +4,7 @@ import SwiftUI
 import MapKit
 
 /// The same layout for every item: dates, time, price, registration, location,
-/// AI review summary and comments.
+/// Review summary and comments.
 struct ItemDetailView: View {
     let itemID: String
 
@@ -335,7 +335,7 @@ struct ItemDetailView: View {
         .card()
     }
 
-    // MARK: AI summary
+    // MARK: Review summary
 
     private var aiCard: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -156,7 +156,7 @@ struct HomeView: View {
         }
     }
 
-    // MARK: AI cards
+    // MARK: Smart cards
 
     /// The cards that open the planner and "Pick for me": side by side, or one above the other
     /// at the largest text sizes, so the titles never squeeze.

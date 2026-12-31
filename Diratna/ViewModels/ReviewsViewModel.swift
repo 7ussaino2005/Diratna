@@ -3,7 +3,7 @@
 import Foundation
 import Observation
 
-/// Reviews of one item and their AI summary (F4 and F8).
+/// Reviews of one item and their review summary (F4 and F8).
 @MainActor
 @Observable
 final class ReviewsViewModel {
