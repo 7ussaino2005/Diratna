@@ -32,9 +32,9 @@ final class SessionViewModel {
     /// Restores the saved session when the app opens, so the user stays logged in.
     func bootstrap() async {
         guard phase == .loading else { return } // the view is rebuilt when the language changes
-        // Sprint 4: the splash stays on screen for 3.5 seconds while the saved session loads behind it.
+        // Sprint 4: the splash stays on screen for 2.5 seconds while the saved session loads behind it.
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3.5))
+            try? await Task.sleep(for: .seconds(2.5))
             self?.splashFinished = true
         }
         guard let uid = auth.currentUID else {
