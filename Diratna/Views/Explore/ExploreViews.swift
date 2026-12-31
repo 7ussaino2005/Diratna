@@ -203,7 +203,7 @@ struct ExploreView: View {
         }
     }
 
-    // Sort, filter, AI pick and list/grid toggle
+    // Sort, filter, smart pick and list/grid toggle
     private var toolbarRow: some View {
         HStack(spacing: 8) {
             Menu {

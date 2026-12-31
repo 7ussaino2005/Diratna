@@ -233,7 +233,7 @@ final class CatalogViewModel {
         return result
     }
 
-    // MARK: Pick for me (AI / luck)
+    // MARK: Pick for me (smart pick / luck)
 
     /// Items the user can go to on a given day.
     func available(on date: Date, category: ItemCategory?) -> [Item] {
